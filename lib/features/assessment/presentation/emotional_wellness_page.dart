@@ -6714,62 +6714,89 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     // 2. Real-Time Facial Emotion Analysis Component Score (S_F)
     final facialAggregate = _facialCaptureService.aggregate;
     final bool hasFacialInference = facialAggregate.validCount > 0;
-    final String dominantFaceEmotion = hasFacialInference
-        ? facialAggregate.dominantEmotion.toUpperCase()
-        : (_selectedEmotion.isNotEmpty ? _selectedEmotion.toUpperCase() : 'CALM');
-    final double facialConf = hasFacialInference ? facialAggregate.averageConfidence : _facialConfidence;
+    final bool hasFacialActivity =
+        hasFacialInference || _hasFacialAnalysisResult || _capturedImageBytes != null;
+    final String dominantFaceEmotion = hasFacialActivity
+        ? (hasFacialInference
+            ? facialAggregate.dominantEmotion.toUpperCase()
+            : (_selectedEmotion.isNotEmpty ? _selectedEmotion.toUpperCase() : 'CALM'))
+        : 'Not Recorded';
+    final double facialConf = hasFacialActivity
+        ? (hasFacialInference ? facialAggregate.averageConfidence : _facialConfidence)
+        : 0.0;
 
-    double facialScore = 75.0;
-    final domLower = dominantFaceEmotion.toLowerCase();
-    if (['happy', 'joy', 'cheerful'].any(domLower.contains)) {
-      facialScore = 88.0;
-    } else if (domLower.contains('surprise')) {
-      facialScore = 80.0;
-    } else if (['neutral', 'calm', 'observed'].any(domLower.contains)) {
+    double facialScore = 0.0;
+    if (hasFacialActivity) {
       facialScore = 75.0;
-    } else if (domLower.contains('confused')) {
-      facialScore = 50.0;
-    } else if (domLower.contains('sad')) {
-      facialScore = 32.0;
-    } else if (domLower.contains('fear')) {
-      facialScore = 28.0;
-    } else if (['angry', 'disgust'].any(domLower.contains)) {
-      facialScore = 25.0;
+      final domLower = dominantFaceEmotion.toLowerCase();
+      if (['happy', 'joy', 'cheerful'].any(domLower.contains)) {
+        facialScore = 88.0;
+      } else if (domLower.contains('surprise')) {
+        facialScore = 80.0;
+      } else if (['neutral', 'calm', 'observed'].any(domLower.contains)) {
+        facialScore = 75.0;
+      } else if (domLower.contains('confused')) {
+        facialScore = 50.0;
+      } else if (domLower.contains('sad')) {
+        facialScore = 32.0;
+      } else if (domLower.contains('fear')) {
+        facialScore = 28.0;
+      } else if (['angry', 'disgust'].any(domLower.contains)) {
+        facialScore = 25.0;
+      }
     }
 
     // 3. Real-Time Voice Emotion Analysis Component Score (S_V)
-    final bool hasVoiceSession = _recordSeconds > 0 || _spokenText.isNotEmpty || _voiceEmotion != 'Neutral';
-    double voiceScore = 75.0;
-    final voiceLower = _voiceEmotion.toLowerCase();
-    if (['happy', 'laugh'].any(voiceLower.contains)) {
-      voiceScore = 90.0;
-    } else if (voiceLower.contains('calm')) {
-      voiceScore = 80.0;
-    } else if (voiceLower.contains('neutral')) {
+    final bool hasVoiceSession = _hasRecordedVoice || _recordSeconds > 0;
+    double voiceScore = 0.0;
+    if (hasVoiceSession) {
       voiceScore = 75.0;
-    } else if (['guarded', 'elevated'].any(voiceLower.contains)) {
-      voiceScore = 50.0;
-    } else if (voiceLower.contains('sad')) {
-      voiceScore = 32.0;
-    } else if (voiceLower.contains('fear')) {
-      voiceScore = 28.0;
-    } else if (voiceLower.contains('ang')) {
-      voiceScore = 25.0;
-    } else {
-      voiceScore = _vocalWellnessScore.clamp(20.0, 95.0);
+      final voiceLower = _voiceEmotion.toLowerCase();
+      if (['happy', 'laugh'].any(voiceLower.contains)) {
+        voiceScore = 90.0;
+      } else if (voiceLower.contains('calm')) {
+        voiceScore = 80.0;
+      } else if (voiceLower.contains('neutral')) {
+        voiceScore = 75.0;
+      } else if (['guarded', 'elevated'].any(voiceLower.contains)) {
+        voiceScore = 50.0;
+      } else if (voiceLower.contains('sad')) {
+        voiceScore = 32.0;
+      } else if (voiceLower.contains('fear')) {
+        voiceScore = 28.0;
+      } else if (voiceLower.contains('ang')) {
+        voiceScore = 25.0;
+      } else {
+        voiceScore = _vocalWellnessScore.clamp(20.0, 95.0);
+      }
     }
-    final double voiceConf = _voiceConfidence;
+    final double voiceConf = hasVoiceSession ? _voiceConfidence : 0.0;
 
-    // 4. Clinical Multimodal Fusion (50% Questionnaire + 30% Facial Affect + 20% Voice Prosody)
-    const double weightQ = 0.50;
-    const double weightF = 0.30;
-    const double weightV = 0.20;
+    // 4. Clinical Multimodal Fusion using only performed modalities
+    // Base weights: 50% Questionnaire + 30% Facial Affect + 20% Voice Prosody (normalized if any skipped)
+    const double baseWeightQ = 0.50;
+    final double baseWeightF = hasFacialActivity ? 0.30 : 0.0;
+    final double baseWeightV = hasVoiceSession ? 0.20 : 0.0;
+    final double totalWeight = baseWeightQ + baseWeightF + baseWeightV;
+    final double effWeightQ = baseWeightQ / totalWeight;
+    final double effWeightF = baseWeightF / totalWeight;
+    final double effWeightV = baseWeightV / totalWeight;
+    final int activeModalityCount = 1 + (hasFacialActivity ? 1 : 0) + (hasVoiceSession ? 1 : 0);
 
     final double calculatedWellness = double.parse(
-      ((questionnaireWellness * weightQ) + (facialScore * weightF) + (voiceScore * weightV))
+      ((questionnaireWellness * effWeightQ) +
+              (facialScore * effWeightF) +
+              (voiceScore * effWeightV))
           .clamp(0.0, 100.0)
           .toStringAsFixed(1),
     );
+    final List<String> formulaParts = [
+      '(${(effWeightQ * 100).round()}% × ${questionnaireWellness.toStringAsFixed(0)}%)',
+      if (hasFacialActivity) '(${(effWeightF * 100).round()}% × ${facialScore.toStringAsFixed(0)}%)',
+      if (hasVoiceSession) '(${(effWeightV * 100).round()}% × ${voiceScore.toStringAsFixed(0)}%)',
+    ];
+    final String formulaSummary =
+        'Formula: ${formulaParts.join(' + ')} = ${calculatedWellness.toStringAsFixed(1)}%';
     final double calculatedRisk = double.parse(
       (100.0 - calculatedWellness).clamp(0.0, 100.0).toStringAsFixed(1),
     );
@@ -6812,7 +6839,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         vScore: voiceScore,
         dominantFaceEmotion: dominantFaceEmotion,
         facialConf: facialConf,
-        voiceEmotion: _voiceEmotion,
+        voiceEmotion: hasVoiceSession ? _voiceEmotion : 'Not Recorded',
         voiceConf: voiceConf,
         favorableCount: favorableCount,
         adverseCount: adverseCount,
@@ -6856,7 +6883,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                       fScore: facialScore,
                       vScore: voiceScore,
                       dominantFaceEmotion: dominantFaceEmotion,
-                      voiceEmotion: _voiceEmotion,
+                      voiceEmotion: hasVoiceSession ? _voiceEmotion : 'Not Recorded',
                       onAnswered: () {
                         setDialogState(() {
                           caregiverResponded = true;
@@ -6872,7 +6899,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           fScore: facialScore,
                           vScore: voiceScore,
                           dominantFaceEmotion: dominantFaceEmotion,
-                          voiceEmotion: _voiceEmotion,
+                          voiceEmotion: hasVoiceSession ? _voiceEmotion : 'Not Recorded',
                         );
                       },
                     );
@@ -7174,7 +7201,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                           fScore: facialScore,
                                           vScore: voiceScore,
                                           dominantFaceEmotion: dominantFaceEmotion,
-                                          voiceEmotion: _voiceEmotion,
+                                          voiceEmotion: hasVoiceSession ? _voiceEmotion : 'Not Recorded',
                                           onAnswered: () {
                                             setDialogState(() {
                                               caregiverResponded = true;
@@ -7190,7 +7217,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                               fScore: facialScore,
                                               vScore: voiceScore,
                                               dominantFaceEmotion: dominantFaceEmotion,
-                                              voiceEmotion: _voiceEmotion,
+                                              voiceEmotion: hasVoiceSession ? _voiceEmotion : 'Not Recorded',
                                             );
                                           },
                                         );
@@ -7220,7 +7247,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                           fScore: facialScore,
                                           vScore: voiceScore,
                                           dominantFaceEmotion: dominantFaceEmotion,
-                                          voiceEmotion: _voiceEmotion,
+                                          voiceEmotion: hasVoiceSession ? _voiceEmotion : 'Not Recorded',
                                         );
                                       },
                                       icon: const Icon(LucideIcons.stethoscope, size: 14, color: Color(0xFF0284C7)),
@@ -7287,11 +7314,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Column(
+                              Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Final Composite Wellness Score:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                  Text('Synthesized from 3 real-time modalities', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+                                  const Text('Final Composite Wellness Score:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  Text(
+                                    activeModalityCount == 1
+                                        ? 'Calculated from Questionnaire only (Facial & Voice not recorded)'
+                                        : 'Synthesized from $activeModalityCount active real-time modalities',
+                                    style: const TextStyle(fontSize: 10, color: AppColors.muted),
+                                  ),
                                 ],
                               ),
                               Text(
@@ -7339,7 +7371,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                   icon: LucideIcons.clipboardList,
                                   iconColor: const Color(0xFF7C3AED),
                                   title: 'Questionnaire Responses',
-                                  weightLabel: '50% Weight',
+                                  weightLabel: '${(effWeightQ * 100).round()}% Weight',
                                   scoreValue: '${questionnaireWellness.toStringAsFixed(1)}%',
                                   detail: '$favorableCount Favorable (+${favorableCount * 10}%) • $skippedCount Skipped',
                                   scoreColor: questionnaireWellness >= 60 ? const Color(0xFF16A34A) : (questionnaireWellness >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
@@ -7349,20 +7381,28 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                   icon: LucideIcons.camera,
                                   iconColor: const Color(0xFF0284C7),
                                   title: 'Real-Time Facial Affect (FER)',
-                                  weightLabel: '30% Weight',
-                                  scoreValue: '${facialScore.toStringAsFixed(1)}%',
-                                  detail: 'Dominant: $dominantFaceEmotion (${(facialConf * 100).toStringAsFixed(0)}% conf)',
-                                  scoreColor: facialScore >= 60 ? const Color(0xFF16A34A) : (facialScore >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
+                                  weightLabel: hasFacialActivity ? '${(effWeightF * 100).round()}% Weight' : 'Not Used',
+                                  scoreValue: hasFacialActivity ? '${facialScore.toStringAsFixed(1)}%' : 'Not Recorded',
+                                  detail: hasFacialActivity
+                                      ? 'Dominant: $dominantFaceEmotion (${(facialConf * 100).toStringAsFixed(0)}% conf)'
+                                      : 'Facial activity not performed',
+                                  scoreColor: hasFacialActivity
+                                      ? (facialScore >= 60 ? const Color(0xFF16A34A) : (facialScore >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)))
+                                      : AppColors.muted,
                                 ),
                                 const Divider(height: 12),
                                 _buildModalityMetricRow(
                                   icon: LucideIcons.mic,
                                   iconColor: const Color(0xFF059669),
                                   title: 'Real-Time Voice Prosody & Emotion',
-                                  weightLabel: '20% Weight',
-                                  scoreValue: '${voiceScore.toStringAsFixed(1)}%',
-                                  detail: 'Acoustic Tone: $_voiceEmotion (${(voiceConf * 100).toStringAsFixed(0)}% conf)',
-                                  scoreColor: voiceScore >= 60 ? const Color(0xFF16A34A) : (voiceScore >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
+                                  weightLabel: hasVoiceSession ? '${(effWeightV * 100).round()}% Weight' : 'Not Used',
+                                  scoreValue: hasVoiceSession ? '${voiceScore.toStringAsFixed(1)}%' : 'Not Recorded',
+                                  detail: hasVoiceSession
+                                      ? 'Acoustic Tone: $_voiceEmotion (${(voiceConf * 100).toStringAsFixed(0)}% conf)'
+                                      : 'Voice activity not performed',
+                                  scoreColor: hasVoiceSession
+                                      ? (voiceScore >= 60 ? const Color(0xFF16A34A) : (voiceScore >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)))
+                                      : AppColors.muted,
                                 ),
                               ],
                             ),
@@ -7381,7 +7421,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Formula: (50% × ${questionnaireWellness.toStringAsFixed(0)}%) + (30% × ${facialScore.toStringAsFixed(0)}%) + (20% × ${voiceScore.toStringAsFixed(0)}%) = ${calculatedWellness.toStringAsFixed(1)}% ($riskTier)',
+                                    '$formulaSummary ($riskTier)',
                                     style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF)),
                                   ),
                                 ),
@@ -7511,9 +7551,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text('Wellness Score Formula:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                    const Text('Questionnaire Wellness Formula:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                     Text(
-                                      '($favorableCount Favorable / 10) × 100% = ${calculatedWellness.toStringAsFixed(1)}%',
+                                      '($favorableCount Favorable / 10) × 100% = ${questionnaireWellness.toStringAsFixed(1)}%',
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.riskLow),
                                     ),
                                   ],
@@ -7919,12 +7959,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           final result = await EmotionalAssessmentService.submitAssessment(
                             residentId: residentId,
                             answers: answersPayload,
-                            includeFacialCheck: (hasFacialInference || _capturedImageBytes != null),
+                            includeFacialCheck: hasFacialActivity,
                             includeVoiceCheck: hasVoiceSession,
-                            facialScore: facialScore,
-                            vocalScore: voiceScore,
-                            dominantEmotion: hasFacialInference ? facialAggregate.dominantEmotion : null,
-                            facialConfidence: facialConf,
+                            facialScore: hasFacialActivity ? facialScore : null,
+                            vocalScore: hasVoiceSession ? voiceScore : null,
+                            dominantEmotion: hasFacialInference
+                                ? facialAggregate.dominantEmotion
+                                : (hasFacialActivity ? _selectedEmotion : null),
+                            facialConfidence: hasFacialActivity ? facialConf : null,
                             negativeReasons: Map<int, String>.from(_elderNegativeReasons),
                             token: token,
                           );
@@ -10409,6 +10451,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     return InkWell(
       onTap: () {
         setState(() {
+          _hasRecordedVoice = true;
           _spokenText = sampleText;
           _micStatusNotice = 'Sample selected: "$sampleText"';
         });
