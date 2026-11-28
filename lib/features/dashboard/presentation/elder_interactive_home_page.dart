@@ -1565,7 +1565,7 @@ class _ElderInteractiveHomePageState
                       Expanded(child: assessmentCards[1]),
                     ],
                   ),
-                  SizedBox(height: rowSpacing + 8),
+                  SizedBox(height: rowSpacing + 28),
 
                   // Section Heading: නිදහසේ කාලය ගත කරන්න කැමතිද? [මගේ කැමැත්ත තෝරන්න]
                   _buildLeisureSectionHeader(isSinhala),
@@ -1596,7 +1596,7 @@ class _ElderInteractiveHomePageState
                       Expanded(child: assessmentCards[1]),
                     ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 44),
                   _buildLeisureSectionHeader(isSinhala),
                   const SizedBox(height: 16),
                   Row(
@@ -1618,7 +1618,7 @@ class _ElderInteractiveHomePageState
                   assessmentCards[0],
                   const SizedBox(height: 20),
                   assessmentCards[1],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 40),
                   _buildLeisureSectionHeader(isSinhala),
                   const SizedBox(height: 16),
                   ...leisureCards.map((c) => Padding(
