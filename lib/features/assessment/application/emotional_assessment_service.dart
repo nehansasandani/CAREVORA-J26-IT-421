@@ -175,6 +175,7 @@ class EmotionalAssessmentService {
     double? vocalScore,
     String? dominantEmotion,
     double? facialConfidence,
+    Map<int, String>? negativeReasons,
     String? token,
   }) async {
     final uri = Uri.parse('$baseUrl/api/assessments/submit');
@@ -230,6 +231,8 @@ class EmotionalAssessmentService {
         'facialCheckIncluded': result.facialCheckIncluded,
         'voiceCheckIncluded': result.voiceCheckIncluded,
         'dominantEmotion': dominantEmotion,
+        if (negativeReasons != null && negativeReasons.isNotEmpty)
+          'negativeReasons': negativeReasons.map((k, v) => MapEntry(k.toString(), v)),
         'timestamp': DateTime.now().toIso8601String(),
         'assessedBy': 'Care Specialist',
       });

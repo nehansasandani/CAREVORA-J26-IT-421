@@ -2313,14 +2313,22 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         _isRecordingReason = true;
       });
       if (_speechEnabled) {
+        final baseReason = _reasonTextController.text.trim();
         try {
           await _speech.listen(onResult: (result) {
             if (mounted) {
+              final spoken = result.recognizedWords.trim();
+              final combined = baseReason.isEmpty
+                  ? spoken
+                  : (spoken.isEmpty ? baseReason : '$baseReason\n$spoken');
               setState(() {
-                _reasonTextController.text = result.recognizedWords;
-                _elderNegativeReasons[currentQ.id] = result.recognizedWords;
+                _reasonTextController.text = combined;
+                if (combined.isEmpty) {
+                  _elderNegativeReasons.remove(currentQ.id);
+                } else {
+                  _elderNegativeReasons[currentQ.id] = combined;
+                }
               });
-              _detectKeywordsInReason(result.recognizedWords);
             }
           });
         } catch (e) {
@@ -2328,15 +2336,24 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         }
       } else {
         // Fallback simulation when speech engine is not supported or browser mic permission blocked
+        final baseReason = _reasonTextController.text.trim();
         Future.delayed(const Duration(milliseconds: 1400), () {
           if (mounted && _isRecordingReason) {
             const fallbackSample = 'අද මට ඇඟට අමාරුයි සහ අසනීප ගතියක් දැනෙනවා.';
+            final lines = baseReason
+                .split('\n')
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .toList();
+            if (!lines.contains(fallbackSample)) {
+              lines.add(fallbackSample);
+            }
+            final combined = lines.join('\n');
             setState(() {
-              _reasonTextController.text = fallbackSample;
-              _elderNegativeReasons[currentQ.id] = fallbackSample;
+              _reasonTextController.text = combined;
+              _elderNegativeReasons[currentQ.id] = combined;
               _isRecordingReason = false;
             });
-            _detectKeywordsInReason(fallbackSample);
           }
         });
       }
@@ -3951,10 +3968,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     if (clean.isEmpty) return;
     _aiChatInputController.clear();
     final currentQ = _questions[_currentIndex];
-    setState(() {
-      _reasonTextController.text = clean;
-      _elderNegativeReasons[currentQ.id] = clean;
-    });
+    _appendQuickReason(currentQ.id, clean);
 
     final lower = clean.toLowerCase();
 
@@ -4664,13 +4678,83 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     );
   }
 
+  List<String> _parseReasonLines(String raw) {
+    return raw
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+  }
+
+  bool _isElderQuickChipSelected(String label) {
+    final currentQ = _questions[_currentIndex];
+    final raw = _elderNegativeReasons[currentQ.id] ?? '';
+    if (raw.trim().isEmpty) return false;
+    return _parseReasonLines(raw).contains(label.trim());
+  }
+
+  void _setReasonLines(int questionId, List<String> lines) {
+    final updated = lines.join('\n');
+    setState(() {
+      _reasonTextController.text = updated;
+      if (updated.isEmpty) {
+        _elderNegativeReasons.remove(questionId);
+      } else {
+        _elderNegativeReasons[questionId] = updated;
+      }
+    });
+  }
+
+  void _appendQuickReason(int questionId, String clean) {
+    final lines = _parseReasonLines(_elderNegativeReasons[questionId] ?? '');
+    if (!lines.contains(clean)) {
+      lines.add(clean);
+    }
+    _setReasonLines(questionId, lines);
+  }
+
+  void _toggleQuickReasonChip(String label) {
+    final clean = label.trim();
+    if (clean.isEmpty) return;
+    final currentQ = _questions[_currentIndex];
+    final lines = _parseReasonLines(_elderNegativeReasons[currentQ.id] ?? '');
+
+    if (lines.contains(clean)) {
+      lines.removeWhere((line) => line == clean);
+    } else {
+      lines.add(clean);
+    }
+
+    _setReasonLines(currentQ.id, lines);
+  }
+
   Widget _buildElderQuickChip(String label) {
+    final isSelected = _isElderQuickChipSelected(label);
     return ActionChip(
-      label: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF166534))),
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: Color(0xFF86EFAC)),
+      avatar: isSelected
+          ? const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF15803D))
+          : null,
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+          color: isSelected ? const Color(0xFF14532D) : const Color(0xFF166534),
+        ),
+      ),
+      backgroundColor: isSelected ? const Color(0xFFDCFCE7) : Colors.white,
+      side: BorderSide(
+        color: isSelected ? const Color(0xFF16A34A) : const Color(0xFF86EFAC),
+        width: isSelected ? 1.8 : 1.0,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      onPressed: () => _handleElderChatReply(label),
+      onPressed: () {
+        if (_interventionStage == 0) {
+          _toggleQuickReasonChip(label);
+        } else {
+          _handleElderChatReply(label);
+        }
+      },
     );
   }
 
@@ -6064,21 +6148,39 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                   ]
                                 : (currentQ.id == 6
                                     ? [
-                                        _buildElderQuickChip('🎵 අමරදේවයන්ගේ \'ශාන්ත සන්ධ්‍යාව\' අහන්න කැමතියි (Listen to Amaradeva)'),
-                                        _buildElderQuickChip('🎵 නන්දා මාලිනියන්ගේ \'නිවන් දොරටු පාමුල\' අහන්න කැමතියි (Listen to Nanda Malini)'),
-                                        _buildElderQuickChip('👨‍👩‍👧‍👦 මාව බලන්න කවුරුත් නෑ, පවුල මතක් වෙනවා (No Visitors / Miss Family)'),
-                                        _buildElderQuickChip('🏡 කතාබහ කරන්න කවුරුත් නෑ, තනිකම දැනෙනවා (No One to Talk To / Lonely)'),
-                                        _buildElderQuickChip('🌸 AI සහායක, ඔබ මා ළඟින් සිටීම ලොකු සතුටක් (Glad You Are With Me)'),
-                                        _buildElderQuickChip('💖 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
+                                        _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුලේ අය රැකියා නිසා කාර්යබහුලයි (Family Too Busy)'),
+                                        _buildElderQuickChip('✈️ පවුලේ අය දුර පළාත්වල හෝ විදේශගතව සිටිනවා (Family Lives Far Away)'),
+                                        _buildElderQuickChip('📞 දිගු කලකින් දුරකථන ඇමතුමක් හෝ පණිවිඩයක් ලැබුණේ නැහැ (No Calls Recently)'),
+                                        _buildElderQuickChip('🚪 මෑතකදී මාව බැලීමට කවුරුත් පැමිණියේ නැහැ (No Recent Visitors)'),
+                                        _buildElderQuickChip('📱 දුරකථනයෙන් ඇමතුමක් ගැනීමට මට පහසුකම් හෝ උදව් නැහැ (Hard to Make Calls)'),
+                                        _buildElderQuickChip('💔 පවුලේ අය සහ පැරණි හිතවතුන් මතක් වී සිතට දුකක් දැනෙනවා (Miss Family & Friends)'),
                                       ]
-                                    : [
-                                        _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)'),
-                                        _buildElderQuickChip('🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)'),
-                                        _buildElderQuickChip('🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)'),
-                                        _buildElderQuickChip('🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)'),
-                                        _buildElderQuickChip('🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)'),
-                                        _buildElderQuickChip('🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
-                                      ])))),
+                                    : (currentQ.id == 7
+                                        ? [
+                                            _buildElderQuickChip('🩺 ඇඟට වෙහෙස හෝ අමාරු නිසා සහභාගී වීමට අපහසුයි (Too Tired / Unwell)'),
+                                            _buildElderQuickChip('🕒 උදෑසන කාලයේ නැගිට සූදානම් වීමට අපහසුයි (Hard to Join in Morning)'),
+                                            _buildElderQuickChip('🔇 ශබ්දය සහ සෙනඟ වැඩි තැන්වල ඉන්න කැමති නැහැ (Prefer Quiet Over Crowds)'),
+                                            _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ අපහසුතා නිසා වැඩසටහන්වලට යාම අමාරුයි (Mobility Difficulty)'),
+                                            _buildElderQuickChip('🕊️ මට කැමති විදිහට නිදහසේ විවේකයෙන් ඉන්න කැමතියි (Prefer Quiet Rest)'),
+                                            _buildElderQuickChip('🤝 මට පුරුදු මිතුරන් නොමැති නිසා සහභාගී වෙන්න පැකිලෙනවා (Hesitant Without Friends)'),
+                                          ]
+                                        : (currentQ.id == 8
+                                            ? [
+                                                _buildElderQuickChip('🕊️ මට තනිවම නිදහසේ විවේක ගැනීමට කැමතියි (Prefer Resting Alone)'),
+                                                _buildElderQuickChip('🩺 ඇඟට වෙහෙස නිසා අමතර ක්‍රියාකාරකම් කිරීමට අපහසුයි (Too Tired for More)'),
+                                                _buildElderQuickChip('🎯 දැනටමත් මට ප්‍රමාණවත් තරම් ක්‍රියාකාරකම් තිබෙනවා (Current Activities Enough)'),
+                                                _buildElderQuickChip('🤔 නව ක්‍රියාකාරකම්වලට එක්වීමට එතරම් උනන්දුවක් නැහැ (Not Interested Now)'),
+                                                _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ හෝ ශාරීරික අපහසුතා නිසා එක්වීම අමාරුයි (Physical Difficulty)'),
+                                                _buildElderQuickChip('📖 පොත් කියවීම හෝ භාවනා වැනි නිහඬ දේවල්වලට කැමතියි (Prefer Quiet Activities)'),
+                                              ]
+                                            : [
+                                                _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)'),
+                                                _buildElderQuickChip('🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)'),
+                                                _buildElderQuickChip('🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)'),
+                                                _buildElderQuickChip('🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)'),
+                                                _buildElderQuickChip('🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)'),
+                                                _buildElderQuickChip('🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
+                                              ])))))),
               ),
               const SizedBox(height: 10),
               // Typing and Speech input bar
@@ -6226,21 +6328,39 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                   ]
                                 : (currentQ.id == 6
                                     ? [
-                                        _buildElderQuickChip('🎵 අමරදේවයන්ගේ \'ශාන්ත සන්ධ්‍යාව\' අහන්න කැමතියි (Listen to Amaradeva)'),
-                                        _buildElderQuickChip('🎵 නන්දා මාලිනියන්ගේ \'නිවන් දොරටු පාමුල\' අහන්න කැමතියි (Listen to Nanda Malini)'),
-                                        _buildElderQuickChip('👨‍👩‍👧‍👦 මාව බලන්න කවුරුත් නෑ, පවුල මතක් වෙනවා (No Visitors / Miss Family)'),
-                                        _buildElderQuickChip('🏡 කතාබහ කරන්න කවුරුත් නෑ, තනිකම දැනෙනවා (No One to Talk To / Lonely)'),
-                                        _buildElderQuickChip('🌸 AI සහායක, ඔබ මා ළඟින් සිටීම ලොකු සතුටක් (Glad You Are With Me)'),
-                                        _buildElderQuickChip('💖 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
+                                        _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුලේ අය රැකියා නිසා කාර්යබහුලයි (Family Too Busy)'),
+                                        _buildElderQuickChip('✈️ පවුලේ අය දුර පළාත්වල හෝ විදේශගතව සිටිනවා (Family Lives Far Away)'),
+                                        _buildElderQuickChip('📞 දිගු කලකින් දුරකථන ඇමතුමක් හෝ පණිවිඩයක් ලැබුණේ නැහැ (No Calls Recently)'),
+                                        _buildElderQuickChip('🚪 මෑතකදී මාව බැලීමට කවුරුත් පැමිණියේ නැහැ (No Recent Visitors)'),
+                                        _buildElderQuickChip('📱 දුරකථනයෙන් ඇමතුමක් ගැනීමට මට පහසුකම් හෝ උදව් නැහැ (Hard to Make Calls)'),
+                                        _buildElderQuickChip('💔 පවුලේ අය සහ පැරණි හිතවතුන් මතක් වී සිතට දුකක් දැනෙනවා (Miss Family & Friends)'),
                                       ]
-                                    : [
-                                        _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)'),
-                                        _buildElderQuickChip('🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)'),
-                                        _buildElderQuickChip('🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)'),
-                                        _buildElderQuickChip('🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)'),
-                                        _buildElderQuickChip('🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)'),
-                                        _buildElderQuickChip('🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
-                                      ])))),
+                                    : (currentQ.id == 7
+                                        ? [
+                                            _buildElderQuickChip('🩺 ඇඟට වෙහෙස හෝ අමාරු නිසා සහභාගී වීමට අපහසුයි (Too Tired / Unwell)'),
+                                            _buildElderQuickChip('🕒 උදෑසන කාලයේ නැගිට සූදානම් වීමට අපහසුයි (Hard to Join in Morning)'),
+                                            _buildElderQuickChip('🔇 ශබ්දය සහ සෙනඟ වැඩි තැන්වල ඉන්න කැමති නැහැ (Prefer Quiet Over Crowds)'),
+                                            _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ අපහසුතා නිසා වැඩසටහන්වලට යාම අමාරුයි (Mobility Difficulty)'),
+                                            _buildElderQuickChip('🕊️ මට කැමති විදිහට නිදහසේ විවේකයෙන් ඉන්න කැමතියි (Prefer Quiet Rest)'),
+                                            _buildElderQuickChip('🤝 මට පුරුදු මිතුරන් නොමැති නිසා සහභාගී වෙන්න පැකිලෙනවා (Hesitant Without Friends)'),
+                                          ]
+                                        : (currentQ.id == 8
+                                            ? [
+                                                _buildElderQuickChip('🕊️ මට තනිවම නිදහසේ විවේක ගැනීමට කැමතියි (Prefer Resting Alone)'),
+                                                _buildElderQuickChip('🩺 ඇඟට වෙහෙස නිසා අමතර ක්‍රියාකාරකම් කිරීමට අපහසුයි (Too Tired for More)'),
+                                                _buildElderQuickChip('🎯 දැනටමත් මට ප්‍රමාණවත් තරම් ක්‍රියාකාරකම් තිබෙනවා (Current Activities Enough)'),
+                                                _buildElderQuickChip('🤔 නව ක්‍රියාකාරකම්වලට එක්වීමට එතරම් උනන්දුවක් නැහැ (Not Interested Now)'),
+                                                _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ හෝ ශාරීරික අපහසුතා නිසා එක්වීම අමාරුයි (Physical Difficulty)'),
+                                                _buildElderQuickChip('📖 පොත් කියවීම හෝ භාවනා වැනි නිහඬ දේවල්වලට කැමතියි (Prefer Quiet Activities)'),
+                                              ]
+                                            : [
+                                                _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)'),
+                                                _buildElderQuickChip('🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)'),
+                                                _buildElderQuickChip('🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)'),
+                                                _buildElderQuickChip('🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)'),
+                                                _buildElderQuickChip('🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)'),
+                                                _buildElderQuickChip('🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
+                                              ])))))),
               ),
               const SizedBox(height: 12),
 
@@ -6253,12 +6373,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 ),
                 child: TextField(
                   controller: _reasonTextController,
-                  maxLines: 2,
+                  minLines: 2,
+                  maxLines: 6,
                   onChanged: (val) {
                     setState(() {
-                      _elderNegativeReasons[currentQ.id] = val;
+                      if (val.trim().isEmpty) {
+                        _elderNegativeReasons.remove(currentQ.id);
+                      } else {
+                        _elderNegativeReasons[currentQ.id] = val;
+                      }
                     });
-                    _detectKeywordsInReason(val);
                   },
                   style: const TextStyle(fontSize: 13, color: AppColors.navy),
                   decoration: InputDecoration(
@@ -7801,6 +7925,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                             vocalScore: voiceScore,
                             dominantEmotion: hasFacialInference ? facialAggregate.dominantEmotion : null,
                             facialConfidence: facialConf,
+                            negativeReasons: Map<int, String>.from(_elderNegativeReasons),
                             token: token,
                           );
 
