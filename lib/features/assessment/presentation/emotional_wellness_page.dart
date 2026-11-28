@@ -16829,10 +16829,6 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           ),
           const SizedBox(height: 14),
 
-          // 6. Facebook-Style Senior Community Joy & Memory Wall (වැඩිහිටි සුහද පවුර)
-          _buildElderCommunityJoyWall(),
-          const SizedBox(height: 14),
-
           // 7. Bottom Section: Personalized Activities Carousel (Left) & Today's Wellness Plan (Right)
           _buildElderBottomPersonalizedSection(),
         ],
