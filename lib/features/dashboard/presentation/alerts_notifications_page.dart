@@ -494,7 +494,7 @@ class _AlertsNotificationsPageState
                                 keyVal: 'Pending',
                                 label: isSi ? 'නොවිසඳුණු' : 'Pending',
                                 count: unattendedCount,
-                                accent: const Color(0xFF6D28D9),
+                                accent: const Color(0xFF4F46E5),
                               ),
                               _buildFilterPill(
                                 keyVal: 'Urgent',
@@ -614,7 +614,7 @@ class _AlertsNotificationsPageState
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6D28D9).withValues(alpha: 0.18),
+            color: const Color(0xFF4F46E5).withValues(alpha: 0.22),
             blurRadius: 22,
             offset: const Offset(0, 8),
           ),
@@ -640,7 +640,7 @@ class _AlertsNotificationsPageState
                   hasUrgent ? LucideIcons.bellRing : LucideIcons.shieldCheck,
                   color: hasUrgent
                       ? const Color(0xFFBE123C)
-                      : const Color(0xFF0D9488),
+                      : const Color(0xFF4F46E5),
                   size: 24,
                 ),
               ),
@@ -895,7 +895,7 @@ class _AlertsNotificationsPageState
 
     final Color stripColor = isAcknowledged
         ? const Color(0xFF10B981)
-        : (isUrgent ? const Color(0xFFE11D48) : const Color(0xFF7C3AED));
+        : (isUrgent ? const Color(0xFFE11D48) : const Color(0xFF6D28D9));
     final Color cardBg = isAcknowledged
         ? const Color(0xFFF8FFFC)
         : (isUrgent ? const Color(0xFFFFF8F9) : Colors.white);

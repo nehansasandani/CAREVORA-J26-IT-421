@@ -232,8 +232,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       color: const Color(0xFF0284C7),
                       title: isSi ? 'සායනික මනාපයන්' : 'Clinical Workflow Preferences',
                       subtitle: isSi
-                          ? 'අවදානම් දැනුම්දීම් සහ වාර්තා ආකෘතිය'
-                          : 'High-risk alert preferences and default report export format',
+                          ? 'ඉහළ අවදානම් දැනුම්දීම් සැකසුම්'
+                          : 'High-risk resident alert preferences',
                     ),
                     const SizedBox(height: 10),
                     _buildStaffClinicalCard(settings, isSi),
@@ -1022,40 +1022,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 : 'Highlight urgent cognitive & emotional alerts in dashboard views',
             value: settings.clinicalHighRiskAlerts,
             onChanged: settings.setClinicalHighRiskAlerts,
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(height: 1, color: Color(0xFFF1F5F9)),
-          ),
-          Text(
-            isSi ? 'වාර්තා බාගැනීමේ ආකෘතිය' : 'Default Report Export Format',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF1E1B4B),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildSegmentButton(
-                  selected: settings.clinicalExportFormat == 'pdf',
-                  accent: const Color(0xFF0284C7),
-                  label: '📄 PDF Clinical Report',
-                  onTap: () => settings.setClinicalExportFormat('pdf'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildSegmentButton(
-                  selected: settings.clinicalExportFormat == 'csv',
-                  accent: const Color(0xFF0284C7),
-                  label: '📊 CSV Data Export',
-                  onTap: () => settings.setClinicalExportFormat('csv'),
-                ),
-              ),
-            ],
           ),
         ],
       ),

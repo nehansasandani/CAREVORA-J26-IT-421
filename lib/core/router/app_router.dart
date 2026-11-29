@@ -6,6 +6,7 @@ import '../../features/landing/presentation/pages/landing_page.dart';
 import '../../features/dashboard/presentation/dashboard_shell.dart';
 import '../../features/dashboard/presentation/overview_page.dart';
 import '../../features/dashboard/presentation/resident_directory_page.dart';
+import '../../features/dashboard/presentation/reports_analytics_page.dart';
 import '../../features/dashboard/presentation/alerts_notifications_page.dart';
 import '../../features/dashboard/presentation/care_plans_page.dart';
 import '../../features/dashboard/presentation/memory_games_page.dart';
@@ -141,7 +142,7 @@ class AppRouter {
           ),
           GoRoute(
             path: '/dashboard/reports',
-            builder: (context, state) => const ResidentDirectoryPage(),
+            builder: (context, state) => const ReportsAnalyticsPage(),
           ),
           GoRoute(
             path: '/dashboard/care-plans',
