@@ -32,6 +32,7 @@ import '../../../shared/widgets/carevora_avatar.dart';
 import '../../../shared/widgets/emotional_shap_explanation_card.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/app_strings.dart';
+import 'widgets/caregiver_weekly_emotional_wellness_view.dart';
 
 enum DayPeriod { morning, afternoon, evening, night }
 
@@ -171,6 +172,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   bool _isAiChatVoiceRecording = false;
   final List<Map<String, dynamic>> _aiConversationMessages = [];
   bool _caregiverNotified = false;
+  Timer? _summarySyncTimer;
 
   // --- SENIOR JOY & TIME-OF-DAY COMMUNITY SOCIAL STATE ---
   final TextEditingController _elderThoughtController = TextEditingController();
@@ -625,6 +627,25 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     _initVoiceEngines();
     _initFacialCapture();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      EmotionalAssessmentService.loadElderAssessmentSummaries();
+      if (!ref.read(authProvider).state.isElder) {
+        EmotionalAssessmentService.syncRecentBackendElderSummaries(
+          token: ref.read(authProvider).state.token,
+        );
+      }
+      int pollTick = 0;
+      _summarySyncTimer?.cancel();
+      _summarySyncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (mounted && !ref.read(authProvider).state.isElder) {
+          pollTick++;
+          EmotionalAssessmentService.loadElderAssessmentSummaries();
+          if (pollTick % 5 == 0) {
+            EmotionalAssessmentService.syncRecentBackendElderSummaries(
+              token: ref.read(authProvider).state.token,
+            );
+          }
+        }
+      });
       _loadLiveResidentProfile();
       _fetchLatestSocialAuditForCurrentResident();
       _fetchRealRalpaDataForCurrentResident();
@@ -1965,6 +1986,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   @override
   void dispose() {
+    _summarySyncTimer?.cancel();
     _facialCaptureService.dispose();
     _recordTimer?.cancel();
     _songTimer?.cancel();
@@ -6829,6 +6851,62 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     final caregiverDetails = _getAssignedCaregiverDetails();
     final doctorDetails = _getAssignedDoctorDetails();
 
+    final authSnapshot = ref.read(authProvider).state;
+    final String elderDisplayName =
+        (authSnapshot.isElder &&
+                authSnapshot.userName != null &&
+                authSnapshot.userName!.trim().isNotEmpty)
+            ? authSnapshot.userName!.trim()
+            : _currentResident.name;
+    final int resolvedResidentId = _resolveBackendResidentId();
+    final DateTime summaryOpenedAt = DateTime.now();
+    final String liveSummaryKey =
+        'elder_${resolvedResidentId}_${summaryOpenedAt.millisecondsSinceEpoch}';
+
+    Map<String, dynamic> buildLiveSummarySnapshot({
+      required bool submitted,
+      int? backendAssessmentId,
+    }) {
+      return {
+        'summaryKey': liveSummaryKey,
+        'residentId': resolvedResidentId,
+        'residentName': elderDisplayName,
+        'timestamp': DateTime.now().toIso8601String(),
+        'wellnessScore': calculatedWellness,
+        'lonelinessRisk': calculatedRisk,
+        'riskTier': riskTier,
+        'isHighRisk': isHighRisk,
+        'questionnaireWellness': questionnaireWellness,
+        'favorableCount': favorableCount,
+        'adverseCount': adverseCount,
+        'skippedCount': skippedCount,
+        'unreachedCount': unreachedQuestions.length,
+        'answeredCount': _answers.length,
+        'totalQuestions': _questions.length,
+        'hasFacialActivity': hasFacialActivity,
+        'facialScore': facialScore,
+        'dominantFaceEmotion': dominantFaceEmotion,
+        'facialConf': facialConf,
+        'hasVoiceSession': hasVoiceSession,
+        'voiceScore': voiceScore,
+        'voiceEmotion': hasVoiceSession ? _voiceEmotion : 'Not Recorded',
+        'voiceConf': voiceConf,
+        'effWeightQ': effWeightQ,
+        'effWeightF': effWeightF,
+        'effWeightV': effWeightV,
+        'activeModalityCount': activeModalityCount,
+        'formulaSummary': formulaSummary,
+        'negativeReasons':
+            _elderNegativeReasons.map((k, v) => MapEntry(k.toString(), v)),
+        'submitted': submitted,
+        if (backendAssessmentId != null) 'backendAssessmentId': backendAssessmentId,
+      };
+    }
+
+    EmotionalAssessmentService.recordLiveElderAssessmentSummary(
+      buildLiveSummarySnapshot(submitted: false),
+    );
+
     // 6. Automatic High Risk Escalation: Alert Caregiver & Doctor with ALL details
     if (isHighRisk) {
       _dispatchHighRiskAlertsToCaregiverAndDoctor(
@@ -7358,54 +7436,21 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           ),
                           const SizedBox(height: 14),
                           // 3 Modality Metric Breakdown Rows
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
-                            ),
-                            child: Column(
-                              children: [
-                                _buildModalityMetricRow(
-                                  icon: LucideIcons.clipboardList,
-                                  iconColor: const Color(0xFF7C3AED),
-                                  title: 'Questionnaire Responses',
-                                  weightLabel: '${(effWeightQ * 100).round()}% Weight',
-                                  scoreValue: '${questionnaireWellness.toStringAsFixed(1)}%',
-                                  detail: '$favorableCount Favorable (+${favorableCount * 10}%) • $skippedCount Skipped',
-                                  scoreColor: questionnaireWellness >= 60 ? const Color(0xFF16A34A) : (questionnaireWellness >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
-                                ),
-                                const Divider(height: 12),
-                                _buildModalityMetricRow(
-                                  icon: LucideIcons.camera,
-                                  iconColor: const Color(0xFF0284C7),
-                                  title: 'Real-Time Facial Affect (FER)',
-                                  weightLabel: hasFacialActivity ? '${(effWeightF * 100).round()}% Weight' : 'Not Used',
-                                  scoreValue: hasFacialActivity ? '${facialScore.toStringAsFixed(1)}%' : 'Not Recorded',
-                                  detail: hasFacialActivity
-                                      ? 'Dominant: $dominantFaceEmotion (${(facialConf * 100).toStringAsFixed(0)}% conf)'
-                                      : 'Facial activity not performed',
-                                  scoreColor: hasFacialActivity
-                                      ? (facialScore >= 60 ? const Color(0xFF16A34A) : (facialScore >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)))
-                                      : AppColors.muted,
-                                ),
-                                const Divider(height: 12),
-                                _buildModalityMetricRow(
-                                  icon: LucideIcons.mic,
-                                  iconColor: const Color(0xFF059669),
-                                  title: 'Real-Time Voice Prosody & Emotion',
-                                  weightLabel: hasVoiceSession ? '${(effWeightV * 100).round()}% Weight' : 'Not Used',
-                                  scoreValue: hasVoiceSession ? '${voiceScore.toStringAsFixed(1)}%' : 'Not Recorded',
-                                  detail: hasVoiceSession
-                                      ? 'Acoustic Tone: $_voiceEmotion (${(voiceConf * 100).toStringAsFixed(0)}% conf)'
-                                      : 'Voice activity not performed',
-                                  scoreColor: hasVoiceSession
-                                      ? (voiceScore >= 60 ? const Color(0xFF16A34A) : (voiceScore >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626)))
-                                      : AppColors.muted,
-                                ),
-                              ],
-                            ),
+                          _buildMultimodalBreakdownBox(
+                            questionnaireWellness: questionnaireWellness,
+                            effWeightQ: effWeightQ,
+                            favorableCount: favorableCount,
+                            skippedCount: skippedCount,
+                            hasFacialActivity: hasFacialActivity,
+                            effWeightF: effWeightF,
+                            facialScore: facialScore,
+                            dominantFaceEmotion: dominantFaceEmotion,
+                            facialConf: facialConf,
+                            hasVoiceSession: hasVoiceSession,
+                            effWeightV: effWeightV,
+                            voiceScore: voiceScore,
+                            voiceEmotion: _voiceEmotion,
+                            voiceConf: voiceConf,
                           ),
                           const SizedBox(height: 10),
                           Container(
@@ -7973,6 +8018,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
                           if (!mounted) return;
 
+                          await EmotionalAssessmentService.recordLiveElderAssessmentSummary(
+                            buildLiveSummarySnapshot(
+                              submitted: true,
+                              backendAssessmentId: result.id,
+                            ),
+                          );
+
                           setState(() {
                             _lonelinessScore = calculatedRisk.round();
                             if (_latestSocialAudit != null && _latestSocialAudit!.socialScore != null) {
@@ -8049,6 +8101,73 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     );
   }
 
+  Widget _buildMultimodalBreakdownBox({
+    required double questionnaireWellness,
+    required double effWeightQ,
+    required int favorableCount,
+    required int skippedCount,
+    required bool hasFacialActivity,
+    required double effWeightF,
+    required double facialScore,
+    required String dominantFaceEmotion,
+    required double facialConf,
+    required bool hasVoiceSession,
+    required double effWeightV,
+    required double voiceScore,
+    required String voiceEmotion,
+    required double voiceConf,
+  }) {
+    Color colorForScore(double score) => score >= 60
+        ? const Color(0xFF16A34A)
+        : (score >= 40 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        children: [
+          _buildModalityMetricRow(
+            icon: LucideIcons.clipboardList,
+            iconColor: const Color(0xFF7C3AED),
+            title: 'Questionnaire Responses',
+            weightLabel: '${(effWeightQ * 100).round()}% Weight',
+            scoreValue: '${questionnaireWellness.toStringAsFixed(1)}%',
+            detail: '$favorableCount Favorable (+${favorableCount * 10}%) • $skippedCount Skipped',
+            scoreColor: colorForScore(questionnaireWellness),
+          ),
+          const Divider(height: 12),
+          _buildModalityMetricRow(
+            icon: LucideIcons.camera,
+            iconColor: const Color(0xFF0284C7),
+            title: 'Real-Time Facial Affect (FER)',
+            weightLabel: hasFacialActivity ? '${(effWeightF * 100).round()}% Weight' : 'Not Used',
+            scoreValue: hasFacialActivity ? '${facialScore.toStringAsFixed(1)}%' : 'Not Recorded',
+            detail: hasFacialActivity
+                ? 'Dominant: $dominantFaceEmotion (${(facialConf * 100).toStringAsFixed(0)}% conf)'
+                : 'Facial activity not performed',
+            scoreColor: hasFacialActivity ? colorForScore(facialScore) : AppColors.muted,
+          ),
+          const Divider(height: 12),
+          _buildModalityMetricRow(
+            icon: LucideIcons.mic,
+            iconColor: const Color(0xFF059669),
+            title: 'Real-Time Voice Prosody & Emotion',
+            weightLabel: hasVoiceSession ? '${(effWeightV * 100).round()}% Weight' : 'Not Used',
+            scoreValue: hasVoiceSession ? '${voiceScore.toStringAsFixed(1)}%' : 'Not Recorded',
+            detail: hasVoiceSession
+                ? 'Acoustic Tone: $voiceEmotion (${(voiceConf * 100).toStringAsFixed(0)}% conf)'
+                : 'Voice activity not performed',
+            scoreColor: hasVoiceSession ? colorForScore(voiceScore) : AppColors.muted,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildModalityMetricRow({
     required IconData icon,
     required Color iconColor,
@@ -8113,6 +8232,328 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     return '$m:$s';
   }
 
+  Widget _buildCaregiverLiveElderSummariesSection() {
+    return ValueListenableBuilder<List<Map<String, dynamic>>>(
+      valueListenable: EmotionalAssessmentService.liveElderSummariesNotifier,
+      builder: (context, summaries, _) {
+        final recentSummaries = summaries
+            .where((item) => EmotionalAssessmentService.isSummaryWithinLastWeek(
+                  item['timestamp']?.toString(),
+                ))
+            .toList();
+
+        if (recentSummaries.isEmpty) {
+          final isSinhala = ref.watch(languageProvider).isSinhala;
+          return Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 20),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border, width: 1.2),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.lavenderBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(LucideIcons.clipboardCheck, size: 22, color: AppColors.primary),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isSinhala
+                            ? 'වැඩිහිටියන්ගේ ඇගයීම් සාරාංශ (Elder Assessment Summary)'
+                            : 'Elder Assessment Summaries',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isSinhala
+                            ? 'පසුගිය දින 7 ඇතුළත Elder Assessment Summary එකක් ලැබී නොමැත. Elder කෙනෙකු ඇගයීමක් සිදු කළ විගස නම සහ වේලාව සමඟ මෙහි දිස්වේ.'
+                            : 'No Elder Assessment Summaries recorded in the past 7 days. Once an elder views or submits an assessment summary, it will appear here immediately with name and time.',
+                        style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: recentSummaries
+              .map((item) => _buildCaregiverSummaryCard(item))
+              .toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildCaregiverSummaryCard(Map<String, dynamic> item) {
+    final String residentName = (item['residentName']?.toString() ?? 'Elder').trim();
+    final String residentIdStr = item['residentId']?.toString() ?? '-';
+    final String formattedTime = _formatAssessmentTimestamp(item['timestamp']?.toString());
+    final double wellnessScore = (item['wellnessScore'] as num?)?.toDouble() ?? 0.0;
+    final double lonelinessRisk = (item['lonelinessRisk'] as num?)?.toDouble() ?? 0.0;
+    final String riskTier = item['riskTier']?.toString() ?? 'Moderate Risk';
+    final bool isHighRisk = item['isHighRisk'] == true || riskTier.toLowerCase().contains('high');
+    final bool isModerateRisk = !isHighRisk && riskTier.toLowerCase().contains('moderate');
+    final Color riskColor = isHighRisk
+        ? AppColors.riskHigh
+        : (isModerateRisk ? AppColors.riskModerate : AppColors.riskLow);
+
+    final double qScore = (item['questionnaireWellness'] as num?)?.toDouble() ?? 0.0;
+    final int favorableCount = (item['favorableCount'] as num?)?.toInt() ?? 0;
+    final int skippedCount = (item['skippedCount'] as num?)?.toInt() ?? 0;
+    final int answeredCount = (item['answeredCount'] as num?)?.toInt() ?? 0;
+    final int totalQuestions = (item['totalQuestions'] as num?)?.toInt() ?? 10;
+
+    final bool hasFacialActivity = item['hasFacialActivity'] == true;
+    final double facialScore = (item['facialScore'] as num?)?.toDouble() ?? 0.0;
+    final String dominantFaceEmotion = item['dominantFaceEmotion']?.toString() ?? 'Not Recorded';
+    final double facialConf = (item['facialConf'] as num?)?.toDouble() ?? 0.0;
+
+    final bool hasVoiceSession = item['hasVoiceSession'] == true;
+    final double voiceScore = (item['voiceScore'] as num?)?.toDouble() ?? 0.0;
+    final String voiceEmotion = item['voiceEmotion']?.toString() ?? 'Not Recorded';
+    final double voiceConf = (item['voiceConf'] as num?)?.toDouble() ?? 0.0;
+
+    final double effWeightQ = (item['effWeightQ'] as num?)?.toDouble() ?? 1.0;
+    final double effWeightF = (item['effWeightF'] as num?)?.toDouble() ?? 0.0;
+    final double effWeightV = (item['effWeightV'] as num?)?.toDouble() ?? 0.0;
+    final String formulaSummary = item['formulaSummary']?.toString() ?? '';
+    final bool isSubmitted = item['submitted'] == true;
+
+    final Map<String, dynamic> rawReasons = item['negativeReasons'] is Map
+        ? Map<String, dynamic>.from(item['negativeReasons'] as Map)
+        : <String, dynamic>{};
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isHighRisk ? const Color(0xFFFCA5A5) : AppColors.primary.withValues(alpha: 0.25),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (isHighRisk ? AppColors.riskHigh : AppColors.primary).withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header row with Elder Name, Resident ID, Date & Time, Status & Risk
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: isHighRisk ? const Color(0xFFFEE2E2) : AppColors.lavenderBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isHighRisk ? LucideIcons.shieldAlert : LucideIcons.clipboardCheck,
+                  size: 20,
+                  color: isHighRisk ? AppColors.riskHigh : AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            'Elder Assessment Summary: $residentName',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isSubmitted ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            isSubmitted ? 'Submitted' : 'Live Summary',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: isSubmitted ? const Color(0xFF166534) : const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.clock, size: 12, color: AppColors.primary),
+                            const SizedBox(width: 4),
+                            Text(
+                              formattedTime,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          'Resident ID: $residentIdStr • Answered: $answeredCount/$totalQuestions',
+                          style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: riskColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: riskColor.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  '${riskTier.toUpperCase()} (${lonelinessRisk.toStringAsFixed(1)}%)',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: riskColor),
+                ),
+              ),
+            ],
+          ),
+
+          const Divider(height: 20),
+
+          // Composite score & 3-modality breakdown matching Assessment Summary dialog
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Final Composite Wellness Score: ',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.navy),
+                  ),
+                  Text(
+                    '${wellnessScore.toStringAsFixed(1)}%',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: riskColor),
+                  ),
+                ],
+              ),
+              if (formulaSummary.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Text(
+                    '$formulaSummary ($riskTier)',
+                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF1E40AF)),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          _buildMultimodalBreakdownBox(
+            questionnaireWellness: qScore,
+            effWeightQ: effWeightQ,
+            favorableCount: favorableCount,
+            skippedCount: skippedCount,
+            hasFacialActivity: hasFacialActivity,
+            effWeightF: effWeightF,
+            facialScore: facialScore,
+            dominantFaceEmotion: dominantFaceEmotion,
+            facialConf: facialConf,
+            hasVoiceSession: hasVoiceSession,
+            effWeightV: effWeightV,
+            voiceScore: voiceScore,
+            voiceEmotion: voiceEmotion,
+            voiceConf: voiceConf,
+          ),
+
+          if (rawReasons.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Elder Noted Reasons (වැඩිහිටියා සටහන් කළ හේතු):',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                  ),
+                  const SizedBox(height: 4),
+                  ...rawReasons.entries.map((entry) {
+                    final reasonText = entry.value.toString().replaceAll('\n', ' • ');
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        'Q${entry.key}: $reasonText',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF78350F)),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
@@ -8125,6 +8566,23 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     if (authState.state.isElder) {
       return _buildElderAssessmentLayout(currentQ);
     }
+
+    final isCaregiver = authState.state.isCaregiver;
+
+    if (isCaregiver) {
+      final isSinhala = ref.watch(languageProvider).isSinhala;
+      return CaregiverWeeklyEmotionalWellnessView(
+        residents: _availableResidents,
+        fallbackResident: _currentResident,
+        facilityName: _facilityName,
+        isSinhala: isSinhala,
+        onBackToResidents: () => context.go('/dashboard/residents'),
+        formatTimestamp: _formatAssessmentTimestamp,
+        buildMultimodalBreakdownBox: _buildMultimodalBreakdownBox,
+      );
+    }
+
+    final effectiveSubTab = _selectedSubTab;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -8139,12 +8597,15 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           _buildResidentHeaderCard(),
           const SizedBox(height: 20),
 
+          // Live Elder Assessment Summary for Caregiver (shows immediately with elder name & time)
+          _buildCaregiverLiveElderSummariesSection(),
+
           // 3. Navigation Sub-Tabs (Session, RALPA Trajectory, Interventions, History)
           _buildNavigationSubTabs(),
           const SizedBox(height: 20),
 
-          // 4. View Switching based on _selectedSubTab
-          if (_selectedSubTab == 0) ...[
+          // 4. View Switching based on effectiveSubTab
+          if (!isCaregiver && effectiveSubTab == 0) ...[
             // Active Loneliness & Social Assessment Session (Proposal Figure 11-4)
             ResponsiveBuilder(
               mobile: (context) => Column(
@@ -8166,7 +8627,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 ],
               ),
             ),
-          ] else if (_selectedSubTab == 1) ...[
+          ] else if (effectiveSubTab == 1) ...[
             // Personalized Interventions & Reassessment Tracking (FR11, FR14)
             if (authState.state.isElder)
               _buildElderCalmingPersonalizedActivitiesPanel()
@@ -8183,18 +8644,24 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   Widget _buildNavigationSubTabs() {
     final isSinhala = ref.watch(languageProvider).isSinhala;
+    final isCaregiver = ref.watch(authProvider).state.isCaregiver;
+    final effectiveSubTab = (isCaregiver && _selectedSubTab == 0) ? 1 : _selectedSubTab;
     final tabs = [
+      if (!isCaregiver)
+        {
+          'tabIndex': 0,
+          'title': isSinhala ? 'ක්‍රියාකාරී ඇගයීම' : 'Active Assessment',
+          'icon': LucideIcons.messageSquare,
+          'desc': isSinhala ? 'ව්‍යුහාත්මක සැසිය' : 'Fig 11-4 Structured Session'
+        },
       {
-        'title': isSinhala ? 'ක්‍රියාකාරී ඇගයීම' : 'Active Assessment',
-        'icon': LucideIcons.messageSquare,
-        'desc': isSinhala ? 'ව්‍යුහාත්මක සැසිය' : 'Fig 11-4 Structured Session'
-      },
-      {
+        'tabIndex': 1,
         'title': isSinhala ? 'සුවතා මැදිහත්වීම්' : 'Care Interventions',
         'icon': LucideIcons.sparkles,
         'desc': isSinhala ? 'නැවත ඇගයීම්' : 'FR11 / FR14 Reassessments'
       },
       {
+        'tabIndex': 2,
         'title': isSinhala ? 'ඇගයීම් ඉතිහාසය' : 'Assessment History',
         'icon': LucideIcons.history,
         'desc': isSinhala ? 'කාලානුක්‍රමික වාර්තා' : 'FR4 Longitudinal Records'
@@ -8216,11 +8683,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             runSpacing: 8,
             children: List.generate(tabs.length, (index) {
               final tab = tabs[index];
-              final isSelected = _selectedSubTab == index;
+              final tabIndex = tab['tabIndex'] as int;
+              final isSelected = effectiveSubTab == tabIndex;
               return InkWell(
                 onTap: () {
                   setState(() {
-                    _selectedSubTab = index;
+                    _selectedSubTab = tabIndex;
                   });
                 },
                 borderRadius: BorderRadius.circular(12),
