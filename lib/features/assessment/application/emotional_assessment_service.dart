@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/app_config.dart';
 
 /// Clinical domain result after submitting an emotional wellness assessment.
@@ -252,6 +254,320 @@ class EmotionalAssessmentService {
   }
 
   static final Map<int, List<Map<String, dynamic>>> _localSubmittedAssessments = {};
+  static const String _elderSummaryStorageKey = 'carevora_elder_assessment_summaries_v1';
+
+  /// Live reactive list of latest Elder Assessment Summaries shared with Caregivers.
+  static final ValueNotifier<List<Map<String, dynamic>>> liveElderSummariesNotifier =
+      ValueNotifier<List<Map<String, dynamic>>>(<Map<String, dynamic>>[]);
+
+  static const Duration summaryRetentionPeriod = Duration(days: 30);
+
+  static DateTime? _parseSummaryTimestamp(String? iso) {
+    if (iso == null || iso.trim().isEmpty) return null;
+    final parsed = DateTime.tryParse(iso.trim());
+    return parsed?.toLocal();
+  }
+
+  static bool isSummaryWithinLastWeek(String? iso, {DateTime? now}) {
+    final dt = _parseSummaryTimestamp(iso);
+    if (dt == null) return false;
+    final refNow = now ?? DateTime.now();
+    return refNow.difference(dt) <= summaryRetentionPeriod;
+  }
+
+  static List<Map<String, dynamic>> _pruneAndSortSevenDays(
+    List<Map<String, dynamic>> items,
+  ) {
+    final now = DateTime.now();
+    final filtered = items
+        .where((item) => isSummaryWithinLastWeek(item['timestamp']?.toString(), now: now))
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    filtered.sort((a, b) {
+      final dtA = _parseSummaryTimestamp(a['timestamp']?.toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final dtB = _parseSummaryTimestamp(b['timestamp']?.toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return dtB.compareTo(dtA);
+    });
+    if (filtered.length > 100) {
+      filtered.removeRange(100, filtered.length);
+    }
+    return filtered;
+  }
+
+  static Future<void> loadElderAssessmentSummaries() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final raw = prefs.getString(_elderSummaryStorageKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final parsed = _pruneAndSortSevenDays(
+        decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList(),
+      );
+      final currentEncoded = jsonEncode(liveElderSummariesNotifier.value);
+      final nextEncoded = jsonEncode(parsed);
+      if (currentEncoded != nextEncoded) {
+        liveElderSummariesNotifier.value = parsed;
+      }
+      if (decoded.length != parsed.length) {
+        await prefs.setString(_elderSummaryStorageKey, nextEncoded);
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> recordLiveElderAssessmentSummary(
+    Map<String, dynamic> summary,
+  ) async {
+    final copy = Map<String, dynamic>.from(summary);
+    final key = copy['summaryKey']?.toString();
+    final backendId = copy['backendAssessmentId']?.toString();
+    final updated = List<Map<String, dynamic>>.from(liveElderSummariesNotifier.value);
+    if (key != null && key.isNotEmpty) {
+      updated.removeWhere((item) => item['summaryKey']?.toString() == key);
+    }
+    if (backendId != null && backendId.isNotEmpty) {
+      updated.removeWhere((item) => item['backendAssessmentId']?.toString() == backendId);
+    }
+    updated.insert(0, copy);
+    final pruned = _pruneAndSortSevenDays(updated);
+    liveElderSummariesNotifier.value = pruned;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_elderSummaryStorageKey, jsonEncode(pruned));
+    } catch (_) {}
+  }
+
+  static Map<String, dynamic> _buildSummaryFromBackendRecord({
+    required int residentId,
+    required String residentName,
+    required Map<String, dynamic> record,
+  }) {
+    final int assessmentId = (record['id'] as num?)?.toInt() ?? 0;
+    final double fallbackScore = (record['emotionalScore'] as num?)?.toDouble() ??
+        (record['overallScore'] as num?)?.toDouble() ??
+        0.0;
+
+    final List<Map<String, dynamic>> factors = record['contributingFactors'] is List
+        ? List<Map<String, dynamic>>.from(
+            (record['contributingFactors'] as List).whereType<Map>(),
+          )
+        : const [];
+
+    double qScore = fallbackScore;
+    bool hasFacial = false;
+    double facialScore = 0.0;
+    String dominantFaceEmotion = 'Not Recorded';
+    double facialConf = 0.0;
+    bool hasVoice = false;
+    double voiceScore = 0.0;
+    String voiceEmotion = 'Not Recorded';
+    double voiceConf = 0.0;
+
+    for (final factor in factors) {
+      final cat = factor['category']?.toString().toLowerCase() ?? '';
+      final fScore = (factor['score'] as num?)?.toDouble() ?? 0.0;
+      final desc = factor['description']?.toString() ?? '';
+      if (cat == 'questionnaire') {
+        qScore = fScore;
+      } else if (cat == 'facial') {
+        hasFacial = true;
+        facialScore = fScore;
+        final emotionMatch = RegExp(r'detected\s+([A-Za-z_]+)', caseSensitive: false).firstMatch(desc);
+        final observedMatch = RegExp(r'observed\s+([A-Za-z_]+)', caseSensitive: false).firstMatch(desc);
+        dominantFaceEmotion = emotionMatch?.group(1)?.toUpperCase() ??
+            observedMatch?.group(1)?.toUpperCase() ??
+            'OBSERVED';
+        final confMatch = RegExp(r'([0-9]+(?:\.[0-9]+)?)%\s*confidence', caseSensitive: false).firstMatch(desc);
+        if (confMatch != null) {
+          final pct = double.tryParse(confMatch.group(1) ?? '');
+          if (pct != null) facialConf = pct / 100.0;
+        }
+      } else if (cat == 'voice') {
+        hasVoice = true;
+        voiceScore = fScore;
+        voiceEmotion = 'Acoustic Prosody';
+      }
+    }
+
+    final double rawQ = 0.50;
+    final double rawF = hasFacial ? 0.30 : 0.0;
+    final double rawV = hasVoice ? 0.20 : 0.0;
+    final double totalWeight = rawQ + rawF + rawV;
+    final double effW_Q = totalWeight > 0 ? rawQ / totalWeight : 1.0;
+    final double effW_F = totalWeight > 0 ? rawF / totalWeight : 0.0;
+    final double effW_V = totalWeight > 0 ? rawV / totalWeight : 0.0;
+
+    final double wellness = double.parse(
+      ((effW_Q * qScore) + (effW_F * facialScore) + (effW_V * voiceScore)).clamp(0.0, 100.0).toStringAsFixed(1),
+    );
+    final double risk = double.parse((100.0 - wellness).clamp(0.0, 100.0).toStringAsFixed(1));
+    final String riskTier = risk >= 65.0
+        ? 'High Risk'
+        : (risk >= 35.0 ? 'Moderate Risk' : 'Low Risk');
+
+    final List<String> formulaParts = ['(${(effW_Q * 100).round()}% × ${qScore.round()}%)'];
+    if (hasFacial) {
+      formulaParts.add('(${(effW_F * 100).round()}% × ${facialScore.round()}%)');
+    }
+    if (hasVoice) {
+      formulaParts.add('(${(effW_V * 100).round()}% × ${voiceScore.round()}%)');
+    }
+
+    final int favorableCount = (qScore / 10.0).round().clamp(0, 10);
+    final Map<String, dynamic> rawReasons = record['negativeReasons'] is Map
+        ? Map<String, dynamic>.from(record['negativeReasons'] as Map)
+        : <String, dynamic>{};
+
+    return {
+      'summaryKey': 'backend_${residentId}_$assessmentId',
+      'backendAssessmentId': assessmentId,
+      'residentId': residentId,
+      'residentName': residentName,
+      'timestamp': record['timestamp']?.toString() ?? DateTime.now().toIso8601String(),
+      'wellnessScore': wellness,
+      'lonelinessRisk': risk,
+      'riskTier': riskTier,
+      'isHighRisk': risk >= 65.0,
+      'questionnaireWellness': qScore,
+      'favorableCount': favorableCount,
+      'skippedCount': 0,
+      'answeredCount': 10,
+      'totalQuestions': 10,
+      'hasFacialActivity': hasFacial,
+      'facialScore': facialScore,
+      'dominantFaceEmotion': dominantFaceEmotion,
+      'facialConf': facialConf,
+      'hasVoiceSession': hasVoice,
+      'voiceScore': voiceScore,
+      'voiceEmotion': voiceEmotion,
+      'voiceConf': voiceConf,
+      'effWeightQ': effW_Q,
+      'effWeightF': effW_F,
+      'effWeightV': effW_V,
+      'formulaSummary': 'Formula: ${formulaParts.join(' + ')} = $wellness%',
+      'submitted': true,
+      'negativeReasons': rawReasons,
+    };
+  }
+
+  /// Syncs submitted Elder Assessment Summaries from the last 7 days from the backend
+  /// and merges them with local SharedPreferences summaries so assessments remain
+  /// visible across browser sessions/ports for up to one week.
+  static Future<void> syncRecentBackendElderSummaries({
+    String? token,
+    Map<int, String>? fallbackResidents,
+  }) async {
+    try {
+      await loadElderAssessmentSummaries();
+
+      final Map<int, String> residentNames = {
+        ...?fallbackResidents,
+      };
+      for (final item in liveElderSummariesNotifier.value) {
+        final rId = (item['residentId'] as num?)?.toInt();
+        final rName = item['residentName']?.toString();
+        if (rId != null && rName != null && rName.isNotEmpty) {
+          residentNames.putIfAbsent(rId, () => rName);
+        }
+      }
+
+      final uri = Uri.parse('$baseUrl/api/residents');
+      final Map<String, String> headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      };
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+
+      try {
+        final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(res.body);
+          final list = decoded is Map ? decoded['data'] as List? : null;
+          if (list != null) {
+            for (final raw in list.whereType<Map>()) {
+              final rId = (raw['id'] as num?)?.toInt();
+              final rName = raw['name']?.toString();
+              if (rId != null && rName != null && rName.isNotEmpty) {
+                residentNames[rId] = rName;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+
+      if (residentNames.isEmpty) return;
+
+      final List<Map<String, dynamic>> backendSummaries = [];
+      final entries = residentNames.entries.toList();
+      final results = await Future.wait(
+        entries.map((e) => fetchResidentAssessments(residentId: e.key, token: token)),
+      );
+
+      final now = DateTime.now();
+      for (int i = 0; i < entries.length; i++) {
+        final resId = entries[i].key;
+        final resName = entries[i].value;
+        for (final record in results[i]) {
+          if (isSummaryWithinLastWeek(record['timestamp']?.toString(), now: now)) {
+            backendSummaries.add(
+              _buildSummaryFromBackendRecord(
+                residentId: resId,
+                residentName: resName,
+                record: record,
+              ),
+            );
+          }
+        }
+      }
+
+      if (backendSummaries.isEmpty) return;
+
+      final List<Map<String, dynamic>> currentLocal = _pruneAndSortSevenDays(
+        liveElderSummariesNotifier.value,
+      );
+      final Set<String> localBackendIds = currentLocal
+          .map((e) => e['backendAssessmentId']?.toString())
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toSet();
+
+      final List<Map<String, dynamic>> merged = List<Map<String, dynamic>>.from(currentLocal);
+      for (final bItem in backendSummaries) {
+        final bId = bItem['backendAssessmentId']?.toString();
+        if (bId != null && localBackendIds.contains(bId)) {
+          continue;
+        }
+        // Avoid keeping an unsubmitted live preview duplicate for an already submitted record
+        final bResId = bItem['residentId']?.toString();
+        final bTime = _parseSummaryTimestamp(bItem['timestamp']?.toString());
+        if (bTime != null) {
+          merged.removeWhere((localItem) {
+            if (localItem['submitted'] == true) return false;
+            if (localItem['residentId']?.toString() != bResId) return false;
+            final lTime = _parseSummaryTimestamp(localItem['timestamp']?.toString());
+            if (lTime == null) return false;
+            return (lTime.difference(bTime).abs()) <= const Duration(minutes: 2);
+          });
+        }
+        merged.add(bItem);
+      }
+
+      final sortedMerged = _pruneAndSortSevenDays(merged);
+      final currentEncoded = jsonEncode(liveElderSummariesNotifier.value);
+      final nextEncoded = jsonEncode(sortedMerged);
+      if (currentEncoded != nextEncoded) {
+        liveElderSummariesNotifier.value = sortedMerged;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_elderSummaryStorageKey, nextEncoded);
+      }
+    } catch (_) {}
+  }
 
   static void cacheLocalAssessment(int residentId, Map<String, dynamic> record) {
     _localSubmittedAssessments.putIfAbsent(residentId, () => []);
