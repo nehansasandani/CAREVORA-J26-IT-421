@@ -125,7 +125,9 @@ class DashboardShell extends ConsumerWidget {
         currentRoute.startsWith('/dashboard/metabolic') ||
         currentRoute.startsWith('/dashboard/station-help') ||
         currentRoute.startsWith('/dashboard/care-plans') ||
-        currentRoute.startsWith('/dashboard/reports');
+        currentRoute.startsWith('/dashboard/reports') ||
+        currentRoute.startsWith('/dashboard/medicine') ||
+        currentRoute.startsWith('/dashboard/doctor');
 
     if (hasOwnAnimation) {
       return Expanded(child: content);
