@@ -59,6 +59,7 @@ class _CaregiverWeeklyEmotionalWellnessViewState
   int _weekOffset = 0; // 0 = current week (Mon..Sun), -1 = last week, etc.
   int? _selectedDayIndex; // 0..6 within active week
   bool _showAllWeekSessions = false;
+  int? _selectedSlotFilter; // null = show all sessions for selected day, 0..2 = focus slot 1..3
 
   @override
   void dispose() {
@@ -362,6 +363,7 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                   setState(() {
                     _selectedDayIndex = idx;
                     _showAllWeekSessions = false;
+                    _selectedSlotFilter = null;
                   });
                 },
               ).animate().fadeIn(delay: 160.ms, duration: 350.ms),
@@ -378,26 +380,10 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                   setState(() {
                     _selectedDayIndex = idx;
                     _showAllWeekSessions = false;
+                    _selectedSlotFilter = null;
                   });
                 },
               ).animate().fadeIn(delay: 200.ms, duration: 360.ms),
-              const SizedBox(height: 18),
-
-              _buildModalitySummaryRow(
-                weekSummaries: weekSummaries,
-                dayBuckets: dayBuckets,
-              ).animate().fadeIn(delay: 240.ms, duration: 360.ms),
-              const SizedBox(height: 18),
-
-              _buildBottomInsightsRow(
-                activeResident: activeResident,
-                residentSummaries: residentSummaries,
-                weekSummaries: weekSummaries,
-                dailyScores: dailyScores,
-                activeMonday: activeMonday,
-                bestDayIdx: bestDayIdx,
-                lowestDayIdx: lowestDayIdx,
-              ).animate().fadeIn(delay: 280.ms, duration: 360.ms),
               const SizedBox(height: 20),
 
               _buildSelectedDaySessionsSection(
@@ -1599,447 +1585,6 @@ class _CaregiverWeeklyEmotionalWellnessViewState
     );
   }
 
-  Widget _buildModalitySummaryRow({
-    required List<Map<String, dynamic>> weekSummaries,
-    required List<List<Map<String, dynamic>>> dayBuckets,
-  }) {
-    final isSinhala = widget.isSinhala;
-    final int qDays = dayBuckets.where((b) => b.isNotEmpty).length;
-    final int fDays = dayBuckets
-        .where((b) => b.any((s) => s['hasFacialActivity'] == true))
-        .length;
-    final int vDays = dayBuckets
-        .where((b) => b.any((s) => s['hasVoiceSession'] == true))
-        .length;
-
-    // Real questionnaire insight
-    String qSummary;
-    if (weekSummaries.isEmpty) {
-      qSummary = isSinhala
-          ? 'මෙම සතියේ ප්‍රශ්නාවලි ප්‍රතිචාර තවම ලැබී නොමැත.'
-          : 'No questionnaire responses recorded during this week yet.';
-    } else {
-      final avgQ = weekSummaries.fold<double>(
-            0.0,
-            (acc, s) => acc + ((s['questionnaireWellness'] as num?)?.toDouble() ?? 0.0),
-          ) /
-          weekSummaries.length;
-      qSummary = avgQ >= 70
-          ? (isSinhala
-              ? 'සාමාන්‍යය ${avgQ.round()}% — බොහෝ දුරට සුබවාදී සහ සන්සුන් ප්‍රතිචාර පෙන්නුම් කරයි.'
-              : 'Average ${avgQ.round()}% — generally positive mood across answered prompts.')
-          : (isSinhala
-              ? 'සාමාන්‍යය ${avgQ.round()}% — පවුලේ මතකයන් හෝ හුදකලා බව සම්බන්ධ හේතු සටහන් කර ඇත.'
-              : 'Average ${avgQ.round()}% — noted feelings of loneliness or missing loved ones.');
-    }
-
-    // Real facial insight
-    final facialSessions = weekSummaries.where((s) => s['hasFacialActivity'] == true).toList();
-    String fSummary;
-    if (facialSessions.isEmpty) {
-      fSummary = isSinhala
-          ? 'මෙම සතියේ කැමරා මුහුණු හැඟීම් පරීක්ෂාව සිදු කර නොමැත.'
-          : 'Facial affect activity was not recorded in this week’s sessions.';
-    } else {
-      final emotions = facialSessions
-          .map((s) => s['dominantFaceEmotion']?.toString() ?? '')
-          .where((e) => e.isNotEmpty && e != 'Not Recorded')
-          .toSet()
-          .join(', ');
-      final avgF = facialSessions.fold<double>(
-            0.0,
-            (acc, s) => acc + ((s['facialScore'] as num?)?.toDouble() ?? 0.0),
-          ) /
-          facialSessions.length;
-      fSummary = isSinhala
-          ? 'සාමාන්‍යය ${avgF.round()}% • ප්‍රධාන හැඟීම්: ${emotions.isEmpty ? "Observed" : emotions}.'
-          : 'Avg ${avgF.round()}% across ${facialSessions.length} checks • Expressions: ${emotions.isEmpty ? "Observed" : emotions}.';
-    }
-
-    // Real voice insight
-    final voiceSessions = weekSummaries.where((s) => s['hasVoiceSession'] == true).toList();
-    String vSummary;
-    if (voiceSessions.isEmpty) {
-      vSummary = isSinhala
-          ? 'මෙම සතියේ හඬ පටිගත කිරීමේ විශ්ලේෂණය සිදු කර නොමැත.'
-          : 'Voice prosody activity was not recorded in this week’s sessions.';
-    } else {
-      final avgV = voiceSessions.fold<double>(
-            0.0,
-            (acc, s) => acc + ((s['voiceScore'] as num?)?.toDouble() ?? 0.0),
-          ) /
-          voiceSessions.length;
-      final tone = voiceSessions.first['voiceEmotion']?.toString() ?? 'Steady';
-      vSummary = isSinhala
-          ? 'සාමාන්‍යය ${avgV.round()}% • හඬ ස්වරය: $tone.'
-          : 'Avg ${avgV.round()}% across ${voiceSessions.length} checks • Tone: $tone.';
-    }
-
-    final cards = [
-      _ModalitySummaryData(
-        title: isSinhala ? 'ප්‍රශ්නාවලි ප්‍රතිචාර' : 'Questionnaire Responses',
-        recordedText: 'Recorded: $qDays/7',
-        recordedActive: qDays > 0,
-        description: qSummary,
-        icon: LucideIcons.clipboardList,
-        iconColor: AppColors.primary,
-        iconBg: const Color(0xFFEDE9FE),
-      ),
-      _ModalitySummaryData(
-        title: isSinhala ? 'මුහුණේ හැඟීම් (FER)' : 'Facial Emotion (FER)',
-        recordedText: fDays > 0 ? 'Recorded: $fDays/7' : 'Not Recorded: 0/7',
-        recordedActive: fDays > 0,
-        description: fSummary,
-        icon: LucideIcons.smile,
-        iconColor: const Color(0xFF2563EB),
-        iconBg: const Color(0xFFDBEAFE),
-      ),
-      _ModalitySummaryData(
-        title: isSinhala ? 'හඬ ස්වර විශ්ලේෂණය' : 'Voice Prosody & Emotion',
-        recordedText: vDays > 0 ? 'Recorded: $vDays/7' : 'Not Recorded: 0/7',
-        recordedActive: vDays > 0,
-        description: vSummary,
-        icon: LucideIcons.mic,
-        iconColor: const Color(0xFF16A34A),
-        iconBg: const Color(0xFFDCFCE7),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 820) {
-          return Column(
-            children: cards
-                .map((c) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildModalityCard(c),
-                    ))
-                .toList(),
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (int i = 0; i < cards.length; i++) ...[
-              Expanded(child: _buildModalityCard(cards[i])),
-              if (i < cards.length - 1) const SizedBox(width: 14),
-            ],
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildModalityCard(_ModalitySummaryData item) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE8E1FA), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: item.iconBg,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(item.icon, size: 20, color: item.iconColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: item.recordedActive
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    item.recordedText,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: item.recordedActive
-                          ? const Color(0xFF166534)
-                          : AppColors.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  item.description,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.body,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomInsightsRow({
-    required _ResidentOption activeResident,
-    required List<Map<String, dynamic>> residentSummaries,
-    required List<Map<String, dynamic>> weekSummaries,
-    required List<double?> dailyScores,
-    required DateTime activeMonday,
-    required int? bestDayIdx,
-    required int? lowestDayIdx,
-  }) {
-    final isSinhala = widget.isSinhala;
-
-    // Gather top Elder Noted Reasons across this week
-    final List<String> notedHighlights = [];
-    for (final s in weekSummaries) {
-      final reasons = s['negativeReasons'];
-      if (reasons is Map) {
-        for (final entry in reasons.entries) {
-          final txt = entry.value.toString().replaceAll('\n', ' • ').trim();
-          if (txt.isNotEmpty && notedHighlights.length < 3) {
-            notedHighlights.add('Q${entry.key}: $txt');
-          }
-        }
-      }
-    }
-
-    String observationBody;
-    if (weekSummaries.isEmpty) {
-      observationBody = isSinhala
-          ? '${activeResident.name} සඳහා මෙම සතියේ ඇගයීම් සටහන් තවම ලැබී නොමැත.'
-          : 'No weekly observations recorded for ${activeResident.name} in this week window yet.';
-    } else {
-      final bestStr = bestDayIdx != null && dailyScores[bestDayIdx] != null
-          ? '${_dayShort(activeMonday.add(Duration(days: bestDayIdx)).weekday)} (${dailyScores[bestDayIdx]!.round()}%)'
-          : '';
-      final lowStr = lowestDayIdx != null && dailyScores[lowestDayIdx] != null
-          ? '${_dayShort(activeMonday.add(Duration(days: lowestDayIdx)).weekday)} (${dailyScores[lowestDayIdx]!.round()}%)'
-          : '';
-      if (isSinhala) {
-        observationBody =
-            '${activeResident.name} මෙම සතියේ ඇගයීම් ${weekSummaries.length}කට සහභාගී වී ඇත. '
-            '${bestStr.isNotEmpty ? "හොඳම දිනය $bestStr වන අතර " : ""}'
-            '${lowStr.isNotEmpty ? "අවම අගය $lowStr ලෙස වාර්තා විය." : ""}'
-            '${notedHighlights.isNotEmpty ? "\nසටහන් කළ හේතු: ${notedHighlights.first}" : ""}';
-      } else {
-        observationBody =
-            '${activeResident.name} completed ${weekSummaries.length} session(s) this week. '
-            '${bestStr.isNotEmpty ? "Peak wellness appeared on $bestStr" : ""}'
-            '${lowStr.isNotEmpty && lowStr != bestStr ? ", while $lowStr showed lower mood." : "."}'
-            '${notedHighlights.isNotEmpty ? "\nKey note: ${notedHighlights.first}" : ""}';
-      }
-    }
-
-    // Caregiver Attention card content
-    final highRiskSessions = weekSummaries.where((s) {
-      final score = (s['wellnessScore'] as num?)?.toDouble() ?? 100.0;
-      return score < 50.0 || s['isHighRisk'] == true;
-    }).toList();
-
-    String attentionBody;
-    if (highRiskSessions.isNotEmpty) {
-      final latestLow = highRiskSessions.first;
-      final score = (latestLow['wellnessScore'] as num?)?.toDouble() ?? 0.0;
-      final when = widget.formatTimestamp(latestLow['timestamp']?.toString());
-      attentionBody = isSinhala
-          ? '$when දින අඩු සුවතා අගයක් (${score.toStringAsFixed(0)}%) වාර්තා විය.\n→ සුහද කතාබහක්, සන්සුන් සංගීතය හෝ කණ්ඩායම් ක්‍රියාකාරකම් සඳහා යොමු කරන්න.'
-          : 'Low mood detected on $when (${score.toStringAsFixed(0)}%).\n→ Try a friendly conversation, play soothing music, or involve them in gentle group activities.';
-    } else if (weekSummaries.isNotEmpty) {
-      attentionBody = isSinhala
-          ? 'මෙම සතියේ දැඩි අවදානම් අවස්ථා වාර්තා වී නොමැත.\n→ දැනට පවතින සුහද සත්කාර සහ දෛනික ක්‍රියාකාරකම් දිගටම පවත්වා ගන්න.'
-          : 'No high-risk drop detected this week.\n→ Continue routine check-ins, social engagement, and calming daily activities.';
-    } else {
-      attentionBody = isSinhala
-          ? 'වැඩිහිටියාගේ මීළඟ ඇගයීම සම්පූර්ණ වූ පසු සත්කාර උපදෙස් මෙහි ස්වයංක්‍රීයව දිස්වේ.'
-          : 'Personalized caregiver guidance will appear automatically once an assessment is recorded.';
-    }
-
-    // 14-day Outlook card (honest check against distinct assessed days across all retained summaries)
-    final Set<String> distinctDaysAll = {};
-    final cutoff14 = DateTime.now().subtract(const Duration(days: 14));
-    for (final s in residentSummaries) {
-      final dt = _parseTs(s['timestamp']?.toString());
-      if (dt != null && !dt.isBefore(cutoff14)) {
-        distinctDaysAll.add('${dt.year}-${dt.month}-${dt.day}');
-      }
-    }
-    final bool hasSufficientOutlook = distinctDaysAll.length >= 7;
-    final String outlookBody = hasSufficientOutlook
-        ? (isSinhala
-            ? 'පසුගිය දින 14 තුළ දින ${distinctDaysAll.length}ක දත්ත ඇත. සතිපතා ප්‍රගතිය ස්ථාවරව නිරීක්ෂණය කළ හැක.'
-            : '${distinctDaysAll.length} active assessment days captured in the past 14 days — longitudinal pattern available.')
-        : (isSinhala
-            ? 'ප්‍රමාණවත් දිගුකාලීන ඉතිහාසයක් ඇති විට පමණක් ලබා ගත හැක (${distinctDaysAll.length}/7 දින වාර්තා වී ඇත).'
-            : 'Available only when sufficient history exists (${distinctDaysAll.length}/7 days recorded in past 14 days).');
-
-    final cards = [
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFF3EEFF), Color(0xFFEAE3FE)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFDDD2FB)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(LucideIcons.calendarCheck, size: 17, color: AppColors.primaryDeep),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isSinhala ? 'සතිපතා නිරීක්ෂණ සහ සටහන්' : 'Weekly Observations & Care Notes',
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.navy),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              observationBody,
-              style: const TextStyle(fontSize: 12, color: AppColors.navy, height: 1.45),
-            ),
-          ],
-        ),
-      ),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: highRiskSessions.isNotEmpty
-                ? const [Color(0xFFFEF3C7), Color(0xFFFDE68A)]
-                : const [Color(0xFFECFDF5), Color(0xFFD1FAE5)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: highRiskSessions.isNotEmpty
-                ? const Color(0xFFFCD34D)
-                : const Color(0xFFA7F3D0),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  highRiskSessions.isNotEmpty ? LucideIcons.alertTriangle : LucideIcons.heartHandshake,
-                  size: 17,
-                  color: highRiskSessions.isNotEmpty ? const Color(0xFFB45309) : const Color(0xFF047857),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isSinhala ? 'භාරකරුගේ අවධානය' : 'Caregiver Attention',
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.navy),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              attentionBody,
-              style: const TextStyle(fontSize: 12, color: AppColors.navy, height: 1.45),
-            ),
-          ],
-        ),
-      ),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFF3EEFF), Color(0xFFEDE9FE)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFDDD2FB)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(LucideIcons.calendarClock, size: 17, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isSinhala ? 'දින 14 ඉදිරි දැක්ම' : '14-day Outlook',
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: AppColors.navy),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              outlookBody,
-              style: const TextStyle(fontSize: 12, color: AppColors.body, height: 1.45),
-            ),
-          ],
-        ),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 860) {
-          return Column(
-            children: cards
-                .map((c) => Padding(padding: const EdgeInsets.only(bottom: 12), child: c))
-                .toList(),
-          );
-        }
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 5, child: cards[0]),
-              const SizedBox(width: 14),
-              Expanded(flex: 4, child: cards[1]),
-              const SizedBox(width: 14),
-              Expanded(flex: 3, child: cards[2]),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildSelectedDaySessionsSection({
     required _ResidentOption activeResident,
     required List<List<Map<String, dynamic>>> dayBuckets,
@@ -2051,104 +1596,280 @@ class _CaregiverWeeklyEmotionalWellnessViewState
     final selectedDate = activeMonday.add(Duration(days: selectedDay));
     final selectedDayLabel =
         '${_dayShort(selectedDate.weekday)}, ${selectedDate.day} ${_monthShort(selectedDate.month)} ${selectedDate.year}';
-    final sessionsToDisplay =
-        _showAllWeekSessions ? weekSummaries : dayBuckets[selectedDay];
+
+    // Chronological order (earliest -> latest) so daily sessions map cleanly to Session 1, 2, 3
+    final List<Map<String, dynamic>> daySessionsChronological =
+        List<Map<String, dynamic>>.from(dayBuckets[selectedDay])
+          ..sort((a, b) {
+            final dtA = _parseTs(a['timestamp']?.toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final dtB = _parseTs(b['timestamp']?.toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+            return dtA.compareTo(dtB);
+          });
+
+    final List<Map<String, dynamic>> sessionsToDisplay;
+    if (_showAllWeekSessions) {
+      sessionsToDisplay = weekSummaries;
+    } else if (_selectedSlotFilter != null &&
+        _selectedSlotFilter! >= 0 &&
+        _selectedSlotFilter! < daySessionsChronological.length) {
+      sessionsToDisplay = [daySessionsChronological[_selectedSlotFilter!]];
+    } else {
+      sessionsToDisplay = daySessionsChronological;
+    }
+
+    final int dayDoneCount = math.min(daySessionsChronological.length, 3);
+    final double? dayAvgScore = daySessionsChronological.isEmpty
+        ? null
+        : daySessionsChronological.fold<double>(
+              0.0,
+              (acc, s) => acc + ((s['wellnessScore'] as num?)?.toDouble() ?? 0.0),
+            ) /
+            daySessionsChronological.length;
+    final Color dayAvgColor = dayAvgScore == null
+        ? AppColors.muted
+        : (dayAvgScore >= 60.0
+            ? const Color(0xFF16A34A)
+            : (dayAvgScore >= 40.0 ? const Color(0xFFD97706) : AppColors.riskHigh));
+    final Color dayAvgBg = dayAvgScore == null
+        ? const Color(0xFFF1F5F9)
+        : (dayAvgScore >= 60.0
+            ? const Color(0xFFDCFCE7)
+            : (dayAvgScore >= 40.0 ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2)));
+    final String initials = activeResident.name.trim().isNotEmpty
+        ? activeResident.name
+            .trim()
+            .substring(0, math.min(2, activeResident.name.trim().length))
+            .toUpperCase()
+        : 'EL';
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8E1FA), width: 1.3),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5DCFA), width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: AppColors.lavenderBg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(LucideIcons.clipboardCheck, size: 17, color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _showAllWeekSessions
-                            ? (isSinhala
-                                ? '${activeResident.name} — සතියේ සියලුම ඇගයීම් වාර්තා'
-                                : '${activeResident.name} — All Weekly Assessment Summaries')
-                            : (isSinhala
-                                ? '${activeResident.name} — $selectedDayLabel ඇගයීම් සාරාංශ'
-                                : '${activeResident.name} — $selectedDayLabel Summaries'),
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                        ),
+          // Attractive soft-lavender header banner with 3-dot progress meter & segmented switcher
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF7F3FF), Color(0xFFEEE7FF), Color(0xFFFAF6FF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFDFD3FC), width: 1.2),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final bool isCompact = constraints.maxWidth < 760;
+
+                final headerLeft = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: AppColors.primaryGradient,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.22),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      Text(
-                        isSinhala
-                            ? 'ප්‍රශ්නාවලි ලකුණු, බහු-මාධ්‍ය විශ්ලේෂණය සහ වැඩිහිටියා සටහන් කළ හේතු'
-                            : 'Detailed multimodal scores, timestamps, and elder noted reasons',
-                        style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+                      child: CarevoraAvatar(
+                        avatarUrl: activeResident.avatarUrl,
+                        initials: initials,
+                        radius: 22,
+                        backgroundColor: AppColors.primarySoft,
+                        foregroundColor: AppColors.primaryDeep,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                _showAllWeekSessions
+                                    ? (isSinhala
+                                        ? '${activeResident.name} • සතිපතා ඇගයීම්'
+                                        : '${activeResident.name} • Weekly Sessions')
+                                    : '${activeResident.name} • $selectedDayLabel',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              if (!_showAllWeekSessions && dayAvgScore != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: dayAvgBg,
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: dayAvgColor.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Text(
+                                    isSinhala
+                                        ? 'දෛනික සාමාන්‍යය: ${dayAvgScore.toStringAsFixed(1)}%'
+                                        : 'Daily Avg: ${dayAvgScore.toStringAsFixed(1)}%',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: dayAvgColor,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          if (_showAllWeekSessions)
+                            Text(
+                              isSinhala
+                                  ? 'මෙම සතියේ සම්පූර්ණ ඇගයීම් ${weekSummaries.length} ක සවිස්තරාත්මක සාරාංශ'
+                                  : 'All ${weekSummaries.length} recorded assessment summaries from this week',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.body),
+                            )
+                          else
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                // Sleek 3-pill daily progress meter
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: List.generate(3, (dotIdx) {
+                                    final bool filled = dotIdx < dayDoneCount;
+                                    return AnimatedContainer(
+                                      duration: const Duration(milliseconds: 220),
+                                      width: filled ? 22 : 16,
+                                      height: 7,
+                                      margin: const EdgeInsets.only(right: 4),
+                                      decoration: BoxDecoration(
+                                        gradient: filled ? AppColors.primaryGradient : null,
+                                        color: filled ? null : const Color(0xFFE0D5FC),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                                Text(
+                                  isSinhala
+                                      ? 'දෛනික වාර $dayDoneCount / 3 සිදු කර ඇත'
+                                      : '$dayDoneCount / 3 Daily Check-ins Completed',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryDeep,
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+
+                final segmentedToggle = Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: const Color(0xFFDDD2FB), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.06),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ChoiceChip(
-                    label: Text(
-                      selectedDayLabel,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: !_showAllWeekSessions ? Colors.white : AppColors.navy,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildSegmentedTabPill(
+                        icon: LucideIcons.calendar,
+                        label: selectedDayLabel,
+                        isSelected: !_showAllWeekSessions,
+                        onTap: () => setState(() {
+                          _showAllWeekSessions = false;
+                          _selectedSlotFilter = null;
+                        }),
                       ),
-                    ),
-                    selected: !_showAllWeekSessions,
-                    selectedColor: AppColors.primary,
-                    backgroundColor: AppColors.surfaceSecondary,
-                    onSelected: (_) => setState(() => _showAllWeekSessions = false),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: Text(
-                      isSinhala
-                          ? 'සතියේ සියල්ල (${weekSummaries.length})'
-                          : 'All This Week (${weekSummaries.length})',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: _showAllWeekSessions ? Colors.white : AppColors.navy,
+                      const SizedBox(width: 4),
+                      _buildSegmentedTabPill(
+                        icon: LucideIcons.calendarDays,
+                        label: isSinhala
+                            ? 'සතියේ සියල්ල (${weekSummaries.length})'
+                            : 'All This Week (${weekSummaries.length})',
+                        isSelected: _showAllWeekSessions,
+                        onTap: () => setState(() {
+                          _showAllWeekSessions = true;
+                          _selectedSlotFilter = null;
+                        }),
                       ),
-                    ),
-                    selected: _showAllWeekSessions,
-                    selectedColor: AppColors.primary,
-                    backgroundColor: AppColors.surfaceSecondary,
-                    onSelected: (_) => setState(() => _showAllWeekSessions = true),
+                    ],
                   ),
-                ],
-              ),
-            ],
+                );
+
+                if (isCompact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      headerLeft,
+                      const SizedBox(height: 12),
+                      segmentedToggle,
+                    ],
+                  );
+                }
+
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: headerLeft),
+                    const SizedBox(width: 14),
+                    segmentedToggle,
+                  ],
+                );
+              },
+            ),
           ),
-          const SizedBox(height: 14),
+
+          if (!_showAllWeekSessions) ...[
+            const SizedBox(height: 16),
+            _buildDailyThreeSlotsStrip(
+              daySessions: daySessionsChronological,
+              isSinhala: isSinhala,
+            ),
+          ],
+
+          const SizedBox(height: 18),
           if (sessionsToDisplay.isEmpty)
             Container(
               width: double.infinity,
@@ -2167,6 +1888,48 @@ class _CaregiverWeeklyEmotionalWellnessViewState
             )
           else
             for (int i = 0; i < sessionsToDisplay.length; i++) ...[
+              if (!_showAllWeekSessions)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Builder(
+                        builder: (context) {
+                          final period = _resolveSessionPeriodInfo(
+                            sessionsToDisplay[i]['timestamp']?.toString(),
+                            isSinhala,
+                          );
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                            decoration: BoxDecoration(
+                              gradient: AppColors.primaryGradient,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              isSinhala
+                                  ? 'දෛනික සැසිය ${(_selectedSlotFilter ?? i) + 1} / 3 • ${period.label}'
+                                  : 'Session ${(_selectedSlotFilter ?? i) + 1} of 3 • ${period.label}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        widget.formatTimestamp(sessionsToDisplay[i]['timestamp']?.toString()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               _buildDetailedSessionCard(sessionsToDisplay[i], activeResident),
               if (i < sessionsToDisplay.length - 1)
                 Padding(
@@ -2224,6 +1987,306 @@ class _CaregiverWeeklyEmotionalWellnessViewState
             ],
         ],
       ),
+    );
+  }
+
+  ({String label, IconData icon, Color color}) _resolveSessionPeriodInfo(
+    String? iso,
+    bool isSinhala,
+  ) {
+    final dt = _parseTs(iso);
+    if (dt == null) {
+      return (
+        label: isSinhala ? 'වාරය' : 'Session',
+        icon: LucideIcons.clock,
+        color: AppColors.primary,
+      );
+    }
+    final h = dt.hour;
+    if (h < 12) {
+      return (
+        label: isSinhala ? 'උදෑසන සැසිය' : 'Morning',
+        icon: Icons.wb_sunny_rounded,
+        color: const Color(0xFFF59E0B),
+      );
+    } else if (h < 16) {
+      return (
+        label: isSinhala ? 'දහවල් සැසිය' : 'Afternoon',
+        icon: Icons.wb_twilight_rounded,
+        color: const Color(0xFF7C3AED),
+      );
+    } else if (h < 19) {
+      return (
+        label: isSinhala ? 'සවස සැසිය' : 'Evening',
+        icon: Icons.wb_twilight_rounded,
+        color: const Color(0xFF6D28D9),
+      );
+    } else {
+      return (
+        label: isSinhala ? 'රාත්‍රී සැසිය' : 'Night',
+        icon: Icons.nights_stay_rounded,
+        color: const Color(0xFF312E81),
+      );
+    }
+  }
+
+  Widget _buildSegmentedTabPill({
+    required IconData icon,
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: isSelected ? AppColors.primaryGradient : null,
+          color: isSelected ? null : Colors.transparent,
+          borderRadius: BorderRadius.circular(99),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.24),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13.5,
+              color: isSelected ? Colors.white : AppColors.primary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isSelected ? Colors.white : AppColors.navy,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDailyThreeSlotsStrip({
+    required List<Map<String, dynamic>> daySessions,
+    required bool isSinhala,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_selectedSlotFilter != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () => setState(() => _selectedSlotFilter = null),
+                  icon: const Icon(LucideIcons.x, size: 13),
+                  label: Text(
+                    isSinhala ? 'වාර 3ම පෙන්වන්න' : 'Show all 3 slots',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final bool isCompact = constraints.maxWidth < 720;
+            final slotWidgets = List.generate(3, (slotIdx) {
+              final bool hasSession = slotIdx < daySessions.length;
+              final session = hasSession ? daySessions[slotIdx] : null;
+              final bool isSelected = _selectedSlotFilter == slotIdx;
+
+              final double score = hasSession
+                  ? ((session!['wellnessScore'] as num?)?.toDouble() ?? 0.0)
+                  : 0.0;
+              final String timeStr = hasSession
+                  ? widget.formatTimestamp(session!['timestamp']?.toString())
+                  : (isSinhala ? 'තවම සිදු කර නැත' : 'Not recorded yet');
+              final period = hasSession
+                  ? _resolveSessionPeriodInfo(session!['timestamp']?.toString(), isSinhala)
+                  : (
+                      label: isSinhala ? 'හිස්' : 'Empty',
+                      icon: LucideIcons.clock,
+                      color: AppColors.muted,
+                    );
+              final String slotTitle = isSinhala
+                  ? '${slotIdx + 1} වන වාරය (${period.label})'
+                  : 'Session ${slotIdx + 1} • ${period.label}';
+
+              final int answered = hasSession ? ((session!['answeredCount'] as num?)?.toInt() ?? 0) : 0;
+              final int totalQ = hasSession ? ((session!['totalQuestions'] as num?)?.toInt() ?? 10) : 10;
+              final bool hasF = hasSession && session!['hasFacialActivity'] == true;
+              final bool hasV = hasSession && session!['hasVoiceSession'] == true;
+              final bool isSub = hasSession && session!['submitted'] == true;
+              final bool isFull3 = isSub && answered >= totalQ && hasF && hasV;
+
+              final Color accent = !hasSession
+                  ? AppColors.muted
+                  : (score >= 60.0
+                      ? const Color(0xFF16A34A)
+                      : (score >= 40.0 ? const Color(0xFFD97706) : AppColors.riskHigh));
+
+              return InkWell(
+                onTap: !hasSession
+                    ? null
+                    : () {
+                        setState(() {
+                          _selectedSlotFilter = isSelected ? null : slotIdx;
+                        });
+                      },
+                borderRadius: BorderRadius.circular(16),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: hasSession
+                        ? LinearGradient(
+                            colors: isSelected
+                                ? const [Color(0xFFEDE9FE), Color(0xFFE0D5FC)]
+                                : const [Color(0xFFFAF8FF), Color(0xFFF3EEFF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : null,
+                    color: hasSession ? null : AppColors.surfaceSecondary,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isSelected
+                          ? AppColors.primary
+                          : (hasSession ? const Color(0xFFDCD0FC) : AppColors.border),
+                      width: isSelected ? 2.0 : 1.2,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              period.icon,
+                              size: 16,
+                              color: hasSession ? period.color : AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              slotTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: hasSession ? AppColors.navy : AppColors.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            hasSession ? '${score.toStringAsFixed(1)}%' : '—',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: hasSession ? accent : AppColors.muted,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: !hasSession
+                                  ? const Color(0xFFF1F5F9)
+                                  : (isFull3
+                                      ? const Color(0xFFDCFCE7)
+                                      : const Color(0xFFFEF3C7)),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              !hasSession
+                                  ? (isSinhala ? 'හිස්' : 'Pending')
+                                  : (isFull3
+                                      ? (isSinhala ? 'සම්පූර්ණයි (3/3)' : 'Completed')
+                                      : (isSinhala ? 'සම්පූර්ණ නැත' : 'Not Complete Yet')),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: !hasSession
+                                    ? AppColors.muted
+                                    : (isFull3
+                                        ? const Color(0xFF166534)
+                                        : const Color(0xFF92400E)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        timeStr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.body,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            });
+
+            if (isCompact) {
+              return Column(
+                children: slotWidgets
+                    .map((w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w))
+                    .toList(),
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (int i = 0; i < slotWidgets.length; i++) ...[
+                  Expanded(child: slotWidgets[i]),
+                  if (i < slotWidgets.length - 1) const SizedBox(width: 12),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -3432,25 +3495,5 @@ class _KpiCardItem {
     required this.iconBg,
     required this.gradientColors,
     required this.borderColor,
-  });
-}
-
-class _ModalitySummaryData {
-  final String title;
-  final String recordedText;
-  final bool recordedActive;
-  final String description;
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBg;
-
-  const _ModalitySummaryData({
-    required this.title,
-    required this.recordedText,
-    required this.recordedActive,
-    required this.description,
-    required this.icon,
-    required this.iconColor,
-    required this.iconBg,
   });
 }
