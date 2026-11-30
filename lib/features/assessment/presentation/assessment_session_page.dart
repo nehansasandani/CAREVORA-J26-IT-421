@@ -24,6 +24,7 @@ import '../../../shared/widgets/sinhala_virtual_keyboard.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/cognitive_assessment_service.dart';
 import '../domain/cognitive_scoring.dart';
+import 'widgets/caregiver_weekly_cognitive_wellness_view.dart';
 
 class AssessmentSessionPage extends ConsumerStatefulWidget {
   const AssessmentSessionPage({super.key});
@@ -2269,6 +2270,18 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
     final bool isElder = authState.isElder;
     final langNotifier = ref.watch(languageProvider);
     final bool isSinhala = langNotifier.isSinhala;
+
+    if (authState.isCaregiver) {
+      return CaregiverWeeklyCognitiveWellnessView(
+        token: authState.token,
+        facilityName: (authState.elderHomeName != null &&
+                authState.elderHomeName!.trim().isNotEmpty)
+            ? authState.elderHomeName!.trim()
+            : 'Serenity Elder Home',
+        isSinhala: isSinhala,
+        onBackToResidents: () => context.go('/dashboard/residents'),
+      );
+    }
     final bool hasStartedForLang = isSinhala
         ? _hasStartedElderAssessmentSi
         : _hasStartedElderAssessmentEn;

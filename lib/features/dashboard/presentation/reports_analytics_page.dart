@@ -639,7 +639,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isSi ? 'වාර්තා සහ ප්‍රගතිය' : 'Reports & Analytics',
+                            isSi ? 'ප්‍රගති පුවරුව' : 'Analytics Dashboard',
                             style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w900,

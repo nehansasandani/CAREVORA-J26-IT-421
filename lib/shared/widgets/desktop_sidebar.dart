@@ -83,12 +83,6 @@ class DesktopSidebar extends ConsumerWidget {
                   ),
                   _buildNavItem(
                     context,
-                    icon: LucideIcons.calendar,
-                    label: strings.isSinhala ? 'මගේ ඇමතුම්' : 'Appointments & Calls',
-                    route: '/dashboard/station-help',
-                  ),
-                  _buildNavItem(
-                    context,
                     icon: LucideIcons.activity,
                     label: strings.isSinhala ? 'සෞඛ්‍ය තොරතුරු' : strings.metabolicHealth,
                     route: '/dashboard/metabolic',
@@ -112,6 +106,12 @@ class DesktopSidebar extends ConsumerWidget {
                     route: '/dashboard/settings',
                   ),
                 ] else ...[
+                  _buildNavItem(
+                    context,
+                    icon: LucideIcons.barChart3,
+                    label: strings.isSinhala ? 'ප්‍රගති පුවරුව' : 'Analytics Dashboard',
+                    route: '/dashboard/reports',
+                  ),
                   _buildNavItem(
                     context,
                     icon: LucideIcons.users,
@@ -144,12 +144,6 @@ class DesktopSidebar extends ConsumerWidget {
                     icon: LucideIcons.bell,
                     label: strings.isSinhala ? 'දැනුම්දීම්' : strings.alertsAndNotifications,
                     route: '/dashboard/alerts',
-                  ),
-                  _buildNavItem(
-                    context,
-                    icon: LucideIcons.barChart3,
-                    label: strings.isSinhala ? 'වාර්තා සහ ප්‍රගතිය' : strings.reportsAndAnalytics,
-                    route: '/dashboard/reports',
                   ),
                   _buildNavItem(
                     context,
