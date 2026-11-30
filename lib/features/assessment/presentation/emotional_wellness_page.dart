@@ -6794,28 +6794,26 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
     final double voiceConf = hasVoiceSession ? _voiceConfidence : 0.0;
 
-    // 4. Clinical Multimodal Fusion using only performed modalities
-    // Base weights: 50% Questionnaire + 30% Facial Affect + 20% Voice Prosody (normalized if any skipped)
-    const double baseWeightQ = 0.50;
-    final double baseWeightF = hasFacialActivity ? 0.30 : 0.0;
-    final double baseWeightV = hasVoiceSession ? 0.20 : 0.0;
-    final double totalWeight = baseWeightQ + baseWeightF + baseWeightV;
-    final double effWeightQ = baseWeightQ / totalWeight;
-    final double effWeightF = baseWeightF / totalWeight;
-    final double effWeightV = baseWeightV / totalWeight;
+    // 4. Clinical Multimodal Fusion across all 3 modalities:
+    // Fixed weights: 50% Questionnaire + 30% Facial Affect + 20% Voice Prosody (0% if activity skipped)
+    const double effWeightQ = 0.50;
+    const double effWeightF = 0.30;
+    const double effWeightV = 0.20;
+    final double effFacialScore = hasFacialActivity ? facialScore : 0.0;
+    final double effVoiceScore = hasVoiceSession ? voiceScore : 0.0;
     final int activeModalityCount = 1 + (hasFacialActivity ? 1 : 0) + (hasVoiceSession ? 1 : 0);
 
     final double calculatedWellness = double.parse(
       ((questionnaireWellness * effWeightQ) +
-              (facialScore * effWeightF) +
-              (voiceScore * effWeightV))
+              (effFacialScore * effWeightF) +
+              (effVoiceScore * effWeightV))
           .clamp(0.0, 100.0)
           .toStringAsFixed(1),
     );
     final List<String> formulaParts = [
-      '(${(effWeightQ * 100).round()}% × ${questionnaireWellness.toStringAsFixed(0)}%)',
-      if (hasFacialActivity) '(${(effWeightF * 100).round()}% × ${facialScore.toStringAsFixed(0)}%)',
-      if (hasVoiceSession) '(${(effWeightV * 100).round()}% × ${voiceScore.toStringAsFixed(0)}%)',
+      '(50% × ${questionnaireWellness.toStringAsFixed(0)}%)',
+      '(30% × ${effFacialScore.toStringAsFixed(0)}%)',
+      '(20% × ${effVoiceScore.toStringAsFixed(0)}%)',
     ];
     final String formulaSummary =
         'Formula: ${formulaParts.join(' + ')} = ${calculatedWellness.toStringAsFixed(1)}%';
@@ -7397,9 +7395,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                 children: [
                                   const Text('Final Composite Wellness Score:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                   Text(
-                                    activeModalityCount == 1
-                                        ? 'Calculated from Questionnaire only (Facial & Voice not recorded)'
-                                        : 'Synthesized from $activeModalityCount active real-time modalities',
+                                    activeModalityCount == 3
+                                        ? 'Synthesized from all 3 modalities (50% Q + 30% Facial + 20% Voice)'
+                                        : '50% Q + 30% Facial + 20% Voice ($activeModalityCount/3 recorded • missing = 0%)',
                                     style: const TextStyle(fontSize: 10, color: AppColors.muted),
                                   ),
                                 ],
@@ -8144,11 +8142,11 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             icon: LucideIcons.camera,
             iconColor: const Color(0xFF0284C7),
             title: 'Real-Time Facial Affect (FER)',
-            weightLabel: hasFacialActivity ? '${(effWeightF * 100).round()}% Weight' : 'Not Used',
-            scoreValue: hasFacialActivity ? '${facialScore.toStringAsFixed(1)}%' : 'Not Recorded',
+            weightLabel: '${(effWeightF * 100).round()}% Weight',
+            scoreValue: hasFacialActivity ? '${facialScore.toStringAsFixed(1)}%' : 'Not Recorded (0%)',
             detail: hasFacialActivity
                 ? 'Dominant: $dominantFaceEmotion (${(facialConf * 100).toStringAsFixed(0)}% conf)'
-                : 'Facial activity not performed',
+                : 'Facial activity not performed (contributes 0%)',
             scoreColor: hasFacialActivity ? colorForScore(facialScore) : AppColors.muted,
           ),
           const Divider(height: 12),
@@ -8156,11 +8154,11 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             icon: LucideIcons.mic,
             iconColor: const Color(0xFF059669),
             title: 'Real-Time Voice Prosody & Emotion',
-            weightLabel: hasVoiceSession ? '${(effWeightV * 100).round()}% Weight' : 'Not Used',
-            scoreValue: hasVoiceSession ? '${voiceScore.toStringAsFixed(1)}%' : 'Not Recorded',
+            weightLabel: '${(effWeightV * 100).round()}% Weight',
+            scoreValue: hasVoiceSession ? '${voiceScore.toStringAsFixed(1)}%' : 'Not Recorded (0%)',
             detail: hasVoiceSession
                 ? 'Acoustic Tone: $voiceEmotion (${(voiceConf * 100).toStringAsFixed(0)}% conf)'
-                : 'Voice activity not performed',
+                : 'Voice activity not performed (contributes 0%)',
             scoreColor: hasVoiceSession ? colorForScore(voiceScore) : AppColors.muted,
           ),
         ],

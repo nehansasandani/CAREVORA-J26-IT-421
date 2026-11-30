@@ -275,13 +275,49 @@ class EmotionalAssessmentService {
     return refNow.difference(dt) <= summaryRetentionPeriod;
   }
 
+  static Map<String, dynamic> applyFixedMultimodalFormula(Map<String, dynamic> raw) {
+    final copy = Map<String, dynamic>.from(raw);
+    final double qScore = (copy['questionnaireWellness'] as num?)?.toDouble() ?? 0.0;
+    final bool hasFacial = copy['hasFacialActivity'] == true;
+    final double facialScore = hasFacial ? ((copy['facialScore'] as num?)?.toDouble() ?? 0.0) : 0.0;
+    final bool hasVoice = copy['hasVoiceSession'] == true;
+    final double voiceScore = hasVoice ? ((copy['voiceScore'] as num?)?.toDouble() ?? 0.0) : 0.0;
+
+    const double effW_Q = 0.50;
+    const double effW_F = 0.30;
+    const double effW_V = 0.20;
+
+    final double wellness = double.parse(
+      ((effW_Q * qScore) + (effW_F * facialScore) + (effW_V * voiceScore))
+          .clamp(0.0, 100.0)
+          .toStringAsFixed(1),
+    );
+    final double risk = double.parse((100.0 - wellness).clamp(0.0, 100.0).toStringAsFixed(1));
+    final String riskTier = risk >= 65.0
+        ? 'High Risk'
+        : (risk >= 40.0 ? 'Moderate Risk' : 'Low Risk');
+
+    copy['effWeightQ'] = effW_Q;
+    copy['effWeightF'] = effW_F;
+    copy['effWeightV'] = effW_V;
+    copy['facialScore'] = facialScore;
+    copy['voiceScore'] = voiceScore;
+    copy['wellnessScore'] = wellness;
+    copy['lonelinessRisk'] = risk;
+    copy['riskTier'] = riskTier;
+    copy['isHighRisk'] = risk >= 65.0;
+    copy['formulaSummary'] =
+        'Formula: (50% × ${qScore.round()}%) + (30% × ${facialScore.round()}%) + (20% × ${voiceScore.round()}%) = $wellness%';
+    return copy;
+  }
+
   static List<Map<String, dynamic>> _pruneAndSortSevenDays(
     List<Map<String, dynamic>> items,
   ) {
     final now = DateTime.now();
     final filtered = items
         .where((item) => isSummaryWithinLastWeek(item['timestamp']?.toString(), now: now))
-        .map((e) => Map<String, dynamic>.from(e))
+        .map((e) => applyFixedMultimodalFormula(e))
         .toList();
     filtered.sort((a, b) {
       final dtA = _parseSummaryTimestamp(a['timestamp']?.toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -393,29 +429,25 @@ class EmotionalAssessmentService {
       }
     }
 
-    final double rawQ = 0.50;
-    final double rawF = hasFacial ? 0.30 : 0.0;
-    final double rawV = hasVoice ? 0.20 : 0.0;
-    final double totalWeight = rawQ + rawF + rawV;
-    final double effW_Q = totalWeight > 0 ? rawQ / totalWeight : 1.0;
-    final double effW_F = totalWeight > 0 ? rawF / totalWeight : 0.0;
-    final double effW_V = totalWeight > 0 ? rawV / totalWeight : 0.0;
+    const double effW_Q = 0.50;
+    const double effW_F = 0.30;
+    const double effW_V = 0.20;
+    final double effFacial = hasFacial ? facialScore : 0.0;
+    final double effVoice = hasVoice ? voiceScore : 0.0;
 
     final double wellness = double.parse(
-      ((effW_Q * qScore) + (effW_F * facialScore) + (effW_V * voiceScore)).clamp(0.0, 100.0).toStringAsFixed(1),
+      ((effW_Q * qScore) + (effW_F * effFacial) + (effW_V * effVoice)).clamp(0.0, 100.0).toStringAsFixed(1),
     );
     final double risk = double.parse((100.0 - wellness).clamp(0.0, 100.0).toStringAsFixed(1));
     final String riskTier = risk >= 65.0
         ? 'High Risk'
-        : (risk >= 35.0 ? 'Moderate Risk' : 'Low Risk');
+        : (risk >= 40.0 ? 'Moderate Risk' : 'Low Risk');
 
-    final List<String> formulaParts = ['(${(effW_Q * 100).round()}% × ${qScore.round()}%)'];
-    if (hasFacial) {
-      formulaParts.add('(${(effW_F * 100).round()}% × ${facialScore.round()}%)');
-    }
-    if (hasVoice) {
-      formulaParts.add('(${(effW_V * 100).round()}% × ${voiceScore.round()}%)');
-    }
+    final List<String> formulaParts = [
+      '(50% × ${qScore.round()}%)',
+      '(30% × ${effFacial.round()}%)',
+      '(20% × ${effVoice.round()}%)',
+    ];
 
     final int favorableCount = (qScore / 10.0).round().clamp(0, 10);
     final Map<String, dynamic> rawReasons = record['negativeReasons'] is Map
