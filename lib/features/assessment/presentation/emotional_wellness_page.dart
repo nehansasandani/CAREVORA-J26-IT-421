@@ -2256,7 +2256,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           }
 
           final bool canAttemptBackendSync = frame.status != 'no_usable_audio' &&
-              (frame.isReliable || (_recordSeconds >= 1 && frame.volume >= 0.015));
+              (frame.isReliable || (_recordSeconds >= 1 && frame.volume >= 0.04));
 
           if (canAttemptBackendSync &&
               !_isVoiceAiInFlight &&

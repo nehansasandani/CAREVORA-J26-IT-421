@@ -949,17 +949,18 @@ class VoiceAcousticWindowAnalyzer {
     final p90 = allRmsSorted[((allRmsSorted.length - 1) * 0.90).floor()];
     final envelopeMod = p90 > 1e-6 ? ((p90 - p10) / p90).clamp(0.0, 1.0) : 0.0;
 
-    // Continuous mechanical hum/noise guard: unmodulated continuous drone with flat/no pitch variance
+    final snrVal = rmsMean / estFloor;
+    // Continuous mechanical hum/fan/noise guard: unmodulated continuous drone with low modulation
     final bool isStationaryHum = burstCount <= 1 &&
-        voicedRatio > 0.85 &&
-        rmsCv < 0.06 &&
-        f0Cv < 0.012 &&
-        envelopeMod < 0.15;
+        voicedRatio > 0.82 &&
+        ((rmsCv < 0.06 && f0Cv < 0.012 && envelopeMod < 0.15) ||
+            (rmsCv < 0.24 && envelopeMod < 0.45 && snrVal < 10.0));
 
     final bool usable = !isStationaryHum &&
         voicedDuration >= 0.45 &&
         harmMean >= 0.28 &&
-        flatnessMean <= 0.60;
+        flatnessMean <= 0.60 &&
+        !(burstCount < 2 && snrVal < 5.0 && rmsMean < 0.006);
 
     return AcousticSummaryFeatures(
       durationSec: totalDuration,

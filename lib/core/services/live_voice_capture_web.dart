@@ -99,7 +99,7 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
         final constraints = <String, Object>{
           'audio': <String, Object>{
             'echoCancellation': true,
-            'noiseSuppression': false,
+            'noiseSuppression': true,
             'autoGainControl': true,
           },
         }.jsify()!;

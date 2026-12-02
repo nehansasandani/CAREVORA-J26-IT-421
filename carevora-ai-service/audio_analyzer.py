@@ -387,15 +387,23 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
     p90 = float(np.percentile(rms_vals, 90))
     envelope_mod = float(np.clip((p90 - p10) / p90, 0.0, 1.0)) if p90 > 1e-6 else 0.0
 
+    snr_val = (rms_mean / est_floor) if est_floor > 1e-8 else 0.0
     is_stationary_hum = (
         burst_count <= 1
-        and voiced_ratio > 0.85
-        and rms_cv < 0.06
-        and f0_cv < 0.012
-        and envelope_mod < 0.15
+        and voiced_ratio > 0.82
+        and (
+            (rms_cv < 0.06 and f0_cv < 0.012 and envelope_mod < 0.15)
+            or (rms_cv < 0.24 and envelope_mod < 0.45 and snr_val < 10.0)
+        )
     )
 
-    usable = (not is_stationary_hum) and (voiced_duration >= 0.45) and (harm_mean >= 0.28) and (flatness_mean <= 0.60)
+    usable = (
+        (not is_stationary_hum)
+        and (voiced_duration >= 0.45)
+        and (harm_mean >= 0.28)
+        and (flatness_mean <= 0.60)
+        and not (burst_count < 2 and snr_val < 5.0 and rms_mean < 0.006)
+    )
 
     return {
         "duration_sec": round(total_duration, 3),
@@ -776,14 +784,17 @@ def analyze_vocal_affect(
 
                 used_ravdess_ml = True
                 used_sinhala_hybrid_ml = (active_speech_model_data is sinhala_data)
-                if top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8:
+                snr_cur = float(extracted_feats.get("snr_ratio", 0.0) or 0.0)
+                bursts_cur = int(extracted_feats.get("burst_count", 0) or 0)
+                low_evidence_ambient = (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
+                if (top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8) or low_evidence_ambient:
                     detected_profile = "INSUFFICIENT"
-                    label = "Uncertain / Brief Tone"
-                    acoustic_score = 55.0
-                    confidence = round(top_prob, 2)
+                    label = "Listening for clear voice..."
+                    acoustic_score = 0.0
+                    confidence = 0.0
                     is_reliable = False
                     status = "insufficient_audio"
-                    status_note = "Brief or ambiguous speech prosody; continue speaking clearly for a confident estimate."
+                    status_note = "Ambient room sound or uncertain tone; please speak clearly near the microphone."
                 else:
                     detected_profile = best_cls
                     base_label = ACOUSTIC_PROFILES.get(best_cls, {"label": best_cls})["label"]
