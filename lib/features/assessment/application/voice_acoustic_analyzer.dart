@@ -952,19 +952,22 @@ class VoiceAcousticWindowAnalyzer {
     final snrVal = rmsMean / estFloor;
     final strongPitchedDur =
         pitchedFrames.where((f) => f.harmonicity >= 0.42).length * frameStepSec;
-    // Continuous mechanical hum/fan/noise guard: unmodulated continuous drone with low modulation
+    // Continuous mechanical hum/fan/noise guard: unmodulated continuous drone or fixed-pitch hum
     final bool isStationaryHum = burstCount <= 1 &&
         voicedRatio > 0.82 &&
         ((rmsCv < 0.06 && f0Cv < 0.012 && envelopeMod < 0.15) ||
             (rmsCv < 0.24 && envelopeMod < 0.45 && snrVal < 10.0));
+    final bool isMechanicalDrone =
+        (f0Cv < 0.016 && snrVal < 15.0) || (f0Cv < 0.010 && burstCount <= 2);
 
     final bool usable = !isStationaryHum &&
+        !isMechanicalDrone &&
         voicedDuration >= 0.45 &&
         strongPitchedDur >= 0.20 &&
         harmMean >= 0.45 &&
         flatnessMean <= 0.58 &&
         zcrMean <= 0.34 &&
-        !(burstCount < 2 && snrVal < 5.0 && rmsMean < 0.006);
+        !(snrVal < 5.5 && rmsMean < 0.014);
 
     return AcousticSummaryFeatures(
       durationSec: totalDuration,

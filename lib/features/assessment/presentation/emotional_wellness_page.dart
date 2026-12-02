@@ -74,6 +74,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   String? _speakerGuardStatus;
   final VoiceSessionEmotionAggregator _voiceSessionAggregator = VoiceSessionEmotionAggregator();
   DateTime? _lastOfflineVoiceAggregateAt;
+  DateTime? _lastLiveSpeechDetectedAt;
 
   // Scores
   int _lonelinessScore = 67;
@@ -2174,6 +2175,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         _backgroundVoiceBlocked = false;
         _voiceSessionAggregator.reset();
         _lastOfflineVoiceAggregateAt = null;
+        _lastLiveSpeechDetectedAt = null;
         if (_enrolledSpeakerProfile != null) {
           _speakerGuardStatus = '';
         }
@@ -2226,6 +2228,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               _vocalWellnessScore = 0.0;
               _micStatusNotice = frame.statusNote;
             } else if (!hasSpeakerLock && frame.isReliable) {
+              _lastLiveSpeechDetectedAt = now;
               // Keep recent 5-class Sinhala+RAVDESS ML label stable between sync ticks
               if (!holdRecentBackendMl || frame.isLaughing) {
                 _hasReliableVoiceEmotion = true;
@@ -2265,6 +2268,15 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   );
                 }
               }
+            } else if (!frame.isReliable &&
+                (_backgroundVoiceBlocked != true) &&
+                _lastLiveSpeechDetectedAt != null &&
+                now.difference(_lastLiveSpeechDetectedAt!).inMilliseconds >= 3400 &&
+                !holdRecentBackendMl) {
+              // During extended silence (>3.4s), reset live badge to Listening while preserving _voiceSessionAggregator
+              _voiceEmotion = 'Listening for clear voice...';
+              _voiceConfidence = 0.0;
+              _micStatusNotice = frame.statusNote;
             } else if (!hasSpeakerLock && !_hasReliableVoiceEmotion && _recordSeconds >= 2) {
               _voiceEmotion = frame.suggestedEmotion;
               _voiceConfidence = frame.confidence;
@@ -2320,18 +2332,30 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 });
               } else if (res.isReliable) {
                 _voiceSessionAggregator.addSample(res);
+                final nowDone = DateTime.now();
+                _lastLiveSpeechDetectedAt = nowDone;
                 setState(() {
                   _backgroundVoiceBlocked = false;
                   _speakerGuardStatus = '';
                   _hasReliableVoiceEmotion = true;
                   if (res.isModelInference) {
-                    _lastBackendModelEmotionAt = DateTime.now();
+                    _lastBackendModelEmotionAt = nowDone;
                   }
                   _voiceEmotion = res.profileLabel;
                   _voiceConfidence = res.confidence;
                   _vocalWellnessScore = res.vocalWellnessScore;
                   _applyVoiceBehaviorIndicators(res.acousticProfile);
                 });
+              } else if (!res.isReliable && !frame.isReliable) {
+                // Backend confirmed silence/noise only; reflect Listening state if idle > 3s
+                if (_lastLiveSpeechDetectedAt == null ||
+                    DateTime.now().difference(_lastLiveSpeechDetectedAt!).inMilliseconds >= 3000) {
+                  setState(() {
+                    _voiceEmotion = 'Listening for clear voice...';
+                    _voiceConfidence = 0.0;
+                    _micStatusNotice = res.statusNote;
+                  });
+                }
               }
             }).catchError((Object e) {
               debugPrint('Live voice AI sync error: $e');

@@ -100,7 +100,7 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
           'audio': <String, Object>{
             'echoCancellation': true,
             'noiseSuppression': true,
-            'autoGainControl': true,
+            'autoGainControl': false,
           },
         }.jsify()!;
         streamObj = await mediaDevices

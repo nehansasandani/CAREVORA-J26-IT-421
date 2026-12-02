@@ -397,15 +397,17 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
             or (rms_cv < 0.24 and envelope_mod < 0.45 and snr_val < 10.0)
         )
     )
+    is_mechanical_drone = (f0_cv < 0.016 and snr_val < 15.0) or (f0_cv < 0.010 and burst_count <= 2)
 
     usable = (
         (not is_stationary_hum)
+        and (not is_mechanical_drone)
         and (voiced_duration >= 0.45)
         and (strong_pitched_dur >= 0.20)
         and (harm_mean >= 0.45)
         and (flatness_mean <= 0.58)
         and (zcr_mean <= 0.34)
-        and not (burst_count < 2 and snr_val < 5.0 and rms_mean < 0.006)
+        and not (snr_val < 5.5 and rms_mean < 0.014)
     )
 
     return {
@@ -788,8 +790,12 @@ def analyze_vocal_affect(
                 used_ravdess_ml = True
                 used_sinhala_hybrid_ml = (active_speech_model_data is sinhala_data)
                 snr_cur = float(extracted_feats.get("snr_ratio", 0.0) or 0.0)
+                rms_cur = float(extracted_feats.get("rms_mean", 0.0) or 0.0)
                 bursts_cur = int(extracted_feats.get("burst_count", 0) or 0)
-                low_evidence_ambient = (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
+                low_evidence_ambient = (
+                    (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
+                    or (snr_cur < 7.5 and rms_cur < 0.015)
+                )
                 if (top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8) or low_evidence_ambient:
                     detected_profile = "INSUFFICIENT"
                     label = "Listening for clear voice..."
