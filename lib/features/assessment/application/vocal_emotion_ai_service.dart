@@ -552,3 +552,125 @@ class VocalEmotionAiService {
     return count;
   }
 }
+
+/// Aggregates every verified vocal emotion segment across an entire assessment session
+/// (Sad, Happy, Angry, Anxious/Fear, Calm) into a confidence-weighted session summary.
+class VoiceSessionEmotionAggregator {
+  static const int _maxSamples = 500;
+  final List<VocalEmotionResult> _samples = [];
+
+  void reset() => _samples.clear();
+
+  bool get hasSamples => _samples.isNotEmpty;
+  int get sampleCount => _samples.length;
+
+  void addSample(VocalEmotionResult res) {
+    if (!res.isReliable ||
+        res.isBackgroundVoiceIgnored ||
+        res.acousticProfile == 'INSUFFICIENT' ||
+        res.acousticProfile == 'BACKGROUND_VOICE') {
+      return;
+    }
+    if (_samples.length >= _maxSamples) {
+      _samples.removeAt(0);
+    }
+    _samples.add(res);
+  }
+
+  /// Summarizes all verified vocal segments collected during the session using
+  /// confidence-weighted probability & wellness-score averaging.
+  VocalEmotionResult summarize() {
+    if (_samples.isEmpty) {
+      return VocalEmotionResult.insufficientAudio();
+    }
+
+    // Prefer full ML backend inferences if any succeeded during the session
+    final mlSamples = _samples.where((s) => s.isModelInference).toList();
+    final active = mlSamples.isNotEmpty ? mlSamples : _samples;
+
+    final Map<String, double> probMass = {};
+    double weightedScoreSum = 0.0;
+    double weightedConfSum = 0.0;
+    double totalWeight = 0.0;
+
+    for (final s in active) {
+      final double w = s.confidence.clamp(0.25, 1.0);
+      totalWeight += w;
+      weightedScoreSum += s.vocalWellnessScore * w;
+      weightedConfSum += s.confidence * w;
+
+      double pSum = 0.0;
+      s.probabilities.forEach((k, v) {
+        if (k != 'INSUFFICIENT' && k != 'BACKGROUND_VOICE' && v > 0) {
+          pSum += v;
+        }
+      });
+
+      if (pSum > 1e-6) {
+        s.probabilities.forEach((k, v) {
+          if (k != 'INSUFFICIENT' && k != 'BACKGROUND_VOICE' && v > 0) {
+            probMass[k] = (probMass[k] ?? 0.0) + w * (v / pSum);
+          }
+        });
+      } else {
+        probMass[s.acousticProfile] = (probMass[s.acousticProfile] ?? 0.0) + w;
+      }
+    }
+
+    if (totalWeight <= 1e-6 || probMass.isEmpty) {
+      return active.last;
+    }
+
+    final Map<String, double> avgProbs = {};
+    probMass.forEach((k, v) {
+      avgProbs[k] = double.parse((v / totalWeight).toStringAsFixed(3));
+    });
+
+    final ordered = avgProbs.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final String dominantCls = ordered.first.key;
+    final double dominantShare = ordered.first.value;
+    final double avgScore = (weightedScoreSum / totalWeight).clamp(15.0, 95.0);
+    final double avgConf = (weightedConfSum / totalWeight).clamp(0.20, 0.98);
+    final double finalConf = active.length == 1
+        ? avgConf
+        : (0.5 * dominantShare + 0.5 * avgConf).clamp(0.45, 0.98);
+
+    String baseLabel = VocalEmotionAiService._defaultLabelForProfile(dominantCls);
+    if (dominantCls == 'SAD') {
+      final quietCount = active
+          .where((s) => s.acousticProfile == 'SAD' && s.profileLabel.contains('Quiet'))
+          .length;
+      if (quietCount > 0) {
+        baseLabel = 'Sad (Quiet / Low Energy)';
+      }
+    } else if (dominantCls == 'HAP') {
+      final laughCount = active
+          .where((s) => s.acousticProfile == 'HAP' && s.profileLabel.contains('Laughter'))
+          .length;
+      if (laughCount > active.length / 2) {
+        baseLabel = 'Happy (Laughter Detected)';
+      }
+    }
+
+    final topSummaryParts = ordered
+        .where((e) => e.value >= 0.08)
+        .take(3)
+        .map((e) => '${VocalEmotionAiService._defaultLabelForProfile(e.key)} ${(e.value * 100).round()}%')
+        .join(', ');
+
+    return VocalEmotionResult(
+      acousticProfile: dominantCls,
+      profileLabel: baseLabel,
+      vocalWellnessScore: double.parse(avgScore.toStringAsFixed(1)),
+      confidence: double.parse(finalConf.toStringAsFixed(2)),
+      probabilities: avgProbs,
+      isModelInference: mlSamples.isNotEmpty,
+      isReliable: true,
+      status: 'success',
+      statusNote: active.length == 1
+          ? active.first.statusNote
+          : 'Session average (${active.length} spoken segments): $topSummaryParts.',
+    );
+  }
+}

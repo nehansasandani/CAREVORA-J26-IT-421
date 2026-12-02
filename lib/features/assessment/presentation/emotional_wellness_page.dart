@@ -72,6 +72,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   Timer? _enrollTimer;
   bool? _backgroundVoiceBlocked;
   String? _speakerGuardStatus;
+  final VoiceSessionEmotionAggregator _voiceSessionAggregator = VoiceSessionEmotionAggregator();
+  DateTime? _lastOfflineVoiceAggregateAt;
 
   // Scores
   int _lonelinessScore = 67;
@@ -2170,6 +2172,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         _isVoiceAiInFlight = false;
         _voiceAiInFlightStartedAt = null;
         _backgroundVoiceBlocked = false;
+        _voiceSessionAggregator.reset();
+        _lastOfflineVoiceAggregateAt = null;
         if (_enrolledSpeakerProfile != null) {
           _speakerGuardStatus = '';
         }
@@ -2237,6 +2241,29 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 } else {
                   _applyVoiceBehaviorIndicators('NEU');
                 }
+                if (_lastOfflineVoiceAggregateAt == null ||
+                    now.difference(_lastOfflineVoiceAggregateAt!).inMilliseconds >= 1500) {
+                  _lastOfflineVoiceAggregateAt = now;
+                  _voiceSessionAggregator.addSample(
+                    VocalEmotionResult(
+                      acousticProfile: frame.isLaughing
+                          ? 'HAP'
+                          : (frame.suggestedEmotion.toLowerCase().contains('sad')
+                              ? 'SAD'
+                              : (frame.suggestedEmotion.toLowerCase().contains('anxious')
+                                  ? 'FEA'
+                                  : (frame.suggestedEmotion.toLowerCase().contains('happy')
+                                      ? 'HAP'
+                                      : 'NEU'))),
+                      profileLabel: frame.suggestedEmotion,
+                      vocalWellnessScore: frame.wellnessScore,
+                      confidence: frame.confidence,
+                      probabilities: const {},
+                      isModelInference: false,
+                      isReliable: true,
+                    ),
+                  );
+                }
               }
             } else if (!hasSpeakerLock && !_hasReliableVoiceEmotion && _recordSeconds >= 2) {
               _voiceEmotion = frame.suggestedEmotion;
@@ -2292,6 +2319,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   }
                 });
               } else if (res.isReliable) {
+                _voiceSessionAggregator.addSample(res);
                 setState(() {
                   _backgroundVoiceBlocked = false;
                   _speakerGuardStatus = '';
@@ -2376,8 +2404,26 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       );
       if (!mounted) return;
 
+      if (finalRes.isReliable && !finalRes.isBackgroundVoiceIgnored) {
+        _voiceSessionAggregator.addSample(finalRes);
+      }
+
       setState(() {
-        if (finalRes.isBackgroundVoiceIgnored) {
+        if (_voiceSessionAggregator.hasSamples) {
+          final summaryRes = _voiceSessionAggregator.summarize();
+          _backgroundVoiceBlocked = finalRes.isBackgroundVoiceIgnored;
+          _speakerGuardStatus = finalRes.isBackgroundVoiceIgnored
+              ? (ref.read(languageProvider).isSinhala
+                  ? 'අවසන් කොටසේ වෙනත් හඬ මඟහැර, වැඩිහිටියාගේ සම්පූර්ණ සැසි ප්‍රතිඵලය සුරකින ලදී.'
+                  : 'Tail background voice ignored; kept full elder session average.')
+              : '';
+          _hasReliableVoiceEmotion = true;
+          _voiceEmotion = summaryRes.profileLabel;
+          _voiceConfidence = summaryRes.confidence;
+          _vocalWellnessScore = summaryRes.vocalWellnessScore;
+          _applyVoiceBehaviorIndicators(summaryRes.acousticProfile);
+          _micStatusNotice = summaryRes.statusNote;
+        } else if (finalRes.isBackgroundVoiceIgnored) {
           _backgroundVoiceBlocked = true;
           _speakerGuardStatus = ref.read(languageProvider).isSinhala
               ? 'වටපිටාවේ වෙනත් හඬක් — මඟහරින ලදී (Background voice detected / Ignored)'
