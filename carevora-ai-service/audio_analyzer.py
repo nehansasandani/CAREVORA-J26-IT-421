@@ -283,7 +283,7 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
         est_floor = max(0.0008, float(np.percentile(quiet_or_flat, 25)))
     else:
         est_floor = max(0.0008, min(0.006, float(np.percentile(rms_vals, 10)) * 0.4))
-    active_rms_thresh = max(0.0020, est_floor * 2.0)
+    active_rms_thresh = max(0.0045, est_floor * 2.2)
 
     voiced_flags = []
     voiced_frames = []
@@ -407,6 +407,8 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
         and (harm_mean >= 0.45)
         and (flatness_mean <= 0.58)
         and (zcr_mean <= 0.34)
+        and (rms_mean >= 0.0085)
+        and (snr_val >= 4.0)
         and not (snr_val < 5.5 and rms_mean < 0.014)
     )
 
@@ -510,8 +512,12 @@ def classify_from_acoustic_features(feats: dict) -> dict:
     if f0_slope >= 8.0 and rms_mean >= 0.030:
         happy_s += 0.9
 
-    # Sad / Crying: quiet low-energy weeping OR heavy slow sobbing with drooping F0 / muted tone
-    if rms_mean < 0.055 and f0_jitter < 0.085 and (f0_slope <= -3.0 or pause_ratio >= 0.28 or f0_cv < 0.09):
+    # Sad / Crying: quiet low-energy weeping (requires drooping pitch or muted sobbing pauses) OR heavy slow sobbing
+    if (
+        0.010 <= rms_mean < 0.055
+        and f0_jitter < 0.085
+        and (f0_slope <= -3.0 or (pause_ratio >= 0.32 and f0_slope <= -0.5 and centroid < 460.0))
+    ):
         sad_s += 2.4
     is_upbeat_bright = f0_cv >= 0.095 and f0_slope > -6.0 and centroid >= 420.0
     is_tense_tremor = f0_jitter >= 0.055 and centroid >= 440.0 and f0_slope > -18.0
@@ -795,6 +801,7 @@ def analyze_vocal_affect(
                 low_evidence_ambient = (
                     (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
                     or (snr_cur < 7.5 and rms_cur < 0.015)
+                    or (best_cls == "SAD" and rms_cur < 0.018 and (top_prob < 0.74 or snr_cur < 10.0))
                 )
                 if (top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8) or low_evidence_ambient:
                     detected_profile = "INSUFFICIENT"

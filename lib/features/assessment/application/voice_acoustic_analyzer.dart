@@ -499,10 +499,15 @@ class VoiceAcousticAnalyzer {
       happyScore += 0.9;
     }
 
-    // 2. Sad / Crying detection: covers BOTH quiet crying and loud sobbing.
-    final bool quietSad = f.rmsMean < 0.055 &&
+    // 2. Sad / Crying detection: covers BOTH quiet crying (drooping pitch / muted sobs) and loud sobbing.
+    final bool quietSad = f.rmsMean >= 0.010 &&
+        f.rmsMean < 0.055 &&
         f.f0Jitter < 0.085 &&
-        (f.f0SlopeHzPerSec <= -3.0 || f.pauseRatio >= 0.28 || f.f0Cv < 0.09);
+        (f.f0SlopeHzPerSec <= -3.0 ||
+            (f.pauseRatio >= 0.32 &&
+                f.f0SlopeHzPerSec <= -0.5 &&
+                f.spectralCentroidMeanHz > 0 &&
+                f.spectralCentroidMeanHz < 460.0));
     if (quietSad) {
       sadScore += 2.4;
     }
@@ -762,7 +767,7 @@ class VoiceAcousticWindowAnalyzer {
       estFloor = math.max(0.0008, math.min(0.006, rmsSorted[p10] * 0.4));
     }
 
-    final activeRmsThreshold = math.max(0.0020, estFloor * 2.0);
+    final activeRmsThreshold = math.max(0.0045, estFloor * 2.2);
 
     final voicedFrames = <AcousticFrameMetrics>[];
     final voicedFlags = <bool>[];
@@ -967,6 +972,8 @@ class VoiceAcousticWindowAnalyzer {
         harmMean >= 0.45 &&
         flatnessMean <= 0.58 &&
         zcrMean <= 0.34 &&
+        rmsMean >= 0.0085 &&
+        snrVal >= 4.0 &&
         !(snrVal < 5.5 && rmsMean < 0.014);
 
     return AcousticSummaryFeatures(
