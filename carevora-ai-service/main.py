@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from typing import List, Literal, Optional, Dict, Any, Union
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 import lightgbm  # noqa: F401  pyrefly: ignore [missing-import]
 
 from vision_analyzer import analyze_facial_affect
-from audio_analyzer import analyze_vocal_affect
+from audio_analyzer import analyze_vocal_affect, enroll_speaker_voice
 from ralpa_engine import RALPAEngine
 from cognitive_engine import CognitiveEngine, CognitiveValidationError
 from carevora_risk.predictor import RiskPredictor
@@ -280,13 +280,38 @@ async def analyze_photo(file: UploadFile = File(...)):
     }
 
 
-@app.post("/api/ml/analyze-audio")
-async def analyze_audio(file: UploadFile = File(...)):
+@app.post("/api/ml/enroll-voice")
+async def enroll_voice(file: UploadFile = File(...)):
     """
-    Endpoint for acoustic speech feature extraction from recorded audio file/bytes.
+    Enrolls a ~3-second baseline vocal sample for the elder speaker (MFCC + pitch profile)
+    so non-matching surrounding/background voices can be ignored during live emotion assessment.
     """
     contents = await file.read()
-    res = analyze_vocal_affect(audio_bytes=contents)
+    res = enroll_speaker_voice(audio_bytes=contents)
+    return {
+        "success": bool(res.get("success", False)),
+        "filename": file.filename,
+        **res,
+    }
+
+
+@app.post("/api/ml/analyze-audio")
+async def analyze_audio(
+    file: UploadFile = File(...),
+    speaker_profile: Optional[str] = Form(None),
+):
+    """
+    Endpoint for acoustic speech feature extraction from recorded audio file/bytes.
+    Supports optional enrolled `speaker_profile` JSON to isolate the elder's voice.
+    """
+    contents = await file.read()
+    parsed_profile = None
+    if speaker_profile:
+        try:
+            parsed_profile = json.loads(speaker_profile)
+        except Exception:
+            parsed_profile = None
+    res = analyze_vocal_affect(audio_bytes=contents, speaker_profile=parsed_profile)
     return {
         "success": True,
         "filename": file.filename,
@@ -302,6 +327,7 @@ class VocalCuesRequest(BaseModel):
     simulated_cues: Optional[Dict[str, Any]] = None
     acoustic_features: Optional[Dict[str, Any]] = None
     audio_wav_base64: Optional[str] = None
+    speaker_profile: Optional[Dict[str, Any]] = None
 
 
 @app.post("/api/ml/analyze-audio-json")
@@ -315,7 +341,7 @@ def analyze_audio_json(req: VocalCuesRequest):
     if req.audio_wav_base64:
         try:
             decoded_bytes = base64.b64decode(req.audio_wav_base64, validate=True)
-            res = analyze_vocal_affect(audio_bytes=decoded_bytes)
+            res = analyze_vocal_affect(audio_bytes=decoded_bytes, speaker_profile=req.speaker_profile)
             return {
                 "success": True,
                 "analysis": res,

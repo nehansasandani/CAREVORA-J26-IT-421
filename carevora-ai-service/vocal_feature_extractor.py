@@ -12,7 +12,7 @@ import io
 import math
 import wave
 from math import gcd
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.fft import dct
@@ -480,3 +480,93 @@ def extract_features_from_file(wav_path: str) -> Optional[Tuple[np.ndarray, Dict
         raw = f.read()
     samples, sr, _ = decode_wav_or_pcm(raw)
     return extract_features_from_waveform(samples, sr)
+
+
+_SPEAKER_MFCC_WEIGHTS = np.sqrt(np.arange(2, 16, dtype=np.float64))
+
+
+def extract_speaker_embedding_from_feature_vector(
+    feature_vector: np.ndarray,
+    summary: Optional[Dict[str, float]] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Extracts an emotion-tolerant speaker voiceprint profile from the 177-dim real-audio vector:
+    - 14-dim L2-normalized liftered formant MFCC baseline (0.5 * (p25 + p75) across c2..c15)
+    - Median vocal pitch baseline (Hz) and mean RMS energy
+    """
+    if feature_vector is None or len(feature_vector) < 160:
+        return None
+    mfcc_med = 0.5 * (feature_vector[42:56] + feature_vector[62:76]) * _SPEAKER_MFCC_WEIGHTS
+    norm = float(np.linalg.norm(mfcc_med))
+    if norm < 1e-8:
+        return None
+    emb = (mfcc_med / norm).astype(np.float64)
+    src_summary = summary or {}
+    return {
+        "embedding": [round(float(v), 6) for v in emb],
+        "f0_median_hz": round(float(feature_vector[153]), 2),
+        "rms_mean": round(float(src_summary.get("rms_mean", 0.0) or 0.0), 5),
+        "voiced_duration_sec": round(float(src_summary.get("voiced_duration_sec", 0.0) or 0.0), 3),
+    }
+
+
+def verify_speaker_against_profile(
+    feature_vector: np.ndarray,
+    summary: Dict[str, float],
+    enrolled_profile: Dict[str, Any],
+    threshold: float = 0.78,
+) -> Dict[str, Any]:
+    """
+    Compares current speech against an enrolled elder speaker profile.
+    Tolerates emotional pitch swings (+/- 8 semitones) while rejecting distinct speakers
+    and far-field background chatter.
+    """
+    cur_prof = extract_speaker_embedding_from_feature_vector(feature_vector, summary)
+    base_raw = enrolled_profile.get("embedding") if isinstance(enrolled_profile, dict) else None
+    if cur_prof is None or not base_raw or len(base_raw) != len(cur_prof["embedding"]):
+        return {
+            "verified": False,
+            "similarity": 0.0,
+            "threshold": threshold,
+            "reason": "Insufficient vocal contour to verify speaker identity.",
+        }
+
+    cur_emb = np.asarray(cur_prof["embedding"], dtype=np.float64)
+    base_emb = np.asarray(base_raw, dtype=np.float64)
+    base_norm = float(np.linalg.norm(base_emb))
+    if base_norm < 1e-8:
+        return {
+            "verified": False,
+            "similarity": 0.0,
+            "threshold": threshold,
+            "reason": "Invalid baseline speaker profile.",
+        }
+    base_emb = base_emb / base_norm
+
+    sim = float(np.clip(np.dot(cur_emb, base_emb), -1.0, 1.0))
+
+    # Emotion-tolerant pitch proximity guard (natural emotions stay within ~8 semitones)
+    base_f0 = float(enrolled_profile.get("f0_median_hz", 0.0) or 0.0)
+    cur_f0 = float(cur_prof.get("f0_median_hz", 0.0) or 0.0)
+    if base_f0 > 40.0 and cur_f0 > 40.0:
+        semitones = abs(12.0 * math.log2(cur_f0 / base_f0))
+        if semitones > 8.0:
+            sim *= max(0.70, 1.0 - 0.035 * (semitones - 8.0))
+
+    # Far-field quiet background voice guard when enrolled at normal mic distance
+    base_rms = float(enrolled_profile.get("rms_mean", 0.0) or 0.0)
+    cur_rms = float(summary.get("rms_mean", cur_prof.get("rms_mean", 0.0)) or 0.0)
+    if base_rms >= 0.015 and cur_rms < (base_rms * 0.18) and sim < 0.85:
+        sim *= 0.85
+
+    verified = sim >= threshold
+    return {
+        "verified": bool(verified),
+        "similarity": round(float(sim), 3),
+        "threshold": float(threshold),
+        "reason": (
+            "Voice matched enrolled elder profile."
+            if verified
+            else "Background voice detected / Ignored (speaker differs from enrolled elder baseline)."
+        ),
+    }
