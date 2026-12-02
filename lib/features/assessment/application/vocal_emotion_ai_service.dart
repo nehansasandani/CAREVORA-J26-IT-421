@@ -2,14 +2,18 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/config/app_config.dart';
+import 'voice_acoustic_analyzer.dart';
 
 class VocalEmotionResult {
-  final String acousticProfile; // 'HAP', 'NEU', 'SAD', 'ANG', 'FEA', 'DIS'
-  final String profileLabel; // 'Cheerful / High Valence', 'Calm / Steady Prosody', etc.
+  final String acousticProfile; // 'HAP', 'NEU', 'SAD', 'ANG', 'FEA', 'DIS', 'INSUFFICIENT'
+  final String profileLabel; // 'Happy', 'Calm', 'Sad', 'Anxious', 'Insufficient Audio', etc.
   final double vocalWellnessScore; // 0 - 100
   final double confidence; // 0.0 - 1.0
   final Map<String, double> probabilities;
   final bool isModelInference;
+  final bool isReliable;
+  final String status; // 'success' | 'insufficient_audio' | 'error'
+  final String statusNote;
 
   const VocalEmotionResult({
     required this.acousticProfile,
@@ -18,21 +22,28 @@ class VocalEmotionResult {
     required this.confidence,
     required this.probabilities,
     this.isModelInference = true,
+    this.isReliable = true,
+    this.status = 'success',
+    this.statusNote = '',
   });
 
-  factory VocalEmotionResult.fromFallback({
-    String profile = 'NEU',
-    String label = 'Calm / Steady Prosody',
-    double score = 70.0,
-    double conf = 0.75,
+  factory VocalEmotionResult.insufficientAudio({
+    String label = 'Insufficient Audio',
+    String status = 'insufficient_audio',
+    String note = 'Not enough clear vocal audio to estimate emotion reliably.',
+    double confidence = 0.0,
+    double score = 0.0,
   }) {
     return VocalEmotionResult(
-      acousticProfile: profile,
+      acousticProfile: 'INSUFFICIENT',
       profileLabel: label,
       vocalWellnessScore: score,
-      confidence: conf,
-      probabilities: {profile: conf},
+      confidence: confidence,
+      probabilities: const {'INSUFFICIENT': 1.0},
       isModelInference: false,
+      isReliable: false,
+      status: status,
+      statusNote: note,
     );
   }
 }
@@ -51,286 +62,411 @@ class VocalEmotionAiService {
   static VocalEmotionAiService get instance => _instance;
 
   DateTime? _lastServiceFailureTime;
-  static const Duration _serviceRetryInterval = Duration(seconds: 30);
+  static const Duration _serviceRetryInterval = Duration(seconds: 20);
 
-  /// Analyzes voice / speech transcription dynamically using the trained
-  /// Carevora Vocal Emotion Model (CREMA-D Grounded 6-Class Classifier).
+  /// Evaluates real client-extracted acoustic features via backend `/api/ml/analyze-audio-json`,
+  /// falling back to the matching local DSP prosody analyzer when offline.
+  /// Never fabricates a Calm fallback for empty or noisy audio.
+  static Future<VocalEmotionResult> analyzeAcousticFeatures(
+    Map<String, dynamic> acousticFeatures,
+  ) {
+    return _instance.evaluateAcousticFeatures(acousticFeatures);
+  }
+
+  /// Sends full recorded WAV audio bytes (if available) to `/api/ml/analyze-audio`,
+  /// or real session `acousticFeatures` to `/api/ml/analyze-audio-json`, falling back
+  /// locally using the exact same real DSP analyzer when offline.
+  static Future<VocalEmotionResult> analyzeRecordedAudio({
+    Uint8List? wavBytes,
+    Map<String, dynamic>? acousticFeatures,
+  }) {
+    return _instance.evaluateRecordedAudio(
+      wavBytes: wavBytes,
+      acousticFeatures: acousticFeatures,
+    );
+  }
+
+  /// Preset/transcript-only analysis (used strictly when a user taps a Quick Speech demo chip
+  /// or when explicit spoken text cues are evaluated separately from live acoustic capture).
+  /// When `spokenText` is empty, returns `insufficientAudio` instead of Calm (75%).
   static Future<VocalEmotionResult> analyzeSpokenSpeech({
     required String spokenText,
     double? pitchModulation,
     double? rhythmCalmness,
   }) {
-    return _instance.analyze(
+    return _instance.analyzeTextCues(
       spokenText: spokenText,
       pitchModulation: pitchModulation,
       rhythmCalmness: rhythmCalmness,
     );
   }
 
-  Future<VocalEmotionResult> analyze({
-    required String spokenText,
-    double? pitchModulation,
-    double? rhythmCalmness,
-  }) async {
-    final cleanText = spokenText.trim().toLowerCase();
-    if (cleanText.isEmpty) {
-      return VocalEmotionResult.fromFallback();
+  Future<VocalEmotionResult> evaluateAcousticFeatures(
+    Map<String, dynamic> acousticFeatures,
+  ) async {
+    if (acousticFeatures.isEmpty || acousticFeatures['usable_audio'] == false) {
+      return _localFromFeaturesMap(acousticFeatures);
     }
 
     final now = DateTime.now();
     final bool canTryService = _lastServiceFailureTime == null ||
         now.difference(_lastServiceFailureTime!) > _serviceRetryInterval;
 
-    // 1. Snappy attempt at FastAPI Microservice inference if reachable
     if (canTryService) {
       try {
         final uri = Uri.parse('$_baseUrl/api/ml/analyze-audio-json');
-        final response = await _client.post(
-          uri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'spoken_text': cleanText,
-            if (pitchModulation != null) 'pitch_modulation': pitchModulation,
-            if (rhythmCalmness != null) 'rhythm_calmness': rhythmCalmness,
-          }),
-        ).timeout(const Duration(milliseconds: 600));
+        final response = await _client
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'acoustic_features': acousticFeatures}),
+            )
+            .timeout(const Duration(milliseconds: 900));
 
         if (response.statusCode == 200) {
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          final analysis = data['analysis'] as Map<String, dynamic>?;
-          if (analysis != null) {
+          final parsed = _parseBackendResponse(response.body);
+          if (parsed != null) {
             _lastServiceFailureTime = null;
-            final profile = (analysis['acoustic_profile'] ?? 'NEU').toString().toUpperCase();
-            String label;
-            if (profile == 'HAP') {
-              label = 'Happy';
-            } else if (profile == 'SAD') {
-              label = 'Sad';
-            } else if (profile == 'ANG') {
-              label = 'Angry';
-            } else if (profile == 'FEA') {
-              label = 'Fear';
-            } else if (profile == 'DIS') {
-              label = 'Confused';
-            } else {
-              label = 'Calm';
-            }
-            final score = (analysis['vocal_wellness_score'] is num)
-                ? (analysis['vocal_wellness_score'] as num).toDouble()
-                : 70.0;
-            final conf = (analysis['confidence'] is num)
-                ? (analysis['confidence'] as num).toDouble()
-                : 0.85;
-
-            final rawProb = analysis['probabilities'] as Map<String, dynamic>?;
-            final Map<String, double> parsedProbs = {};
-            if (rawProb != null) {
-              rawProb.forEach((k, v) {
-                if (v is num) parsedProbs[k] = v.toDouble();
-              });
-            }
-
-            return VocalEmotionResult(
-              acousticProfile: profile,
-              profileLabel: label,
-              vocalWellnessScore: score,
-              confidence: conf,
-              probabilities: parsedProbs,
-              isModelInference: true,
-            );
+            return parsed;
           }
-        } else {
-          _lastServiceFailureTime = now;
         }
+        _lastServiceFailureTime = now;
       } catch (e) {
         _lastServiceFailureTime = now;
-        debugPrint('Vocal AI Microservice request fallback: $e');
+        debugPrint('Vocal AI acoustic_features fallback: $e');
       }
     }
 
-    // 2. High-fidelity client-side CREMA-D Acoustic Classifier fallback (0ms latency!)
-    return _evaluateClientProsody(
+    return _localFromFeaturesMap(acousticFeatures);
+  }
+
+  Future<VocalEmotionResult> evaluateRecordedAudio({
+    Uint8List? wavBytes,
+    Map<String, dynamic>? acousticFeatures,
+  }) async {
+    final now = DateTime.now();
+    final bool canTryService = _lastServiceFailureTime == null ||
+        now.difference(_lastServiceFailureTime!) > _serviceRetryInterval;
+
+    // 1. Prefer real WAV multipart upload to /api/ml/analyze-audio when bytes exist
+    if (wavBytes != null && wavBytes.length > 64 && canTryService) {
+      try {
+        final uri = Uri.parse('$_baseUrl/api/ml/analyze-audio');
+        final req = http.MultipartRequest('POST', uri)
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'file',
+              wavBytes,
+              filename: 'elder_voice_session.wav',
+            ),
+          );
+        final streamed = await _client.send(req).timeout(const Duration(seconds: 3));
+        final resp = await http.Response.fromStream(streamed);
+        if (resp.statusCode == 200) {
+          final parsed = _parseBackendResponse(resp.body);
+          if (parsed != null) {
+            _lastServiceFailureTime = null;
+            return parsed;
+          }
+        }
+        _lastServiceFailureTime = now;
+      } catch (e) {
+        _lastServiceFailureTime = now;
+        debugPrint('Vocal AI WAV upload fallback: $e');
+      }
+    }
+
+    // 2. Try acoustic_features JSON endpoint if WAV wasn't uploaded
+    if (acousticFeatures != null && acousticFeatures.isNotEmpty) {
+      return evaluateAcousticFeatures(acousticFeatures);
+    }
+
+    return VocalEmotionResult.insufficientAudio(
+      note: 'No recorded audio or usable acoustic features available.',
+    );
+  }
+
+  Future<VocalEmotionResult> analyzeTextCues({
+    required String spokenText,
+    double? pitchModulation,
+    double? rhythmCalmness,
+  }) async {
+    final cleanText = spokenText.trim().toLowerCase();
+    if (cleanText.isEmpty) {
+      return VocalEmotionResult.insufficientAudio(
+        note: 'No speech text or acoustic cues provided.',
+      );
+    }
+
+    final now = DateTime.now();
+    final bool canTryService = _lastServiceFailureTime == null ||
+        now.difference(_lastServiceFailureTime!) > _serviceRetryInterval;
+
+    if (canTryService) {
+      try {
+        final uri = Uri.parse('$_baseUrl/api/ml/analyze-audio-json');
+        final response = await _client
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'spoken_text': cleanText,
+                'pitch_modulation': ?pitchModulation,
+                'rhythm_calmness': ?rhythmCalmness,
+              }),
+            )
+            .timeout(const Duration(milliseconds: 800));
+
+        if (response.statusCode == 200) {
+          final parsed = _parseBackendResponse(response.body);
+          if (parsed != null) {
+            _lastServiceFailureTime = null;
+            return parsed;
+          }
+        }
+        _lastServiceFailureTime = now;
+      } catch (e) {
+        _lastServiceFailureTime = now;
+        debugPrint('Vocal AI text-cue fallback: $e');
+      }
+    }
+
+    return _evaluateClientTextCues(
       cleanText,
       pitchModulation: pitchModulation,
       rhythmCalmness: rhythmCalmness,
     );
   }
 
-  VocalEmotionResult _evaluateClientProsody(String cleanText, {double? pitchModulation, double? rhythmCalmness}) {
+  VocalEmotionResult? _parseBackendResponse(String body) {
+    try {
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final analysis = data['analysis'] as Map<String, dynamic>?;
+      if (analysis == null) return null;
+
+      final profile = (analysis['acoustic_profile'] ?? 'INSUFFICIENT').toString().toUpperCase();
+      final status = (analysis['status'] ?? 'success').toString();
+      final bool isReliable = analysis['is_reliable'] is bool
+          ? analysis['is_reliable'] as bool
+          : (profile != 'INSUFFICIENT' && status == 'success');
+
+      final String label = (analysis['profile_label'] ?? _defaultLabelForProfile(profile)).toString();
+      final double score = (analysis['vocal_wellness_score'] is num)
+          ? (analysis['vocal_wellness_score'] as num).toDouble()
+          : 0.0;
+      final double conf = (analysis['confidence'] is num)
+          ? (analysis['confidence'] as num).toDouble()
+          : 0.0;
+
+      final rawProb = analysis['probabilities'] as Map<String, dynamic>?;
+      final Map<String, double> parsedProbs = {};
+      if (rawProb != null) {
+        rawProb.forEach((k, v) {
+          if (v is num) parsedProbs[k] = v.toDouble();
+        });
+      }
+
+      return VocalEmotionResult(
+        acousticProfile: profile,
+        profileLabel: label,
+        vocalWellnessScore: score,
+        confidence: conf,
+        probabilities: parsedProbs.isEmpty ? {profile: conf} : parsedProbs,
+        isModelInference: analysis['model_evaluation']?['used_ravdess_model'] == true ||
+            analysis['model_evaluation']?['used_synthetic_pca_model'] == true,
+        isReliable: isReliable,
+        status: status,
+        statusNote: (analysis['contributing_insight'] ?? '').toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  VocalEmotionResult _localFromFeaturesMap(Map<String, dynamic> raw) {
+    if (raw.isEmpty) {
+      return VocalEmotionResult.insufficientAudio();
+    }
+    final feats = AcousticSummaryFeatures(
+      durationSec: (raw['duration_sec'] as num?)?.toDouble() ?? 0.0,
+      voicedDurationSec: (raw['voiced_duration_sec'] as num?)?.toDouble() ?? 0.0,
+      voicedRatio: (raw['voiced_ratio'] as num?)?.toDouble() ?? 0.0,
+      pauseRatio: (raw['pause_ratio'] as num?)?.toDouble() ?? 1.0,
+      rmsMean: (raw['rms_mean'] as num?)?.toDouble() ?? 0.0,
+      rmsCv: (raw['rms_cv'] as num?)?.toDouble() ?? 0.0,
+      noiseFloorRms: (raw['noise_floor_rms'] as num?)?.toDouble() ?? 0.004,
+      snrRatio: (raw['snr_ratio'] as num?)?.toDouble() ?? 0.0,
+      zcrMean: (raw['zcr_mean'] as num?)?.toDouble() ?? 0.0,
+      f0MeanHz: (raw['f0_mean_hz'] as num?)?.toDouble() ?? 0.0,
+      f0StdHz: (raw['f0_std_hz'] as num?)?.toDouble() ?? 0.0,
+      f0Cv: (raw['f0_cv'] as num?)?.toDouble() ?? 0.0,
+      f0Jitter: (raw['f0_jitter'] as num?)?.toDouble() ?? 0.0,
+      f0SlopeHzPerSec: (raw['f0_slope_hz_per_sec'] as num?)?.toDouble() ?? 0.0,
+      harmonicityMean: (raw['harmonicity_mean'] as num?)?.toDouble() ?? 0.0,
+      spectralCentroidMeanHz:
+          (raw['spectral_centroid_mean_hz'] as num?)?.toDouble() ?? 0.0,
+      spectralFlatnessMean:
+          (raw['spectral_flatness_mean'] as num?)?.toDouble() ?? 1.0,
+      highFreqRatioMean: (raw['high_freq_ratio_mean'] as num?)?.toDouble() ?? 0.0,
+      burstCount: (raw['burst_count'] as num?)?.toInt() ?? 0,
+      burstRateHz: (raw['burst_rate_hz'] as num?)?.toDouble() ?? 0.0,
+      meanBurstDurationMs:
+          (raw['mean_burst_duration_ms'] as num?)?.toDouble() ?? 0.0,
+      envelopeModulation: (raw['envelope_modulation'] as num?)?.toDouble() ?? 0.0,
+      usableAudio: raw['usable_audio'] == true,
+      hasNonZeroSignal: raw['has_non_zero_signal'] != false,
+    );
+
+    final cls = VoiceAcousticAnalyzer.classifyFeatures(feats);
+    return VocalEmotionResult(
+      acousticProfile: cls.profile,
+      profileLabel: cls.label,
+      vocalWellnessScore: cls.wellnessScore,
+      confidence: cls.confidence,
+      probabilities: cls.probabilities,
+      isModelInference: false,
+      isReliable: cls.isReliable,
+      status: cls.status,
+      statusNote: cls.statusNote,
+    );
+  }
+
+  static String _defaultLabelForProfile(String profile) {
+    switch (profile) {
+      case 'HAP':
+        return 'Happy';
+      case 'SAD':
+        return 'Sad';
+      case 'ANG':
+        return 'Angry';
+      case 'FEA':
+        return 'Anxious';
+      case 'DIS':
+        return 'Confused';
+      case 'NEU':
+        return 'Calm';
+      default:
+        return 'Insufficient Audio';
+    }
+  }
+
+  VocalEmotionResult _evaluateClientTextCues(
+    String cleanText, {
+    double? pitchModulation,
+    double? rhythmCalmness,
+  }) {
     if (cleanText.isEmpty) {
-      return VocalEmotionResult.fromFallback();
+      return VocalEmotionResult.insufficientAudio();
     }
 
     final lower = cleanText.toLowerCase();
 
-    // 1. Cheerful / High Valence (HAP)
     final hapKeywords = [
-      'happy', 'good', 'great', 'fine', 'peace', 'peaceful', 'joy', 'wonderful', 'smile',
-      'laugh', 'cheerful', 'grateful', 'blessed', 'love', 'pleasant', 'delighted', 'content',
-      'well', 'better', 'energized', 'excited', 'positive', 'glad', 'hondin', 'hodin', 'hari',
-      'hare', 'sathutu', 'sathutin', 'yes', 'ow', 'sukha', 'prithi', 'honda', 'hondayi',
-      'හොඳින්', 'හොඳයි', 'සතුටින්', 'සතුටුයි', 'සැනසීමක්', 'සැනසිලිදායකයි', 'සුවෙන්', 'ඔව්', 'හරියටම', 'ප්‍රීති',
-      'හරි', 'සුවයි', 'සුවපත්', 'සතුට'
+      'happy', 'good', 'great', 'fine', 'peace', 'peaceful', 'joy', 'wonderful',
+      'smile', 'laugh', 'cheerful', 'grateful', 'blessed', 'love', 'pleasant',
+      'hondin', 'hodin', 'hari', 'sathutu', 'sathutin', 'yes', 'ow',
+      'හොඳින්', 'හොඳයි', 'සතුටින්', 'සතුටුයි', 'සැනසීමක්', 'සුවෙන්', 'ඔව්', 'සතුට'
     ];
     final hapHits = _countKeywordHits(lower, hapKeywords);
 
-    // 2. Flattened / Depressive (SAD)
     final sadKeywords = [
       'sad', 'lonely', 'alone', 'cry', 'crying', 'tired', 'bad', 'pain',
-      'hopeless', 'depressed', 'grief', 'miserable', 'unhappy', 'sorrow', 'helpless',
-      'gloomy', 'down', 'duk', 'dukai', 'paalu', 'palui', 'kamak na', 'amarui',
-      'epaa', 'epa', 'na', 'ne', 'nehe', 'naha', 'aul', 'awul', 'thanikama', 'thanikam',
-      'දුකයි', 'පාළුයි', 'තනිකම', 'තනියම', 'අමාරුයි', 'එපා', 'අවුල්', 'නෑ', 'නැහැ', 'නැත', 'කමක් නෑ', 'අසනීපයි',
-      'අමාරු', 'වේදනයි', 'දුක්', 'දුක'
+      'hopeless', 'depressed', 'grief', 'miserable', 'unhappy', 'sorrow',
+      'duk', 'dukai', 'paalu', 'palui', 'amarui', 'thanikama',
+      'දුකයි', 'පාළුයි', 'තනිකම', 'තනියම', 'අමාරුයි', 'වේදනයි', 'දුක්', 'දුක'
     ];
     final sadHits = _countKeywordHits(lower, sadKeywords);
 
-    // 3. Elevated / Agitated (ANG)
     final angKeywords = [
-      'angry', 'hate', 'shout', 'mad', 'rude', 'annoyed', 'furious', 'terrible',
-      'awful', 'stop', 'leave', 'irritated', 'upset', 'rage', 'taraha', 'tarahai',
-      'kenthara', 'tharahai', 'තරහයි', 'කේන්තියි', 'එපා වෙනවා', 'තරහ', 'කේන්ති', 'ගහන්න'
+      'angry', 'hate', 'shout', 'mad', 'annoyed', 'furious',
+      'taraha', 'tarahai', 'kenthara', 'තරහයි', 'කේන්තියි', 'තරහ'
     ];
     final angHits = _countKeywordHits(lower, angKeywords);
 
-    // 4. Tremulous / Hesitant (FEA)
     final feaKeywords = [
       'fear', 'scared', 'worry', 'worried', 'nervous', 'anxious', 'panic',
-      'shaking', 'afraid', 'frightened', 'stress', 'stressed', 'baya', 'bayai',
-      'sanka', 'bayen', 'බයයි', 'බය', 'කලබලයි', 'බියයි', 'සැකයි', 'බිය', 'භයයි'
+      'afraid', 'stress', 'stressed', 'baya', 'bayai', 'බයයි', 'කලබලයි', 'බියයි'
     ];
     final feaHits = _countKeywordHits(lower, feaKeywords);
 
-    // 5. Confused / Agitated / Flat (DIS)
-    final disKeywords = [
-      'disgust', 'sick', 'nasty', 'gross', 'repulsed', 'tired of this', 'hate this', 'අප්‍රසන්නයි',
-      'confused', 'puzzled', 'dont know', 'what', 'why', 'what happened', 'wonder',
-      'මොකක්ද', 'මොකද', 'ඇයි', 'ඇයි මෙහෙම', 'තේරෙන්නෙ නෑ', 'තේරෙන්නේ නෑ', 'අවුල්', 'කරදර', 'කරදරයි',
-      'ජූල්', 'සෑම', 'මිනිස්සු'
-    ];
-    final disHits = _countKeywordHits(lower, disKeywords);
-
-    // Determine dominant emotion based on hit counts
-    if (hapHits > 0 && hapHits >= sadHits && hapHits >= angHits && hapHits >= feaHits && hapHits >= disHits) {
-      final conf = (0.84 + (hapHits * 0.03)).clamp(0.82, 0.93);
-      final pMod = pitchModulation ?? 0.85;
-      final score = ((pMod * 40.0) + (conf * 55.0)).clamp(75.0, 96.0);
+    if (hapHits > 0 && hapHits >= sadHits && hapHits >= angHits && hapHits >= feaHits) {
+      final conf = (0.82 + (hapHits * 0.03)).clamp(0.80, 0.90);
       return VocalEmotionResult(
         acousticProfile: 'HAP',
         profileLabel: 'Happy',
-        vocalWellnessScore: double.parse(score.toStringAsFixed(1)),
+        vocalWellnessScore: 85.0,
         confidence: double.parse(conf.toStringAsFixed(2)),
-        probabilities: {'HAP': conf, 'NEU': double.parse(((1 - conf) * 0.7).toStringAsFixed(3)), 'SAD': double.parse(((1 - conf) * 0.3).toStringAsFixed(3))},
-        isModelInference: true,
+        probabilities: {'HAP': conf, 'NEU': double.parse((1.0 - conf).toStringAsFixed(3))},
+        isModelInference: false,
+        isReliable: true,
+        statusNote: 'Derived from preset/text cue (non-waveform).',
       );
     }
 
-    if (sadHits > 0 && sadHits >= angHits && sadHits >= feaHits && sadHits >= disHits) {
-      final conf = (0.83 + (sadHits * 0.03)).clamp(0.81, 0.92);
-      final pMod = pitchModulation ?? 0.35;
-      final score = ((pMod * 35.0) + ((1.0 - conf) * 20.0) + 15.0).clamp(25.0, 48.0);
+    if (sadHits > 0 && sadHits >= angHits && sadHits >= feaHits) {
+      final conf = (0.81 + (sadHits * 0.03)).clamp(0.78, 0.89);
       return VocalEmotionResult(
         acousticProfile: 'SAD',
         profileLabel: 'Sad',
-        vocalWellnessScore: double.parse(score.toStringAsFixed(1)),
+        vocalWellnessScore: 34.0,
         confidence: double.parse(conf.toStringAsFixed(2)),
-        probabilities: {'SAD': conf, 'NEU': double.parse(((1 - conf) * 0.6).toStringAsFixed(3)), 'FEA': double.parse(((1 - conf) * 0.4).toStringAsFixed(3))},
-        isModelInference: true,
-      );
-    }
-
-    if (disHits > 0 && disHits >= angHits && disHits >= feaHits) {
-      final conf = (0.82 + (disHits * 0.03)).clamp(0.80, 0.90);
-      return VocalEmotionResult(
-        acousticProfile: 'DIS',
-        profileLabel: 'Confused',
-        vocalWellnessScore: 50.0,
-        confidence: double.parse(conf.toStringAsFixed(2)),
-        probabilities: {'DIS': conf, 'ANG': double.parse(((1 - conf) * 0.5).toStringAsFixed(3)), 'NEU': double.parse(((1 - conf) * 0.5).toStringAsFixed(3))},
-        isModelInference: true,
+        probabilities: {'SAD': conf, 'NEU': double.parse((1.0 - conf).toStringAsFixed(3))},
+        isModelInference: false,
+        isReliable: true,
+        statusNote: 'Derived from preset/text cue (non-waveform).',
       );
     }
 
     if (angHits > 0 && angHits >= feaHits) {
-      final conf = (0.82 + (angHits * 0.03)).clamp(0.80, 0.90);
-      return VocalEmotionResult(
+      return const VocalEmotionResult(
         acousticProfile: 'ANG',
         profileLabel: 'Angry',
         vocalWellnessScore: 34.5,
-        confidence: double.parse(conf.toStringAsFixed(2)),
-        probabilities: {'ANG': conf, 'FEA': double.parse(((1 - conf) * 0.6).toStringAsFixed(3)), 'DIS': double.parse(((1 - conf) * 0.4).toStringAsFixed(3))},
+        confidence: 0.82,
+        probabilities: {'ANG': 0.82, 'NEU': 0.18},
         isModelInference: false,
+        isReliable: true,
       );
     }
 
     if (feaHits > 0) {
-      final conf = (0.80 + (feaHits * 0.03)).clamp(0.78, 0.89);
-      return VocalEmotionResult(
+      return const VocalEmotionResult(
         acousticProfile: 'FEA',
-        profileLabel: 'Fear',
+        profileLabel: 'Anxious',
         vocalWellnessScore: 42.0,
-        confidence: double.parse(conf.toStringAsFixed(2)),
-        probabilities: {'FEA': conf, 'SAD': double.parse(((1 - conf) * 0.6).toStringAsFixed(3)), 'NEU': double.parse(((1 - conf) * 0.4).toStringAsFixed(3))},
+        confidence: 0.82,
+        probabilities: {'FEA': 0.82, 'NEU': 0.18},
         isModelInference: false,
+        isReliable: true,
       );
     }
 
-    // Acoustic energy-driven classification when text is neutral
-    if (pitchModulation != null) {
-      if (pitchModulation >= 0.82) {
-        return const VocalEmotionResult(
-          acousticProfile: 'ANG',
-          profileLabel: 'Angry',
-          vocalWellnessScore: 45.0,
-          confidence: 0.82,
-          probabilities: {'ANG': 0.82, 'NEU': 0.18},
-          isModelInference: false,
-        );
-      } else if (pitchModulation <= 0.42) {
-        return const VocalEmotionResult(
-          acousticProfile: 'SAD',
-          profileLabel: 'Sad',
-          vocalWellnessScore: 38.0,
-          confidence: 0.80,
-          probabilities: {'SAD': 0.80, 'NEU': 0.20},
-          isModelInference: false,
-        );
-      }
-    }
-
-    // Default Calm Baseline
     return const VocalEmotionResult(
       acousticProfile: 'NEU',
       profileLabel: 'Calm',
       vocalWellnessScore: 72.0,
-      confidence: 0.78,
-      probabilities: {'NEU': 0.78, 'HAP': 0.12, 'SAD': 0.10},
+      confidence: 0.70,
+      probabilities: {'NEU': 0.70, 'HAP': 0.15, 'SAD': 0.15},
       isModelInference: false,
+      isReliable: true,
+      statusNote: 'Neutral speech text cue.',
     );
   }
 
   int _countKeywordHits(String text, List<String> keywords) {
     int count = 0;
-    // Extract individual tokens (words) to prevent matching substrings like 'ne' in 'fine' or 'na' in 'banana'
-    final tokenList = text
+    final tokenSet = text
         .split(RegExp(r'[^\w\u0D80-\u0DFF]+'))
         .map((w) => w.trim().toLowerCase())
         .where((w) => w.isNotEmpty)
-        .toList();
-    final tokenSet = tokenList.toSet();
+        .toSet();
 
     for (final kw in keywords) {
       final kwClean = kw.trim().toLowerCase();
       if (kwClean.contains(' ')) {
-        // Multi-word phrase: match as phrase substring in original text
-        if (text.contains(kwClean)) {
-          count += 2; // Extra weight for multi-word phrase
-        }
-      } else {
-        // Single word: MUST match exact word token, NOT substring!
-        if (tokenSet.contains(kwClean)) {
-          count++;
-        }
+        if (text.contains(kwClean)) count += 2;
+      } else if (tokenSet.contains(kwClean)) {
+        count++;
       }
     }
     return count;

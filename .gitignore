@@ -81,3 +81,7 @@ __pycache__/
 *.pkl
 *.h5
 *.onnx
+
+# Large external downloaded speech datasets (tracked models live in carevora-ai-service/models/)
+carevora-ai-service/data/ravdess/
+carevora-ai-service/data/sinhala_emotional/
