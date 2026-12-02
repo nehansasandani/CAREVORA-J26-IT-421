@@ -79,7 +79,7 @@ class VocalEmotionAiService {
   static VocalEmotionAiService get instance => _instance;
 
   DateTime? _lastServiceFailureTime;
-  static const Duration _serviceRetryInterval = Duration(seconds: 5);
+  static const Duration _serviceRetryInterval = Duration(seconds: 3);
 
   /// Evaluates real client-extracted acoustic features via backend `/api/ml/analyze-audio-json`,
   /// falling back to the matching local DSP prosody analyzer when offline.
@@ -182,8 +182,8 @@ class VocalEmotionAiService {
             filename: 'elder_enrollment.wav',
           ),
         );
-      final streamed = await _client.send(req).timeout(const Duration(seconds: 4));
-      final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 4));
+      final streamed = await _client.send(req).timeout(const Duration(seconds: 10));
+      final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final bool ok = data['enrolled'] == true;
@@ -238,8 +238,8 @@ class VocalEmotionAiService {
         if (speakerProfile != null && speakerProfile['embedding'] != null) {
           req.fields['speaker_profile'] = jsonEncode(speakerProfile);
         }
-        final streamed = await _client.send(req).timeout(const Duration(seconds: 3));
-        final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 3));
+        final streamed = await _client.send(req).timeout(const Duration(seconds: 6));
+        final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 6));
         if (resp.statusCode == 200) {
           final parsed = _parseBackendResponse(resp.body);
           if (parsed != null) {

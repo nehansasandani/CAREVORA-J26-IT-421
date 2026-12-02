@@ -505,18 +505,21 @@ def classify_from_acoustic_features(feats: dict) -> dict:
         happy_s += 3.2
 
     # Animated upbeat speech: strong melodic F0 modulation, bright spectral centroid, low tremor
-    if rms_mean >= 0.032 and f0_cv >= 0.085 and f0_jitter < 0.055 and centroid >= 400.0 and f0_slope >= -10.0:
+    if rms_mean >= 0.011 and f0_cv >= 0.085 and f0_jitter < 0.055 and centroid >= 400.0 and f0_slope >= -10.0:
         happy_s += 2.2
     if f0_cv >= 0.105 and rms_mean >= 0.065 and f0_jitter < 0.048 and f0_slope >= -8.0:
         happy_s += 1.0
-    if f0_slope >= 8.0 and rms_mean >= 0.030:
+    if f0_slope >= 8.0 and rms_mean >= 0.012:
         happy_s += 0.9
 
-    # Sad / Crying: quiet low-energy weeping (requires drooping pitch or muted sobbing pauses) OR heavy slow sobbing
+    # Sad / Crying: quiet low-energy weeping (muted dark timbre / drooping pitch) OR heavy slow sobbing
     if (
         0.010 <= rms_mean < 0.055
         and f0_jitter < 0.085
-        and (f0_slope <= -3.0 or (pause_ratio >= 0.32 and f0_slope <= -0.5 and centroid < 460.0))
+        and (
+            (0.0 < centroid < 520.0 and (f0_slope <= -3.0 or pause_ratio >= 0.32))
+            or (f0_slope <= -8.0 and f0_cv <= 0.12 and rms_mean < 0.025)
+        )
     ):
         sad_s += 2.4
     is_upbeat_bright = f0_cv >= 0.095 and f0_slope > -6.0 and centroid >= 420.0
@@ -551,12 +554,13 @@ def classify_from_acoustic_features(feats: dict) -> dict:
 
     # Calm / Relaxed speech: comfortable or soft fluent energy, low pitch jitter, smooth sustained phrases
     if (
-        (rms_mean >= 0.032 or (rms_mean >= 0.012 and f0_slope > -4.0))
+        rms_mean >= 0.011
         and f0_jitter < 0.052
-        and f0_cv <= 0.105
-        and abs(f0_slope) <= 14.0
+        and f0_cv <= 0.21
+        and abs(f0_slope) <= 15.0
         and burst_rate <= 2.2
         and not is_rhythmic_laughter
+        and not is_upbeat_bright
     ):
         calm_s += 2.6
     if burst_dur_ms >= 260.0 and rms_cv <= 0.45 and f0_jitter < 0.052 and burst_rate <= 2.2:

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List, Literal, Optional, Dict, Any, Union
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -270,7 +271,7 @@ async def analyze_photo(file: UploadFile = File(...)):
     Explicitly reports success, no_face, unavailable, or error states.
     """
     contents = await file.read()
-    res = analyze_facial_affect(image_bytes=contents)
+    res = await run_in_threadpool(analyze_facial_affect, image_bytes=contents)
     is_success = res.get("status") == "success"
     return {
         "success": is_success,
@@ -287,7 +288,7 @@ async def enroll_voice(file: UploadFile = File(...)):
     so non-matching surrounding/background voices can be ignored during live emotion assessment.
     """
     contents = await file.read()
-    res = enroll_speaker_voice(audio_bytes=contents)
+    res = await run_in_threadpool(enroll_speaker_voice, audio_bytes=contents)
     return {
         "success": bool(res.get("success", False)),
         "filename": file.filename,
@@ -311,7 +312,11 @@ async def analyze_audio(
             parsed_profile = json.loads(speaker_profile)
         except Exception:
             parsed_profile = None
-    res = analyze_vocal_affect(audio_bytes=contents, speaker_profile=parsed_profile)
+    res = await run_in_threadpool(
+        analyze_vocal_affect,
+        audio_bytes=contents,
+        speaker_profile=parsed_profile,
+    )
     return {
         "success": True,
         "filename": file.filename,

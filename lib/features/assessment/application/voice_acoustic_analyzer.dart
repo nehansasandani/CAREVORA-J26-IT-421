@@ -482,7 +482,7 @@ class VoiceAcousticAnalyzer {
     }
 
     // Upbeat / Happy fluent speech (strong lively pitch range & bright timbre, low instability)
-    if (f.rmsMean >= 0.032 &&
+    if (f.rmsMean >= 0.011 &&
         f.f0Cv >= 0.085 &&
         f.f0Jitter < 0.055 &&
         f.spectralCentroidMeanHz >= 400.0 &&
@@ -495,19 +495,16 @@ class VoiceAcousticAnalyzer {
         f.f0SlopeHzPerSec >= -8.0) {
       happyScore += 1.0;
     }
-    if (f.f0SlopeHzPerSec >= 8.0 && f.rmsMean >= 0.030) {
+    if (f.f0SlopeHzPerSec >= 8.0 && f.rmsMean >= 0.012) {
       happyScore += 0.9;
     }
 
-    // 2. Sad / Crying detection: covers BOTH quiet crying (drooping pitch / muted sobs) and loud sobbing.
+    // 2. Sad / Crying detection: covers BOTH quiet crying (muted dark timbre / drooping pitch) and loud sobbing.
     final bool quietSad = f.rmsMean >= 0.010 &&
         f.rmsMean < 0.055 &&
         f.f0Jitter < 0.085 &&
-        (f.f0SlopeHzPerSec <= -3.0 ||
-            (f.pauseRatio >= 0.32 &&
-                f.f0SlopeHzPerSec <= -0.5 &&
-                f.spectralCentroidMeanHz > 0 &&
-                f.spectralCentroidMeanHz < 460.0));
+        ((f.spectralCentroidMeanHz > 0 && f.spectralCentroidMeanHz < 520.0 && (f.f0SlopeHzPerSec <= -3.0 || f.pauseRatio >= 0.32)) ||
+            (f.f0SlopeHzPerSec <= -8.0 && f.f0Cv <= 0.12 && f.rmsMean < 0.025));
     if (quietSad) {
       sadScore += 2.4;
     }
@@ -560,12 +557,13 @@ class VoiceAcousticAnalyzer {
     }
 
     // 4. Calm / Relaxed speech: comfortable or soft fluent RMS, low pitch jitter, smooth sustained phrases.
-    if ((f.rmsMean >= 0.032 || (f.rmsMean >= 0.012 && f.f0SlopeHzPerSec > -4.0)) &&
+    if (f.rmsMean >= 0.011 &&
         f.f0Jitter < 0.052 &&
-        f.f0Cv <= 0.105 &&
-        f.f0SlopeHzPerSec.abs() <= 14.0 &&
+        f.f0Cv <= 0.21 &&
+        f.f0SlopeHzPerSec.abs() <= 15.0 &&
         f.burstRateHz <= 2.2 &&
-        !isRhythmicLaughter) {
+        !isRhythmicLaughter &&
+        !isUpbeatBright) {
       calmScore += 2.6;
     }
     if (f.meanBurstDurationMs >= 260.0 &&
