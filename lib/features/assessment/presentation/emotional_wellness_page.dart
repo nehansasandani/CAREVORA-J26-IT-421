@@ -67,11 +67,11 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   bool _isVoiceAiInFlight = false;
   DateTime? _voiceAiInFlightStartedAt;
   Map<String, dynamic>? _enrolledSpeakerProfile;
-  bool _isEnrollingSpeaker = false;
-  int _enrollSecondsLeft = 0;
+  bool? _isEnrollingSpeaker;
+  int? _enrollSecondsLeft;
   Timer? _enrollTimer;
-  bool _backgroundVoiceBlocked = false;
-  String _speakerGuardStatus = '';
+  bool? _backgroundVoiceBlocked;
+  String? _speakerGuardStatus;
 
   // Scores
   int _lonelinessScore = 67;
@@ -2050,7 +2050,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   void _clearSpeakerEnrollment() {
     _enrollTimer?.cancel();
-    if (_isEnrollingSpeaker) {
+    if (_isEnrollingSpeaker == true) {
       LiveVoiceCaptureService.instance.stop();
     }
     setState(() {
@@ -2063,7 +2063,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   }
 
   Future<void> _startSpeakerEnrollment() async {
-    if (_isRecording || _isEnrollingSpeaker) return;
+    if (_isRecording || (_isEnrollingSpeaker == true)) return;
     final isSinhala = ref.read(languageProvider).isSinhala;
     _enrollTimer?.cancel();
     setState(() {
@@ -2087,7 +2087,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         });
       },
       onAcousticFrame: (frame) {
-        if (!mounted || !_isEnrollingSpeaker) return;
+        if (!mounted || (_isEnrollingSpeaker != true)) return;
         setState(() {
           _soundLevel = frame.volume;
         });
@@ -2106,13 +2106,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
 
     _enrollTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-      if (!mounted || !_isEnrollingSpeaker) {
+      if (!mounted || (_isEnrollingSpeaker != true)) {
         timer.cancel();
         return;
       }
-      if (_enrollSecondsLeft > 1) {
+      final int secsLeft = _enrollSecondsLeft ?? 0;
+      if (secsLeft > 1) {
         setState(() {
-          _enrollSecondsLeft--;
+          _enrollSecondsLeft = secsLeft - 1;
         });
         return;
       }
@@ -2133,7 +2134,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         setState(() {
           _isEnrollingSpeaker = false;
           _speakerGuardStatus = isSinhala
-              ? 'හඬ පැහැදිලි නැත — නැවත තත්පර 3ක් කතා කරන්න.'
+              ? 'හඬ පැතිකඩ පැහැදිලි නැත — නැවත තත්පර 3ක් කතා කරන්න.'
               : 'Audio unclear — please tap and speak for 3 seconds.';
         });
         return;
@@ -2158,7 +2159,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   }
 
   Future<void> _toggleRecording() async {
-    if (_isEnrollingSpeaker) return;
+    if (_isEnrollingSpeaker == true) return;
     if (!_isRecording) {
       setState(() {
         _isRecording = true;
@@ -10849,16 +10850,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          _isEnrollingSpeaker
+                          (_isEnrollingSpeaker == true)
                               ? (ref.watch(languageProvider).isSinhala
-                                  ? 'වැඩිහිටියා කතා කරන්න... (${_enrollSecondsLeft}s)'
-                                  : 'Elder speaking... (${_enrollSecondsLeft}s)')
+                                  ? 'වැඩිහිටියා කතා කරන්න... (${_enrollSecondsLeft ?? 0}s)'
+                                  : 'Elder speaking... (${_enrollSecondsLeft ?? 0}s)')
                               : _enrolledSpeakerProfile != null
                                   ? (ref.watch(languageProvider).isSinhala
                                       ? 'වැඩිහිටියාගේ හඬ Lock කර ඇත (වටපිටාවේ හඬ මඟහැරේ)'
                                       : 'Elder Voice Locked (Background voices ignored)')
-                                  : (_speakerGuardStatus.isNotEmpty
-                                      ? _speakerGuardStatus
+                                  : ((_speakerGuardStatus ?? '').isNotEmpty
+                                      ? (_speakerGuardStatus ?? '')
                                       : (ref.watch(languageProvider).isSinhala
                                           ? 'වටපිටාවේ හඬ ඉවත් කිරීමට තත්. 3ක් හඬ Lock කරන්න'
                                           : 'Lock elder voice (3s) to ignore surrounding voices')),
@@ -10895,19 +10896,19 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         )
                       else
                         InkWell(
-                          onTap: (_isRecording || _isEnrollingSpeaker) ? null : _startSpeakerEnrollment,
+                          onTap: (_isRecording || (_isEnrollingSpeaker == true)) ? null : _startSpeakerEnrollment,
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: _isEnrollingSpeaker
+                              color: (_isEnrollingSpeaker == true)
                                   ? const Color(0xFFDC2626)
                                   : const Color(0xFF6366F1),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              _isEnrollingSpeaker
-                                  ? '${_enrollSecondsLeft}s'
+                              (_isEnrollingSpeaker == true)
+                                  ? '${_enrollSecondsLeft ?? 0}s'
                                   : (ref.watch(languageProvider).isSinhala
                                       ? 'හඬ Lock (3s)'
                                       : 'Lock Voice (3s)'),
@@ -11058,7 +11059,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         ],
                       ),
                     ),
-                    if (_backgroundVoiceBlocked || _speakerGuardStatus.isNotEmpty && _isRecording) ...[
+                    if ((_backgroundVoiceBlocked == true) || ((_speakerGuardStatus ?? '').isNotEmpty && _isRecording)) ...[
                       const SizedBox(height: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -11073,8 +11074,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(
-                                _speakerGuardStatus.isNotEmpty
-                                    ? _speakerGuardStatus
+                                (_speakerGuardStatus ?? '').isNotEmpty
+                                    ? (_speakerGuardStatus ?? '')
                                     : 'Background voice detected / Ignored',
                                 style: const TextStyle(
                                   fontSize: 10.5,
