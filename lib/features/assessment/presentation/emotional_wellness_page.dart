@@ -65,6 +65,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   DateTime? _lastBackendVoiceSyncAt;
   DateTime? _lastBackendModelEmotionAt;
   bool _isVoiceAiInFlight = false;
+  DateTime? _voiceAiInFlightStartedAt;
 
   // Scores
   int _lonelinessScore = 67;
@@ -2049,6 +2050,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         _lastBackendVoiceSyncAt = null;
         _lastBackendModelEmotionAt = null;
         _isVoiceAiInFlight = false;
+        _voiceAiInFlightStartedAt = null;
         _recordSeconds = 0;
         _spokenText = '';
         _soundLevel = 0.0;
@@ -2120,14 +2122,29 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             }
           });
 
-          // Sync real recorded WAV audio + DSP features periodically (~1.6s) with Sinhala+RAVDESS backend
-          if (frame.isReliable &&
+          // Sync real recorded WAV audio + DSP features periodically (~1.6s) with Sinhala+RAVDESS backend.
+          // Auto-release stale in-flight locks (>6s) and keep syncing even when quiet speech dips below local DSP VAD.
+          if (_isVoiceAiInFlight &&
+              _voiceAiInFlightStartedAt != null &&
+              now.difference(_voiceAiInFlightStartedAt!).inSeconds >= 6) {
+            _isVoiceAiInFlight = false;
+            _voiceAiInFlightStartedAt = null;
+          }
+
+          final bool canAttemptBackendSync = frame.status != 'no_usable_audio' &&
+              (frame.isReliable || (_recordSeconds >= 1 && frame.volume >= 0.015));
+
+          if (canAttemptBackendSync &&
               !_isVoiceAiInFlight &&
               (_lastBackendVoiceSyncAt == null ||
                   now.difference(_lastBackendVoiceSyncAt!).inMilliseconds >= 1600)) {
+            final recentWav = LiveVoiceCaptureService.instance.exportRecentWavBytes(maxSeconds: 4);
+            if (recentWav == null && !frame.isReliable) {
+              return;
+            }
             _lastBackendVoiceSyncAt = now;
             _isVoiceAiInFlight = true;
-            final recentWav = LiveVoiceCaptureService.instance.exportRecentWavBytes(maxSeconds: 4);
+            _voiceAiInFlightStartedAt = now;
             final Future<VocalEmotionResult> reqFuture = recentWav != null
                 ? VocalEmotionAiService.analyzeRecordedAudio(
                     wavBytes: recentWav,
@@ -2148,8 +2165,11 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   _applyVoiceBehaviorIndicators(res.acousticProfile);
                 });
               }
+            }).catchError((Object e) {
+              debugPrint('Live voice AI sync error: $e');
             }).whenComplete(() {
               _isVoiceAiInFlight = false;
+              _voiceAiInFlightStartedAt = null;
             });
           }
         },

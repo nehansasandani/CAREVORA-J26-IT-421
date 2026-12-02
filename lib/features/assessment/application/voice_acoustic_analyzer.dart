@@ -729,7 +729,7 @@ class VoiceAcousticWindowAnalyzer {
     if (frame.rms > 0.0005) {
       if (frame.spectralFlatness > 0.58 || frame.rms < _noiseFloorRms * 1.4) {
         _noiseFloorRms = (0.90 * _noiseFloorRms) + (0.10 * frame.rms);
-        _noiseFloorRms = _noiseFloorRms.clamp(0.0008, 0.08);
+        _noiseFloorRms = _noiseFloorRms.clamp(0.0008, 0.015);
       }
     }
   }

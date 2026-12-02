@@ -62,7 +62,7 @@ class VocalEmotionAiService {
   static VocalEmotionAiService get instance => _instance;
 
   DateTime? _lastServiceFailureTime;
-  static const Duration _serviceRetryInterval = Duration(seconds: 20);
+  static const Duration _serviceRetryInterval = Duration(seconds: 5);
 
   /// Evaluates real client-extracted acoustic features via backend `/api/ml/analyze-audio-json`,
   /// falling back to the matching local DSP prosody analyzer when offline.
@@ -161,7 +161,7 @@ class VocalEmotionAiService {
             ),
           );
         final streamed = await _client.send(req).timeout(const Duration(seconds: 3));
-        final resp = await http.Response.fromStream(streamed);
+        final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 3));
         if (resp.statusCode == 200) {
           final parsed = _parseBackendResponse(resp.body);
           if (parsed != null) {
