@@ -27,6 +27,9 @@ class VocalEmotionResult {
     this.statusNote = '',
   });
 
+  bool get isBackgroundVoiceIgnored =>
+      status == 'background_voice_ignored' || acousticProfile == 'BACKGROUND_VOICE';
+
   factory VocalEmotionResult.insufficientAudio({
     String label = 'Insufficient Audio',
     String status = 'insufficient_audio',
@@ -48,6 +51,20 @@ class VocalEmotionResult {
   }
 }
 
+class SpeakerEnrollmentResult {
+  final bool enrolled;
+  final String status;
+  final Map<String, dynamic>? speakerProfile;
+  final String message;
+
+  const SpeakerEnrollmentResult({
+    required this.enrolled,
+    required this.status,
+    required this.speakerProfile,
+    required this.message,
+  });
+}
+
 class VocalEmotionAiService {
   final http.Client _client;
   final String _baseUrl;
@@ -62,7 +79,7 @@ class VocalEmotionAiService {
   static VocalEmotionAiService get instance => _instance;
 
   DateTime? _lastServiceFailureTime;
-  static const Duration _serviceRetryInterval = Duration(seconds: 20);
+  static const Duration _serviceRetryInterval = Duration(seconds: 5);
 
   /// Evaluates real client-extracted acoustic features via backend `/api/ml/analyze-audio-json`,
   /// falling back to the matching local DSP prosody analyzer when offline.
@@ -73,16 +90,22 @@ class VocalEmotionAiService {
     return _instance.evaluateAcousticFeatures(acousticFeatures);
   }
 
+  static Future<SpeakerEnrollmentResult> enrollElderVoiceBaseline(Uint8List wavBytes) {
+    return _instance.enrollVoiceBaseline(wavBytes);
+  }
+
   /// Sends full recorded WAV audio bytes (if available) to `/api/ml/analyze-audio`,
   /// or real session `acousticFeatures` to `/api/ml/analyze-audio-json`, falling back
   /// locally using the exact same real DSP analyzer when offline.
   static Future<VocalEmotionResult> analyzeRecordedAudio({
     Uint8List? wavBytes,
     Map<String, dynamic>? acousticFeatures,
+    Map<String, dynamic>? speakerProfile,
   }) {
     return _instance.evaluateRecordedAudio(
       wavBytes: wavBytes,
       acousticFeatures: acousticFeatures,
+      speakerProfile: speakerProfile,
     );
   }
 
@@ -140,9 +163,61 @@ class VocalEmotionAiService {
     return _localFromFeaturesMap(acousticFeatures);
   }
 
+  Future<SpeakerEnrollmentResult> enrollVoiceBaseline(Uint8List wavBytes) async {
+    if (wavBytes.length <= 64) {
+      return const SpeakerEnrollmentResult(
+        enrolled: false,
+        status: 'insufficient_audio',
+        speakerProfile: null,
+        message: 'No voice audio captured. Please speak clearly for ~3 seconds.',
+      );
+    }
+    try {
+      final uri = Uri.parse('$_baseUrl/api/ml/enroll-voice');
+      final req = http.MultipartRequest('POST', uri)
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            wavBytes,
+            filename: 'elder_enrollment.wav',
+          ),
+        );
+      final streamed = await _client.send(req).timeout(const Duration(seconds: 4));
+      final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 4));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(resp.body) as Map<String, dynamic>;
+        final bool ok = data['enrolled'] == true;
+        final rawProf = data['speaker_profile'];
+        final Map<String, dynamic>? profileMap = rawProf is Map
+            ? Map<String, dynamic>.from(rawProf)
+            : null;
+        return SpeakerEnrollmentResult(
+          enrolled: ok && profileMap != null,
+          status: (data['status'] ?? (ok ? 'enrolled' : 'insufficient_audio')).toString(),
+          speakerProfile: profileMap,
+          message: (data['message'] ?? '').toString(),
+        );
+      }
+      return SpeakerEnrollmentResult(
+        enrolled: false,
+        status: 'error',
+        speakerProfile: null,
+        message: 'Voice enrollment server returned HTTP ${resp.statusCode}.',
+      );
+    } catch (e) {
+      return SpeakerEnrollmentResult(
+        enrolled: false,
+        status: 'error',
+        speakerProfile: null,
+        message: 'Could not reach AI service for voice enrollment: $e',
+      );
+    }
+  }
+
   Future<VocalEmotionResult> evaluateRecordedAudio({
     Uint8List? wavBytes,
     Map<String, dynamic>? acousticFeatures,
+    Map<String, dynamic>? speakerProfile,
   }) async {
     final now = DateTime.now();
     final bool canTryService = _lastServiceFailureTime == null ||
@@ -160,8 +235,11 @@ class VocalEmotionAiService {
               filename: 'elder_voice_session.wav',
             ),
           );
+        if (speakerProfile != null && speakerProfile['embedding'] != null) {
+          req.fields['speaker_profile'] = jsonEncode(speakerProfile);
+        }
         final streamed = await _client.send(req).timeout(const Duration(seconds: 3));
-        final resp = await http.Response.fromStream(streamed);
+        final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 3));
         if (resp.statusCode == 200) {
           final parsed = _parseBackendResponse(resp.body);
           if (parsed != null) {
@@ -345,6 +423,8 @@ class VocalEmotionAiService {
         return 'Confused';
       case 'NEU':
         return 'Calm';
+      case 'BACKGROUND_VOICE':
+        return 'Background voice detected / Ignored';
       default:
         return 'Insufficient Audio';
     }

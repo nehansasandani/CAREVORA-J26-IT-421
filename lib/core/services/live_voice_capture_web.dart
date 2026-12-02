@@ -23,6 +23,7 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
   JSObject? _muteGain;
   JSObject? _activeTrack;
   JSFunction? _trackEndedHandler;
+  JSFunction? _onAudioProcessHandler;
   Timer? _analysisTimer;
 
   bool _isRecording = false;
@@ -37,7 +38,9 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
 
   final List<int> _recordedPcm16 = [];
   static const int _targetWavSampleRate = 16000;
-  static const int _maxWavSamples = _targetWavSampleRate * 30; // Cap at 30s in memory
+  // Rolling sliding window: retain latest 45s continuously without halting capture
+  static const int _maxWavSamples = _targetWavSampleRate * 45;
+  static const int _trimSlackSamples = _targetWavSampleRate * 2;
 
   // Hysteresis state to avoid noisy label flickering in live UI
   String? _smoothedProfile;
@@ -96,7 +99,7 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
         final constraints = <String, Object>{
           'audio': <String, Object>{
             'echoCancellation': true,
-            'noiseSuppression': false,
+            'noiseSuppression': true,
             'autoGainControl': true,
           },
         }.jsify()!;
@@ -172,8 +175,8 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
           final double resampleRatio = sampleRate / _targetWavSampleRate;
           double sampleCursor = 0.0;
 
-          final onProcess = ((JSObject event) {
-            if (!_isRecording || _recordedPcm16.length >= _maxWavSamples) return;
+          _onAudioProcessHandler = ((JSObject event) {
+            if (!_isRecording) return;
             try {
               final inputBuffer = event.getProperty<JSObject>('inputBuffer'.toJS);
               final channelData = inputBuffer.callMethod<JSFloat32Array>(
@@ -182,12 +185,13 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
               );
               final list = channelData.toDart;
               _capturedViaScriptProcessor = true;
-              while (sampleCursor < list.length && _recordedPcm16.length < _maxWavSamples) {
+              while (sampleCursor < list.length) {
                 final idx = sampleCursor.floor();
                 final s = list[idx].clamp(-1.0, 1.0);
                 _recordedPcm16.add((s * 32767.0).round().clamp(-32768, 32767));
                 sampleCursor += resampleRatio;
               }
+              _trimRollingPcmBuffer();
               sampleCursor -= list.length;
               if (sampleCursor < 0.0) sampleCursor = 0.0;
             } catch (e) {
@@ -195,7 +199,7 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
             }
           }).toJS;
 
-          _processor!.setProperty('onaudioprocess'.toJS, onProcess);
+          _processor!.setProperty('onaudioprocess'.toJS, _onAudioProcessHandler!);
           _source!.callMethod('connect'.toJS, _processor!);
           _processor!.callMethod('connect'.toJS, _muteGain!);
           final dest = _audioContext!.getProperty<JSObject>('destination'.toJS);
@@ -256,11 +260,12 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
           }
 
           // Backup hop-sampling if ScriptProcessorNode did not trigger in this environment.
-          if (!_capturedViaScriptProcessor && _recordedPcm16.length < _maxWavSamples) {
+          if (!_capturedViaScriptProcessor) {
             final startIdx = math.max(0, 2048 - samplesPerHop);
-            for (int i = startIdx; i < 2048 && _recordedPcm16.length < _maxWavSamples; i += captureStep) {
+            for (int i = startIdx; i < 2048; i += captureStep) {
               _recordedPcm16.add((samples[i] * 32767.0).round().clamp(-32768, 32767));
             }
+            _trimRollingPcmBuffer();
           }
 
           final elapsedSec = DateTime.now().difference(startedAt).inMilliseconds / 1000.0;
@@ -404,6 +409,12 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
     }
   }
 
+  void _trimRollingPcmBuffer() {
+    if (_recordedPcm16.length > _maxWavSamples + _trimSlackSamples) {
+      _recordedPcm16.removeRange(0, _recordedPcm16.length - _maxWavSamples);
+    }
+  }
+
   @override
   Map<String, dynamic> getSessionAcousticFeatures() {
     return _sessionAnalyzer.summarize(frameStepSec: 0.06).toJson();
@@ -452,6 +463,7 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
       _processor?.setProperty('onaudioprocess'.toJS, null);
       _processor?.callMethod('disconnect'.toJS);
     } catch (_) {}
+    _onAudioProcessHandler = null;
     _processor = null;
 
     try {

@@ -284,6 +284,81 @@ class TestVocalEmotionAnalysis(unittest.TestCase):
             self.assertFalse(ana["model_evaluation"]["used_synthetic_pca_model"])
             self.assertEqual(ana["acoustic_profile"], expected_code)
 
+    def test_13_speaker_enrollment_isolates_elder_and_ignores_background_speaker(self):
+        import csv
+        import json as _json
+
+        manifest = os.path.join(PARENT_DIR, "data", "sinhala_emotional", "sinhala_manifest.csv")
+        self.assertTrue(os.path.exists(manifest))
+
+        sinhala_neu = None
+        sinhala_hap = None
+        with open(manifest, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["split"] == "test" and row["label"] == "NEU" and sinhala_neu is None:
+                    sinhala_neu = os.path.join(PARENT_DIR, row["rel_path"])
+                elif row["split"] == "test" and row["label"] == "HAP" and sinhala_hap is None:
+                    sinhala_hap = os.path.join(PARENT_DIR, row["rel_path"])
+
+        self.assertIsNotNone(sinhala_neu)
+        self.assertIsNotNone(sinhala_hap)
+
+        # 1. Silence must not enroll
+        silence_wav = _float_to_wav_bytes(np.zeros(self.sr * 2, dtype=np.float64), self.sr)
+        resp_silent = self.client.post(
+            "/api/ml/enroll-voice",
+            files={"file": ("silence.wav", silence_wav, "audio/wav")},
+        )
+        self.assertEqual(resp_silent.status_code, 200)
+        self.assertFalse(resp_silent.json()["enrolled"])
+
+        # 2. Enroll using real Sinhala neutral elder speech
+        with open(sinhala_neu, "rb") as f:
+            neu_bytes = f.read()
+        resp_enroll = self.client.post(
+            "/api/ml/enroll-voice",
+            files={"file": ("elder_baseline.wav", neu_bytes, "audio/wav")},
+        )
+        self.assertEqual(resp_enroll.status_code, 200)
+        enroll_data = resp_enroll.json()
+        self.assertTrue(enroll_data["enrolled"])
+        profile = enroll_data["speaker_profile"]
+        self.assertEqual(len(profile["embedding"]), 14)
+
+        # 3. Same elder expressing Happy emotion passes verification and predicts HAP
+        with open(sinhala_hap, "rb") as f:
+            hap_bytes = f.read()
+        resp_same = self.client.post(
+            "/api/ml/analyze-audio",
+            files={"file": ("elder_happy.wav", hap_bytes, "audio/wav")},
+            data={"speaker_profile": _json.dumps(profile)},
+        )
+        self.assertEqual(resp_same.status_code, 200)
+        ana_same = resp_same.json()["analysis"]
+        self.assertTrue(ana_same["is_reliable"])
+        self.assertTrue(ana_same["speaker_verification"]["verified"])
+        self.assertEqual(ana_same["acoustic_profile"], "HAP")
+
+        # 4. Different speaker (RAVDESS male Actor_01) must be rejected as background voice
+        rav_actor1 = os.path.join(
+            PARENT_DIR, "data", "ravdess", "audio_speech", "Actor_01", "03-01-03-01-01-01-01.wav"
+        )
+        self.assertTrue(os.path.exists(rav_actor1))
+        with open(rav_actor1, "rb") as f:
+            other_bytes = f.read()
+        resp_other = self.client.post(
+            "/api/ml/analyze-audio",
+            files={"file": ("other_person.wav", other_bytes, "audio/wav")},
+            data={"speaker_profile": _json.dumps(profile)},
+        )
+        self.assertEqual(resp_other.status_code, 200)
+        ana_other = resp_other.json()["analysis"]
+        self.assertFalse(ana_other["is_reliable"])
+        self.assertEqual(ana_other["status"], "background_voice_ignored")
+        self.assertEqual(ana_other["acoustic_profile"], "BACKGROUND_VOICE")
+        self.assertEqual(ana_other["profile_label"], "Background voice detected / Ignored")
+        self.assertFalse(ana_other["speaker_verification"]["verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -300,5 +300,57 @@ void main() {
       expect(res.acousticProfile, 'HAP');
       expect(res.confidence, closeTo(0.84, 1e-6));
     });
+
+    test('enrollVoiceBaseline & speaker_profile isolate background voices', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/ml/enroll-voice') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'enrolled': true,
+              'status': 'enrolled',
+              'speaker_profile': {
+                'embedding': List<double>.filled(14, 0.25),
+                'f0_median_hz': 142.0,
+              },
+              'message': 'Elder voice baseline enrolled cleanly.',
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'analysis': {
+              'acoustic_profile': 'BACKGROUND_VOICE',
+              'profile_label': 'Background voice detected / Ignored',
+              'vocal_wellness_score': 0.0,
+              'confidence': 0.0,
+              'is_reliable': false,
+              'status': 'background_voice_ignored',
+              'probabilities': {'BACKGROUND_VOICE': 1.0},
+              'contributing_insight': 'Background voice detected / Ignored.',
+            },
+          }),
+          200,
+        );
+      });
+
+      final service = VocalEmotionAiService(client: mockClient, baseUrl: 'http://localhost:8000');
+      final wavBytes = VoiceAcousticAnalyzer.encodePcm16ToWavBytes(List<int>.filled(1600, 1200));
+
+      final enrollRes = await service.enrollVoiceBaseline(wavBytes);
+      expect(enrollRes.enrolled, isTrue);
+      expect(enrollRes.speakerProfile, isNotNull);
+
+      final res = await service.evaluateRecordedAudio(
+        wavBytes: wavBytes,
+        speakerProfile: enrollRes.speakerProfile,
+      );
+      expect(res.isBackgroundVoiceIgnored, isTrue);
+      expect(res.isReliable, isFalse);
+      expect(res.acousticProfile, 'BACKGROUND_VOICE');
+      expect(res.profileLabel, 'Background voice detected / Ignored');
+    });
   });
 }

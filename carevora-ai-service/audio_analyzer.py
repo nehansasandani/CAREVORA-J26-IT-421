@@ -34,6 +34,8 @@ PCA_CENTROIDS = {
 
 from vocal_feature_extractor import (
     extract_features_from_waveform as extract_ravdess_features_from_waveform,
+    extract_speaker_embedding_from_feature_vector,
+    verify_speaker_against_profile,
 )
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "carevora_vocal_model.joblib")
@@ -385,15 +387,26 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
     p90 = float(np.percentile(rms_vals, 90))
     envelope_mod = float(np.clip((p90 - p10) / p90, 0.0, 1.0)) if p90 > 1e-6 else 0.0
 
+    snr_val = (rms_mean / est_floor) if est_floor > 1e-8 else 0.0
+    strong_pitched_dur = len([f for f in pitched if f["harm"] >= 0.42]) * hop_sec
     is_stationary_hum = (
         burst_count <= 1
-        and voiced_ratio > 0.85
-        and rms_cv < 0.06
-        and f0_cv < 0.012
-        and envelope_mod < 0.15
+        and voiced_ratio > 0.82
+        and (
+            (rms_cv < 0.06 and f0_cv < 0.012 and envelope_mod < 0.15)
+            or (rms_cv < 0.24 and envelope_mod < 0.45 and snr_val < 10.0)
+        )
     )
 
-    usable = (not is_stationary_hum) and (voiced_duration >= 0.45) and (harm_mean >= 0.28) and (flatness_mean <= 0.60)
+    usable = (
+        (not is_stationary_hum)
+        and (voiced_duration >= 0.45)
+        and (strong_pitched_dur >= 0.20)
+        and (harm_mean >= 0.45)
+        and (flatness_mean <= 0.58)
+        and (zcr_mean <= 0.34)
+        and not (burst_count < 2 and snr_val < 5.0 and rms_mean < 0.006)
+    )
 
     return {
         "duration_sec": round(total_duration, 3),
@@ -600,11 +613,71 @@ def classify_from_acoustic_features(feats: dict) -> dict:
     }
 
 
+def enroll_speaker_voice(audio_bytes: bytes) -> dict:
+    """
+    Creates an emotion-tolerant speaker voiceprint baseline from ~3s of clear elder speech.
+    Requires usable vocal audio (>= 0.45s voiced speech); refuses silence/background noise.
+    """
+    if audio_bytes is None or len(audio_bytes) <= 64:
+        return {
+            "success": False,
+            "enrolled": False,
+            "status": "insufficient_audio",
+            "message": "No microphone audio recorded. Please speak clearly for ~3 seconds.",
+        }
+
+    try:
+        samples, sample_rate, _ = _decode_audio_bytes(audio_bytes)
+        extracted_feats = extract_acoustic_summary_from_waveform(samples, sample_rate)
+        voiced_dur = float(extracted_feats.get("voiced_duration_sec", 0.0) or 0.0)
+        if not extracted_feats.get("usable_audio", False) or voiced_dur < 0.45:
+            return {
+                "success": False,
+                "enrolled": False,
+                "status": "insufficient_audio",
+                "message": "Could not hear clear elder speech. Move closer to the mic and speak for ~3 seconds.",
+            }
+
+        feat_res = extract_ravdess_features_from_waveform(samples, sample_rate)
+        if feat_res is None:
+            return {
+                "success": False,
+                "enrolled": False,
+                "status": "insufficient_audio",
+                "message": "Speech signal too weak to extract vocal baseline.",
+            }
+        feat_vec, _ = feat_res
+        profile = extract_speaker_embedding_from_feature_vector(feat_vec, extracted_feats)
+        if profile is None:
+            return {
+                "success": False,
+                "enrolled": False,
+                "status": "insufficient_audio",
+                "message": "Could not compute stable MFCC + pitch profile from enrollment audio.",
+            }
+
+        return {
+            "success": True,
+            "enrolled": True,
+            "status": "enrolled",
+            "speaker_profile": profile,
+            "message": "Elder voice baseline enrolled cleanly.",
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "enrolled": False,
+            "status": "error",
+            "message": f"Speaker enrollment failed: {e}",
+        }
+
+
 def analyze_vocal_affect(
     audio_bytes: bytes = None,
     simulated_cues: dict = None,
     features: list = None,
     acoustic_features: dict = None,
+    speaker_profile: dict = None,
 ) -> dict:
     """
     Analyzes vocal acoustic properties from real recorded WAV/PCM audio bytes or
@@ -630,6 +703,7 @@ def analyze_vocal_affect(
     acoustic_score = 0.0
     confidence = 0.0
     ml_probabilities = {}
+    speaker_verification = None
     pitch_mod = 0.0
     rhythm_calmness = 0.0
 
@@ -640,6 +714,8 @@ def analyze_vocal_affect(
             extracted_feats = extract_acoustic_summary_from_waveform(samples, sample_rate)
             cls_res = classify_from_acoustic_features(extracted_feats)
             used_real_dsp = True
+
+            has_enrolled_speaker = isinstance(speaker_profile, dict) and bool(speaker_profile.get("embedding"))
 
             # Use trained bilingual Sinhala+RAVDESS real-audio ML classifier when signal passes VAD/noise gate,
             # is real vocal acoustics (not pure narrowband synthetic oscillator tests), and isn't
@@ -656,6 +732,46 @@ def analyze_vocal_affect(
             )
             speech_res = extract_ravdess_features_from_waveform(samples, sample_rate) if can_run_speech_ml else None
 
+            # Optional Elder Speaker Enrollment Verification Gate
+            if has_enrolled_speaker and extracted_feats.get("usable_audio", False):
+                speaker_feat_res = speech_res if speech_res is not None else extract_ravdess_features_from_waveform(samples, sample_rate)
+                if speaker_feat_res is not None:
+                    speaker_verification = verify_speaker_against_profile(
+                        speaker_feat_res[0],
+                        extracted_feats,
+                        speaker_profile,
+                    )
+                    if not speaker_verification.get("verified", False):
+                        return {
+                            "modality": "Vocal Acoustic Analysis",
+                            "method": "Speaker Identity Verification + Vocal Acoustic Validation",
+                            "grounding_dataset": "Enrolled Elder Voice Baseline (MFCC + Pitch Verification)",
+                            "data_source": "Acoustic Feature Extraction from Recorded Audio",
+                            "status": "background_voice_ignored",
+                            "usable_audio": False,
+                            "is_reliable": False,
+                            "acoustic_profile": "BACKGROUND_VOICE",
+                            "profile_label": "Background voice detected / Ignored",
+                            "vocal_wellness_score": 0.0,
+                            "confidence": 0.0,
+                            "probabilities": {"BACKGROUND_VOICE": 1.0},
+                            "metrics": {"pitch_modulation": 0.0, "cadence_stability": 0.0, "valence_estimate": 0.5},
+                            "acoustic_features": extracted_feats,
+                            "speaker_verification": speaker_verification,
+                            "model_evaluation": {
+                                "model_available": active_speech_model_data is not None,
+                                "used_sinhala_hybrid_model": False,
+                                "used_ravdess_model": False,
+                                "used_synthetic_pca_model": False,
+                                "model_name": "Carevora Elder Speaker Guard",
+                            },
+                            "contributing_insight": speaker_verification.get(
+                                "reason",
+                                "Background voice detected / Ignored.",
+                            ),
+                            "clinical_disclaimer": "Non-diagnostic speaker isolation filter active.",
+                        }
+
             if speech_res is not None:
                 feat_vec, _ = speech_res
                 pipe = active_speech_model_data["model"]
@@ -671,14 +787,17 @@ def analyze_vocal_affect(
 
                 used_ravdess_ml = True
                 used_sinhala_hybrid_ml = (active_speech_model_data is sinhala_data)
-                if top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8:
+                snr_cur = float(extracted_feats.get("snr_ratio", 0.0) or 0.0)
+                bursts_cur = int(extracted_feats.get("burst_count", 0) or 0)
+                low_evidence_ambient = (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
+                if (top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8) or low_evidence_ambient:
                     detected_profile = "INSUFFICIENT"
-                    label = "Uncertain / Brief Tone"
-                    acoustic_score = 55.0
-                    confidence = round(top_prob, 2)
+                    label = "Listening for clear voice..."
+                    acoustic_score = 0.0
+                    confidence = 0.0
                     is_reliable = False
                     status = "insufficient_audio"
-                    status_note = "Brief or ambiguous speech prosody; continue speaking clearly for a confident estimate."
+                    status_note = "Ambient room sound or uncertain tone; please speak clearly near the microphone."
                 else:
                     detected_profile = best_cls
                     base_label = ACOUSTIC_PROFILES.get(best_cls, {"label": best_cls})["label"]
@@ -917,6 +1036,7 @@ def analyze_vocal_affect(
             "valence_estimate": profile_info["valence"],
         },
         "acoustic_features": extracted_feats,
+        **({"speaker_verification": speaker_verification} if speaker_verification is not None else {}),
         "model_evaluation": {
             "model_available": active_speech_model_data is not None if used_real_dsp else (model_data is not None),
             "used_sinhala_hybrid_model": used_sinhala_hybrid_ml,

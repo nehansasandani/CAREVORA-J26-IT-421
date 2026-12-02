@@ -729,7 +729,7 @@ class VoiceAcousticWindowAnalyzer {
     if (frame.rms > 0.0005) {
       if (frame.spectralFlatness > 0.58 || frame.rms < _noiseFloorRms * 1.4) {
         _noiseFloorRms = (0.90 * _noiseFloorRms) + (0.10 * frame.rms);
-        _noiseFloorRms = _noiseFloorRms.clamp(0.0008, 0.08);
+        _noiseFloorRms = _noiseFloorRms.clamp(0.0008, 0.015);
       }
     }
   }
@@ -949,17 +949,22 @@ class VoiceAcousticWindowAnalyzer {
     final p90 = allRmsSorted[((allRmsSorted.length - 1) * 0.90).floor()];
     final envelopeMod = p90 > 1e-6 ? ((p90 - p10) / p90).clamp(0.0, 1.0) : 0.0;
 
-    // Continuous mechanical hum/noise guard: unmodulated continuous drone with flat/no pitch variance
+    final snrVal = rmsMean / estFloor;
+    final strongPitchedDur =
+        pitchedFrames.where((f) => f.harmonicity >= 0.42).length * frameStepSec;
+    // Continuous mechanical hum/fan/noise guard: unmodulated continuous drone with low modulation
     final bool isStationaryHum = burstCount <= 1 &&
-        voicedRatio > 0.85 &&
-        rmsCv < 0.06 &&
-        f0Cv < 0.012 &&
-        envelopeMod < 0.15;
+        voicedRatio > 0.82 &&
+        ((rmsCv < 0.06 && f0Cv < 0.012 && envelopeMod < 0.15) ||
+            (rmsCv < 0.24 && envelopeMod < 0.45 && snrVal < 10.0));
 
     final bool usable = !isStationaryHum &&
         voicedDuration >= 0.45 &&
-        harmMean >= 0.28 &&
-        flatnessMean <= 0.60;
+        strongPitchedDur >= 0.20 &&
+        harmMean >= 0.45 &&
+        flatnessMean <= 0.58 &&
+        zcrMean <= 0.34 &&
+        !(burstCount < 2 && snrVal < 5.0 && rmsMean < 0.006);
 
     return AcousticSummaryFeatures(
       durationSec: totalDuration,
