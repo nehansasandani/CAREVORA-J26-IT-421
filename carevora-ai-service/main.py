@@ -300,13 +300,40 @@ class VocalCuesRequest(BaseModel):
     rhythm_calmness: Optional[float] = None
     features: Optional[List[float]] = None
     simulated_cues: Optional[Dict[str, Any]] = None
+    acoustic_features: Optional[Dict[str, Any]] = None
+    audio_wav_base64: Optional[str] = None
 
 
 @app.post("/api/ml/analyze-audio-json")
 def analyze_audio_json(req: VocalCuesRequest):
     """
-    Endpoint for speech text sentiment and acoustic cues evaluation using trained vocal model.
+    Endpoint for live vocal emotion analysis from real WAV audio (base64),
+    measured client acoustic DSP features, or preset cue parameters.
     """
+    import base64
+
+    if req.audio_wav_base64:
+        try:
+            decoded_bytes = base64.b64decode(req.audio_wav_base64, validate=True)
+            res = analyze_vocal_affect(audio_bytes=decoded_bytes)
+            return {
+                "success": True,
+                "analysis": res,
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "message": f"Invalid base64 WAV audio payload: {e}",
+                "analysis": analyze_vocal_affect(),
+            }
+
+    if req.acoustic_features:
+        res = analyze_vocal_affect(acoustic_features=req.acoustic_features, features=req.features)
+        return {
+            "success": True,
+            "analysis": res,
+        }
+
     cues = dict(req.simulated_cues or {})
     if req.spoken_text:
         cues["spoken_text"] = req.spoken_text
@@ -314,7 +341,7 @@ def analyze_audio_json(req: VocalCuesRequest):
         cues["pitch_modulation"] = req.pitch_modulation
     if req.rhythm_calmness is not None:
         cues["rhythm_calmness"] = req.rhythm_calmness
-    res = analyze_vocal_affect(simulated_cues=cues, features=req.features)
+    res = analyze_vocal_affect(simulated_cues=cues if cues else None, features=req.features)
     return {
         "success": True,
         "analysis": res

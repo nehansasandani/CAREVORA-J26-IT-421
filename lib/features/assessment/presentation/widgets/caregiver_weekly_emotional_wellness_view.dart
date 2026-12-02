@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../data/mock/mock_carevora_data.dart';
 import '../../../../data/models/carevora_models.dart';
 import '../../../../shared/widgets/carevora_avatar.dart';
 import '../../application/emotional_assessment_service.dart';
@@ -1386,15 +1387,54 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                 child: const Icon(LucideIcons.calendarDays, size: 17, color: AppColors.primary),
               ),
               const SizedBox(width: 10),
-              Text(
-                isSinhala ? 'සතිපතා දින සාරාංශය' : 'Weekly Overview',
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      isSinhala ? 'සතිපතා දින සාරාංශය' : 'Weekly Overview',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    Builder(
+                      builder: (context) {
+                        final activeSunday = activeMonday.add(const Duration(days: 6));
+                        final weekLabel =
+                            '${activeMonday.day} ${_monthShort(activeMonday.month)} – ${activeSunday.day} ${_monthShort(activeSunday.month)} ${activeSunday.year}';
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3EEFF),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: const Color(0xFFDDD2FB)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.calendar, size: 12.5, color: AppColors.primary),
+                              const SizedBox(width: 5),
+                              Text(
+                                isSinhala ? '$weekLabel දක්වා' : weekLabel,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDeep,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 isSinhala
                     ? 'විස්තර බැලීමට දිනයක් තෝරන්න'
@@ -1413,151 +1453,185 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                 final score = dailyScores[idx];
                 final sessions = dayBuckets[idx];
                 final isBest = bestDayIdx == idx && score != null;
-                final isLowHighlight = score != null && score < 50.0;
                 final isSelected = selectedDay == idx;
-
                 final mood = score != null ? _moodForScore(score, isSinhala) : null;
 
-                Color cardBg = Colors.white;
-                Color cardBorder = const Color(0xFFEAE4F9);
-                if (isBest) {
-                  cardBg = const Color(0xFFF3ECFF);
-                  cardBorder = AppColors.primary;
-                } else if (isLowHighlight) {
-                  cardBg = const Color(0xFFFFF1F3);
-                  cardBorder = const Color(0xFFFECDD3);
-                }
+                // Uniform Nov-28 style card tokens applied across all 7 day boxes
+                const List<Color> cardGradient = [
+                  Color(0xFF6D28D9),
+                  Color(0xFFF3EEFF),
+                  Color(0xFFFAF7FF),
+                ];
+                final Color cardBorder = isSelected ? AppColors.primaryDeep : AppColors.primary;
+                const Color pillBg = Color(0xFFE9E0FF);
+                const Color pillText = AppColors.primaryDeep;
+                final Color scoreTextColor = score != null ? AppColors.navy : AppColors.muted;
 
                 final card = InkWell(
                   onTap: () => onSelectDay(idx),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: isBest ? null : cardBg,
-                          gradient: isBest
-                              ? const LinearGradient(
-                                  colors: [Color(0xFF8B5CF6), Color(0xFFEDE9FE)],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  stops: [0.0, 0.34],
-                                )
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected ? AppColors.primaryDeep : cardBorder,
-                            width: isSelected ? 2.2 : 1.3,
-                          ),
-                          boxShadow: isSelected || isBest
-                              ? [
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(alpha: 0.14),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ]
-                              : null,
+                  borderRadius: BorderRadius.circular(18),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: double.infinity,
+                    height: 152,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: cardGradient,
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0.0, 0.30, 1.0],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: cardBorder,
+                        width: isSelected ? 2.4 : 1.3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: isSelected ? 0.24 : 0.10),
+                          blurRadius: isSelected ? 16 : 10,
+                          offset: Offset(0, isSelected ? 6 : 3),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${_dayShort(date.weekday)} (${date.day} ${_monthShort(date.month)})',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isBest ? Colors.white : AppColors.body,
-                              ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        // Top header strip matching Nov 28 style across all 7 boxes
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                            const SizedBox(height: 10),
-                            Text(
-                              score != null ? '${score.round()}%' : '—',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: score != null ? AppColors.navy : AppColors.muted,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (mood != null) ...[
-                                  Text(mood.emoji, style: const TextStyle(fontSize: 13)),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      mood.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.navy,
-                                      ),
-                                    ),
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${_dayShort(date.weekday)} • ${date.day} ${_monthShort(date.month)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
                                   ),
-                                ] else
+                                ),
+                              ),
+                              if (isBest) ...[
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.all(2.5),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFEF3C7),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.award,
+                                    size: 11,
+                                    color: Color(0xFFD97706),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+
+                        // Center score & mood
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  score != null ? '${score.round()}%' : '—',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    color: scoreTextColor,
+                                    height: 1.05,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                if (mood != null)
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(mood.emoji, style: const TextStyle(fontSize: 13)),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          mood.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.navy,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else
                                   Text(
                                     isSinhala ? 'වාර්තා නැත' : 'No data',
-                                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.muted,
+                                    ),
                                   ),
                               ],
                             ),
-                            if (sessions.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.78),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  sessions.length == 1
-                                      ? (isSinhala ? 'සැසි 1' : '1 session')
-                                      : (isSinhala ? 'සැසි ${sessions.length}' : '${sessions.length} sessions'),
-                                  style: const TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryDeep,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                      ),
-                      if (isBest)
-                        Positioned(
-                          top: -8,
-                          right: 8,
+
+                        // Bottom uniform pill (shows session count or Pending)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10, left: 8, right: 8),
                           child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFEF3C7),
-                              shape: BoxShape.circle,
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: pillBg,
+                              borderRadius: BorderRadius.circular(99),
                             ),
-                            child: const Icon(
-                              LucideIcons.award,
-                              size: 13,
-                              color: Color(0xFFD97706),
+                            child: Text(
+                              sessions.isNotEmpty
+                                  ? (sessions.length == 1
+                                      ? (isSinhala ? 'සැසි 1' : '1 session')
+                                      : (isSinhala
+                                          ? 'සැසි ${sessions.length}'
+                                          : '${sessions.length} sessions'))
+                                  : (isSinhala ? 'හිස්' : 'Pending'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: pillText,
+                              ),
                             ),
                           ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
 
                 return scrollHorizontally
                     ? Padding(
                         padding: const EdgeInsets.only(right: 10),
-                        child: SizedBox(width: 132, child: card),
+                        child: SizedBox(width: 136, child: card),
                       )
                     : Expanded(
                         child: Padding(
@@ -1570,12 +1644,12 @@ class _CaregiverWeeklyEmotionalWellnessViewState
               if (scrollHorizontally) {
                 return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: 4),
                   child: Row(children: dayCards),
                 );
               }
               return Padding(
-                padding: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.only(top: 4),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: dayCards),
               );
             },
@@ -1862,14 +1936,28 @@ class _CaregiverWeeklyEmotionalWellnessViewState
           ),
 
           if (!_showAllWeekSessions) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 22),
             _buildDailyThreeSlotsStrip(
               daySessions: daySessionsChronological,
               isSinhala: isSinhala,
             ),
-          ],
-
-          const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Container(
+                height: 1.5,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      AppColors.primary.withValues(alpha: 0.20),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ] else
+            const SizedBox(height: 24),
           if (sessionsToDisplay.isEmpty)
             Container(
               width: double.infinity,
@@ -1890,7 +1978,7 @@ class _CaregiverWeeklyEmotionalWellnessViewState
             for (int i = 0; i < sessionsToDisplay.length; i++) ...[
               if (!_showAllWeekSessions)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 14),
                   child: Row(
                     children: [
                       Builder(
@@ -1932,57 +2020,149 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                 ),
               _buildDetailedSessionCard(sessionsToDisplay[i], activeResident),
               if (i < sessionsToDisplay.length - 1)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          height: 1.5,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.transparent,
-                                AppColors.primary.withValues(alpha: 0.22),
-                              ],
+                Builder(
+                  builder: (context) {
+                    final nextSession = sessionsToDisplay[i + 1];
+                    final nextTime = widget.formatTimestamp(nextSession['timestamp']?.toString());
+                    final nextScore = (nextSession['wellnessScore'] as num?)?.toDouble() ?? 0.0;
+                    final nextRisk = nextSession['riskTier']?.toString() ?? '';
+                    final bool nextIsHigh = nextSession['isHighRisk'] == true || nextRisk.toLowerCase().contains('high');
+                    final bool nextIsMod = !nextIsHigh && nextRisk.toLowerCase().contains('moderate');
+                    final Color nextDotColor = nextIsHigh
+                        ? AppColors.riskHigh
+                        : (nextIsMod ? const Color(0xFFF59E0B) : const Color(0xFF16A34A));
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 2.5,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(99),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Colors.transparent,
+                                    AppColors.primary.withValues(alpha: 0.45),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                      Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 14),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F3FF),
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: const Color(0xFFDDD6FE)),
-                        ),
-                        child: Text(
-                          isSinhala
-                              ? 'ඊළඟ ඇගයීම (${i + 2}/${sessionsToDisplay.length})'
-                              : 'Session ${i + 2} of ${sessionsToDisplay.length}',
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDeep,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Container(
-                          height: 1.5,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                AppColors.primary.withValues(alpha: 0.22),
-                                Colors.transparent,
-                              ],
+                          Flexible(
+                            flex: 0,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 14),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFF5F0FF), Color(0xFFFFFFFF), Color(0xFFEDE7FE)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: AppColors.primary.withValues(alpha: 0.35),
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(alpha: 0.12),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Wrap(
+                                spacing: 10,
+                                runSpacing: 4,
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 24,
+                                        height: 24,
+                                        alignment: Alignment.center,
+                                        decoration: const BoxDecoration(
+                                          gradient: AppColors.primaryGradient,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          '${i + 2}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w900,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 9),
+                                      Text(
+                                        isSinhala
+                                            ? 'ඊළඟ ඇගයීම (${i + 2} / ${sessionsToDisplay.length})'
+                                            : 'Next Assessment (${i + 2} of ${sessionsToDisplay.length})',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.navy,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 1,
+                                        height: 14,
+                                        color: const Color(0xFFD6C7FC),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: nextDotColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '$nextTime • ${nextScore.toStringAsFixed(0)}%',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryDeep,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
+                          Expanded(
+                            child: Container(
+                              height: 2.5,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(99),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AppColors.primary.withValues(alpha: 0.45),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
             ],
         ],
@@ -2377,729 +2557,1057 @@ class _CaregiverWeeklyEmotionalWellnessViewState
           : "The elder's emotional and social wellness is in a stable range.\nContinue regular engagement and support.";
     }
 
+    final String moodAsset;
+    final String moodEmoji;
+    if (wellnessScore >= 75.0) {
+      moodAsset = 'assets/images/landing/senior_happy_face.jpg';
+      moodEmoji = '😊';
+    } else if (wellnessScore >= 55.0) {
+      moodAsset = 'assets/images/landing/senior_neutral_calm_face.jpg';
+      moodEmoji = '😌';
+    } else if (wellnessScore >= 40.0) {
+      moodAsset = 'assets/images/landing/senior_confused_face.jpg';
+      moodEmoji = '😕';
+    } else {
+      moodAsset = 'assets/images/landing/senior_sad_face.jpg';
+      moodEmoji = '😟';
+    }
+
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(3.5),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: isHighRisk
-              ? const [Color(0xFFFFFBFB), Color(0xFFFFF1F2), Color(0xFFFDF7FF)]
-              : const [Color(0xFFFFFFFF), Color(0xFFF8F4FF), Color(0xFFF2EBFF)],
+          colors: [arcStartColor, arcEndColor],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isHighRisk
-              ? const Color(0xFFFDA4AF)
-              : const Color(0xFFDCD0FC),
-          width: 1.5,
-        ),
+        borderRadius: BorderRadius.circular(25),
         boxShadow: [
           BoxShadow(
-            color: (isHighRisk ? AppColors.riskHigh : AppColors.primary).withValues(alpha: 0.09),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
+            color: (isHighRisk
+                    ? AppColors.riskHigh
+                    : (isModerateRisk ? const Color(0xFFF59E0B) : AppColors.primary))
+                .withValues(alpha: 0.14),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isHighRisk
+                ? const [Color(0xFFFFFAFA), Color(0xFFFFF0F3), Color(0xFFFDF5FF)]
+                : (isModerateRisk
+                    ? const [Color(0xFFFFFDF8), Color(0xFFFFF8E8), Color(0xFFF7F2FF)]
+                    : const [Color(0xFFFFFFFF), Color(0xFFF6F1FF), Color(0xFFEDE6FF)]),
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(21.5),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21.5),
+          child: Stack(
+          children: [
+            // Soft floral botanical corner accents
+            Positioned(
+              top: -6,
+              right: -6,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.22,
+                  child: Image.asset(
+                    'assets/images/banner_flowers_fade.png',
+                    width: 120,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 1. HEADER STRIP: Portrait + Title/Name + Timestamp/ID + Completion Badge + Tagline
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final bool isCompact = constraints.maxWidth < 760;
+
+                          final identityBlock = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: LinearGradient(
+                                        colors: [arcStartColor, arcEndColor],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: arcStartColor.withValues(alpha: 0.24),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: CarevoraAvatar(
+                                      avatarUrl: activeResident.key == _normalizeKey(item)
+                                          ? activeResident.avatarUrl
+                                          : null,
+                                      initials: initials,
+                                      radius: 28,
+                                      backgroundColor: const Color(0xFFEDE9FE),
+                                      foregroundColor: AppColors.primaryDeep,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: -4,
+                                    left: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(LucideIcons.heart, size: 13, color: Color(0xFFEC4899)),
+                                    )
+                                        .animate(onPlay: (c) => c.repeat(reverse: true))
+                                        .scale(
+                                          begin: const Offset(1.0, 1.0),
+                                          end: const Offset(1.16, 1.16),
+                                          duration: 1200.ms,
+                                        ),
+                                  ),
+                                  Positioned(
+                                    bottom: -2,
+                                    right: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                                      ),
+                                      child: Text(moodEmoji, style: const TextStyle(fontSize: 12)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 14),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      isSinhala ? 'වැඩිහිටි ඇගයීම් සාරාංශය' : 'Elder Assessment Summary',
+                                      style: const TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.navy,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      residentName,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 10,
+                                      runSpacing: 4,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(LucideIcons.calendar, size: 13, color: AppColors.primary),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              formattedTime,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.navy,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const Text('|', style: TextStyle(color: Color(0xFFCBD5E1))),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(LucideIcons.barChart2, size: 13, color: AppColors.primary),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              backendIdStr.isNotEmpty
+                                                  ? 'Assessment ID: $assessmentDisplayId • Resident: $residentIdStr'
+                                                  : 'Resident ID: $residentIdStr',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.body,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+
+                          final List<String> missingActivities = [
+                            if (answeredCount < totalQuestions)
+                              (isSinhala ? 'ප්‍රශ්නාවලිය' : 'Questionnaire'),
+                            if (!hasFacialActivity)
+                              (isSinhala ? 'මුහුණේ ඉරියව්' : 'Facial'),
+                            if (!hasVoiceSession)
+                              (isSinhala ? 'හඬේ ස්වරය' : 'Voice'),
+                          ];
+                          final int doneActivities = 3 - missingActivities.length;
+                          final bool isAssessmentComplete = isSubmitted && missingActivities.isEmpty;
+
+                          final completionPill = Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: isAssessmentComplete
+                                    ? const [Color(0xFFDCFCE7), Color(0xFFBBF7D0)]
+                                    : const [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isAssessmentComplete ? const Color(0xFF86EFAC) : const Color(0xFFFCD34D),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: (isAssessmentComplete ? const Color(0xFF22C55E) : const Color(0xFFF59E0B))
+                                      .withValues(alpha: 0.16),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: isAssessmentComplete ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    isAssessmentComplete ? LucideIcons.check : LucideIcons.clock,
+                                    size: 13,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 9),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      isAssessmentComplete
+                                          ? (isSinhala ? 'ඇගයීම සම්පූර්ණයි (Completed)' : 'Assessment Completed')
+                                          : (isSinhala ? 'තවම සම්පූර්ණ නැත (Not Complete Yet)' : 'Not Complete Yet'),
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isAssessmentComplete ? const Color(0xFF14532D) : const Color(0xFF78350F),
+                                      ),
+                                    ),
+                                    Text(
+                                      isAssessmentComplete
+                                          ? (isSinhala
+                                              ? 'ක්‍රියාකාරකම් 3ම සම්පූර්ණයි (3/3)'
+                                              : 'All 3 activities completed (3/3)')
+                                          : (isSinhala
+                                              ? '$doneActivities/3 සම්පූර්ණයි${missingActivities.isNotEmpty ? " • අඩු: ${missingActivities.join(', ')}" : ""}'
+                                              : '$doneActivities/3 done${missingActivities.isNotEmpty ? " • Missing: ${missingActivities.join(', ')}" : " • Not submitted"}'),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: isAssessmentComplete ? const Color(0xFF166534) : const Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+
+                          final quoteBadge = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isSinhala
+                                    ? 'අද සෙනෙහසින් රැකබලාගමු...\nසුන්දර හෙට දවසක් වෙනුවෙන්...'
+                                    : 'Caring today...\nfor a better tomorrow...',
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontStyle: FontStyle.italic,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDeep,
+                                  height: 1.3,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Text('💜', style: TextStyle(fontSize: 16)),
+                            ],
+                          );
+
+                          if (isCompact) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                identityBlock,
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [completionPill, quoteBadge],
+                                ),
+                              ],
+                            );
+                          }
+
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(flex: 5, child: identityBlock),
+                              const SizedBox(width: 12),
+                              completionPill,
+                              const SizedBox(width: 16),
+                              quoteBadge,
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+
+                      // 2. MIDDLE SPOTLIGHT HERO CARD: Animated Arc Score Gauge | Wellness Status Pill | Visual Key Insights
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFE7DEFC), width: 1.3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.06),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final bool isNarrow = constraints.maxWidth < 740;
+
+                            final gaugeWidget = TweenAnimationBuilder<double>(
+                              tween: Tween<double>(begin: 0.0, end: (wellnessScore / 100.0).clamp(0.0, 1.0)),
+                              duration: const Duration(milliseconds: 900),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, animVal, _) {
+                                final animPercent = (animVal * 100.0).toStringAsFixed(1);
+                                return SizedBox(
+                                  width: 154,
+                                  height: 122,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      CustomPaint(
+                                        size: const Size(144, 118),
+                                        painter: _ScoreArcPainter(
+                                          progress: animVal,
+                                          startColor: arcStartColor,
+                                          endColor: arcEndColor,
+                                          trackColor: const Color(0xFFEDE9FE),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 23,
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              isHighRisk ? '🚨' : (isModerateRisk ? '🌤️' : '🏆'),
+                                              style: const TextStyle(fontSize: 18),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              '$animPercent%',
+                                              style: const TextStyle(
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.w900,
+                                                color: AppColors.navy,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              isSinhala ? 'අවසන් ලකුණු' : 'Final Score',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.muted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+
+                            final statusWidget = Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isSinhala ? 'සුවතා තත්ත්වය' : 'Wellness Status',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [statusBg, statusBg.withValues(alpha: 0.72)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: statusColor.withValues(alpha: 0.38), width: 1.4),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: statusColor.withValues(alpha: 0.16),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(moodEmoji, style: const TextStyle(fontSize: 18)),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            isHighRisk
+                                                ? LucideIcons.alertTriangle
+                                                : (isModerateRisk ? LucideIcons.sparkles : LucideIcons.leaf),
+                                            size: 18,
+                                            color: statusColor,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            statusHeadline,
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w800,
+                                              color: statusColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        statusSubline,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.navy,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                                    .animate()
+                                    .fadeIn(delay: 140.ms, duration: 360.ms)
+                                    .scale(begin: const Offset(0.95, 0.95), end: const Offset(1.0, 1.0)),
+                                if (formulaSummary.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF5F3FF),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(color: const Color(0xFFE4DAFC)),
+                                    ),
+                                    child: Text(
+                                      formulaSummary,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primaryDeep,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+
+                            final insightsCard = Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFF6F2FF), Color(0xFFEDE6FE)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: const Color(0xFFDDD2FB)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Text('💡', style: TextStyle(fontSize: 15)),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              isSinhala ? 'ප්‍රධාන නිරීක්ෂණ' : 'Key Insights',
+                                              style: const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.primaryDeep,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          insightCopy,
+                                          style: const TextStyle(
+                                            fontSize: 11.8,
+                                            color: AppColors.navy,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  // Visual senior mood portrait badge giving immediate emotional context
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(2.5),
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: statusColor.withValues(alpha: 0.65), width: 2.2),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: statusColor.withValues(alpha: 0.2),
+                                              blurRadius: 10,
+                                            ),
+                                          ],
+                                        ),
+                                        child: ClipOval(
+                                          child: Image.asset(
+                                            moodAsset,
+                                            width: 54,
+                                            height: 54,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) => const CircleAvatar(
+                                              radius: 27,
+                                              backgroundColor: Colors.white,
+                                              child: Icon(LucideIcons.heartHandshake, size: 24, color: AppColors.primary),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        bottom: -3,
+                                        right: -3,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Text(moodEmoji, style: const TextStyle(fontSize: 13)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+
+                            if (isNarrow) {
+                              return Column(
+                                children: [
+                                  Wrap(
+                                    spacing: 16,
+                                    runSpacing: 14,
+                                    alignment: WrapAlignment.center,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [gaugeWidget, statusWidget],
+                                  ),
+                                  const SizedBox(height: 14),
+                                  insightsCard,
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                gaugeWidget,
+                                Container(
+                                  height: 86,
+                                  width: 1,
+                                  margin: const EdgeInsets.symmetric(horizontal: 14),
+                                  color: const Color(0xFFEDE9FE),
+                                ),
+                                Expanded(flex: 4, child: Center(child: statusWidget)),
+                                const SizedBox(width: 14),
+                                Expanded(flex: 5, child: insightsCard),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 3. MODALITY ROWS CARD: Questionnaire, Facial FER, Voice Prosody (with animated bars)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFE7DEFC), width: 1.2),
+                        ),
+                        child: Column(
+                          children: [
+                            _buildSessionModalityListRow(
+                              icon: LucideIcons.userCheck,
+                              iconColor: AppColors.primary,
+                              iconBg: const Color(0xFFEDE9FE),
+                              emoji: '📝',
+                              title: isSinhala ? 'ප්‍රශ්නාවලි ප්‍රතිචාර' : 'Questionnaire Response',
+                              tag: '${(effWeightQ * 100).round()}% Weight',
+                              subtitle:
+                                  '$favorableCount Favorable (${qScore.toStringAsFixed(1)}%) • $skippedCount Skipped • $answeredCount/$totalQuestions Answered',
+                              isRecorded: true,
+                              scoreValue: qScore,
+                              isSinhala: isSinhala,
+                            ),
+                            const Divider(height: 1, color: Color(0xFFF1ECFD)),
+                            _buildSessionModalityListRow(
+                              icon: LucideIcons.smile,
+                              iconColor: const Color(0xFF2563EB),
+                              iconBg: const Color(0xFFDBEAFE),
+                              emoji: '📷',
+                              title: isSinhala ? 'මුහුණේ හැඟීම් (FER)' : 'Real-Time Facial Affect (FER)',
+                              tag: '${(effWeightF * 100).round()}% Weight',
+                              subtitle: hasFacialActivity
+                                  ? 'Dominant: $dominantFaceEmotion (${(facialConf * 100).round()}% conf)'
+                                  : (isSinhala ? 'කැමරා පරීක්ෂාව සිදු කර නොමැත (0%)' : 'Facial activity not performed (0%)'),
+                              isRecorded: hasFacialActivity,
+                              scoreValue: facialScore,
+                              isSinhala: isSinhala,
+                            ),
+                            const Divider(height: 1, color: Color(0xFFF1ECFD)),
+                            _buildSessionModalityListRow(
+                              icon: LucideIcons.mic,
+                              iconColor: const Color(0xFF16A34A),
+                              iconBg: const Color(0xFFDCFCE7),
+                              emoji: '🎙️',
+                              title: isSinhala ? 'හඬ ස්වර විශ්ලේෂණය' : 'Real-Time Voice Prosody & Emotion',
+                              tag: '${(effWeightV * 100).round()}% Weight',
+                              subtitle: hasVoiceSession
+                                  ? 'Acoustic Tone: $voiceEmotion (${(voiceConf * 100).round()}% conf)'
+                                  : (isSinhala ? 'හඬ පරීක්ෂාව සිදු කර නොමැත (0%)' : 'Voice activity not performed (0%)'),
+                              isRecorded: hasVoiceSession,
+                              scoreValue: voiceScore,
+                              isSinhala: isSinhala,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 4. BOTTOM ELDER NOTED REASONS & CARE QUOTE BANNER
+                      _buildElderNotedReasonsBanner(
+                        rawReasons: rawReasons,
+                        isSinhala: isSinhala,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  )
+        .animate()
+        .fadeIn(duration: 380.ms)
+        .slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic);
+  }
+
+  Widget _buildElderNotedReasonsBanner({
+    required Map<String, dynamic> rawReasons,
+    required bool isSinhala,
+  }) {
+    final sortedEntries = rawReasons.entries.toList()
+      ..sort((a, b) {
+        final qA = int.tryParse(a.key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+        final qB = int.tryParse(b.key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+        return qA.compareTo(qB);
+      });
+
+    final bottomQuote = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          isSinhala
+              ? 'නිරෝගී සහ සතුටින් පිරි\nවැඩිහිටි දිවියක් වෙනුවෙන්...'
+              : 'Together for a healthier\nand happier elder life...',
+          textAlign: TextAlign.right,
+          style: const TextStyle(
+            fontSize: 13,
+            fontStyle: FontStyle.italic,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryDeep,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Text('🌸', style: TextStyle(fontSize: 16)),
+      ],
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFF9E6), Color(0xFFFEF3C7), Color(0xFFF9F1FF)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          stops: [0.0, 0.55, 1.0],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool isNarrow = constraints.maxWidth < 700;
+
+          if (sortedEntries.isEmpty) {
+            final emptyBlock = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text('💬', style: TextStyle(fontSize: 15)),
+                    const SizedBox(width: 7),
+                    Text(
+                      isSinhala
+                          ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
+                          : 'Elder Noted Reasons & Details',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF78350F),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(LucideIcons.checkCircle2, size: 14, color: Color(0xFFD97706)),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        isSinhala
+                            ? 'අහිතකර හේතු කිසිවක් සටහන් කර නොමැත — සුබවාදී ප්‍රතිචාර ලබා දී ඇත.'
+                            : 'No negative or distress reasons noted during this assessment.',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF78350F)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  emptyBlock,
+                  const SizedBox(height: 10),
+                  Align(alignment: Alignment.centerRight, child: bottomQuote),
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: emptyBlock),
+                const SizedBox(width: 18),
+                bottomQuote,
+              ],
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 6,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('💬', style: TextStyle(fontSize: 15)),
+                      const SizedBox(width: 7),
+                      Text(
+                        isSinhala
+                            ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
+                            : 'Elder Noted Reasons & Details',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF78350F),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                    ),
+                    child: Text(
+                      isSinhala
+                          ? 'ප්‍රශ්න ${sortedEntries.length} කට හේතු'
+                          : '${sortedEntries.length} noted',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...sortedEntries.map((entry) => _buildElderNotedReasonQaCard(entry, isSinhala)),
+              const SizedBox(height: 6),
+              Align(alignment: Alignment.centerRight, child: bottomQuote),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildElderNotedReasonQaCard(
+    MapEntry<String, dynamic> entry,
+    bool isSinhala,
+  ) {
+    final cleanKey = entry.key.replaceAll(RegExp(r'[^0-9]'), '');
+    final int? qId = int.tryParse(cleanKey);
+    AssessmentQuestion? matchedQuestion;
+    if (qId != null) {
+      for (final q in MockCarevoraData.emotionalQuestions) {
+        if (q.id == qId) {
+          matchedQuestion = q;
+          break;
+        }
+      }
+    }
+
+    final String questionBadge = qId != null ? 'Q$qId' : 'Q${entry.key}';
+    final String questionText = matchedQuestion != null
+        ? (isSinhala
+            ? (matchedQuestion.promptSi ?? matchedQuestion.prompt)
+            : matchedQuestion.prompt)
+        : (isSinhala ? 'ඇගයීම් ප්‍රශ්නය $questionBadge' : 'Assessment Question $questionBadge');
+
+    final List<String> reasonParts = entry.value
+        .toString()
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFDE68A), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFD97706).withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. HEADER STRIP: Portrait + Title/Name + Timestamp/ID + Completion Badge + Tagline
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final bool isCompact = constraints.maxWidth < 760;
-
-              final identityBlock = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFC4B5FD), Color(0xFF7C3AED)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.2),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: CarevoraAvatar(
-                          avatarUrl: activeResident.key == _normalizeKey(item)
-                              ? activeResident.avatarUrl
-                              : null,
-                          initials: initials,
-                          radius: 27,
-                          backgroundColor: const Color(0xFFEDE9FE),
-                          foregroundColor: AppColors.primaryDeep,
-                        ),
-                      ),
-                      const Positioned(
-                        top: -3,
-                        left: -4,
-                        child: Icon(LucideIcons.heart, size: 15, color: Color(0xFFEC4899)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 14),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isSinhala ? 'වැඩිහිටි ඇගයීම් සාරාංශය' : 'Elder Assessment Summary',
-                          style: const TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
-                            height: 1.15,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          residentName,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary,
-                            height: 1.15,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.calendar, size: 13, color: AppColors.primary),
-                                const SizedBox(width: 5),
-                                Text(
-                                  formattedTime,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Text('|', style: TextStyle(color: Color(0xFFCBD5E1))),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.barChart2, size: 13, color: AppColors.primary),
-                                const SizedBox(width: 5),
-                                Text(
-                                  backendIdStr.isNotEmpty
-                                      ? 'Assessment ID: $assessmentDisplayId • Resident: $residentIdStr'
-                                      : 'Resident ID: $residentIdStr',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.body,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-
-              final List<String> missingActivities = [
-                if (answeredCount < totalQuestions)
-                  (isSinhala ? 'ප්‍රශ්නාවලිය' : 'Questionnaire'),
-                if (!hasFacialActivity)
-                  (isSinhala ? 'මුහුණේ ඉරියව්' : 'Facial'),
-                if (!hasVoiceSession)
-                  (isSinhala ? 'හඬේ ස්වරය' : 'Voice'),
-              ];
-              final int doneActivities = 3 - missingActivities.length;
-              final bool isAssessmentComplete = isSubmitted && missingActivities.isEmpty;
-
-              final completionPill = Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          // Question row with prominent Q# badge
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isAssessmentComplete
-                        ? const [Color(0xFFDCFCE7), Color(0xFFBBF7D0)]
-                        : const [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF7C3AED), Color(0xFF6D28D9)],
                   ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isAssessmentComplete ? const Color(0xFF86EFAC) : const Color(0xFFFCD34D),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isAssessmentComplete ? const Color(0xFF22C55E) : const Color(0xFFF59E0B))
-                          .withValues(alpha: 0.14),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: isAssessmentComplete ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        isAssessmentComplete ? LucideIcons.check : LucideIcons.clock,
-                        size: 13,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isAssessmentComplete
-                              ? (isSinhala ? 'ඇගයීම සම්පූර්ණයි (Completed)' : 'Assessment Completed')
-                              : (isSinhala ? 'තවම සම්පූර්ණ නැත (Not Complete Yet)' : 'Not Complete Yet'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: isAssessmentComplete ? const Color(0xFF14532D) : const Color(0xFF78350F),
-                          ),
-                        ),
-                        Text(
-                          isAssessmentComplete
-                              ? (isSinhala
-                                  ? 'ක්‍රියාකාරකම් 3ම සම්පූර්ණයි (3/3)'
-                                  : 'All 3 activities completed (3/3)')
-                              : (isSinhala
-                                  ? '$doneActivities/3 සම්පූර්ණයි${missingActivities.isNotEmpty ? " • අඩු: ${missingActivities.join(', ')}" : ""}'
-                                  : '$doneActivities/3 done${missingActivities.isNotEmpty ? " • Missing: ${missingActivities.join(', ')}" : " • Not submitted"}'),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: isAssessmentComplete ? const Color(0xFF166534) : const Color(0xFF92400E),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-
-              final quoteBadge = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isSinhala
-                        ? 'අද සෙනෙහසින් රැකබලාගමු...\nසුන්දර හෙට දවසක් වෙනුවෙන්...'
-                        : 'Caring today...\nfor a better tomorrow...',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontStyle: FontStyle.italic,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDeep,
-                      height: 1.3,
-                    ),
+                child: Text(
+                  questionBadge,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(LucideIcons.heart, size: 17, color: AppColors.primary),
-                ],
-              );
-
-              if (isCompact) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    identityBlock,
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [completionPill, quoteBadge],
-                    ),
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(flex: 5, child: identityBlock),
-                  const SizedBox(width: 12),
-                  completionPill,
-                  const SizedBox(width: 16),
-                  quoteBadge,
-                ],
-              );
-            },
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  questionText,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                    height: 1.38,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
-          // 2. MIDDLE SPOTLIGHT HERO CARD: Arc Score Gauge | Wellness Status Pill | Key Insights
+          // Elder's given reason box
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFEAE2FC), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.05),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final bool isNarrow = constraints.maxWidth < 740;
-
-                final gaugeWidget = SizedBox(
-                  width: 150,
-                  height: 118,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CustomPaint(
-                        size: const Size(140, 114),
-                        painter: _ScoreArcPainter(
-                          progress: (wellnessScore / 100.0).clamp(0.0, 1.0),
-                          startColor: arcStartColor,
-                          endColor: arcEndColor,
-                          trackColor: const Color(0xFFEDE9FE),
-                        ),
-                      ),
-                      Positioned(
-                        top: 24,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isHighRisk ? LucideIcons.shieldAlert : LucideIcons.trophy,
-                              size: 19,
-                              color: isHighRisk ? AppColors.riskHigh : const Color(0xFFF59E0B),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${wellnessScore.toStringAsFixed(1)}%',
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.navy,
-                                height: 1.0,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              isSinhala ? 'අවසන් ලකුණු' : 'Final Score',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-
-                final statusWidget = Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isSinhala ? 'සුවතා තත්ත්වය' : 'Wellness Status',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [statusBg, statusBg.withValues(alpha: 0.7)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: statusColor.withValues(alpha: 0.35), width: 1.3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: statusColor.withValues(alpha: 0.14),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isHighRisk
-                                    ? LucideIcons.alertTriangle
-                                    : (isModerateRisk ? LucideIcons.sparkles : LucideIcons.leaf),
-                                size: 19,
-                                color: statusColor,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                statusHeadline,
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: statusColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            statusSubline,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.navy,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (formulaSummary.isNotEmpty) ...[
-                      const SizedBox(height: 7),
-                      Text(
-                        formulaSummary,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ],
-                );
-
-                final insightsCard = Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFF6F2FF), Color(0xFFEDE6FE)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFDDD2FB)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(LucideIcons.lightbulb, size: 16, color: AppColors.primary),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isSinhala ? 'ප්‍රධාන නිරීක්ෂණ' : 'Key Insights',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primaryDeep,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              insightCopy,
-                              style: const TextStyle(
-                                fontSize: 11.8,
-                                color: AppColors.navy,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.14),
-                              blurRadius: 10,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          LucideIcons.heartHandshake,
-                          size: 26,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-
-                if (isNarrow) {
-                  return Column(
-                    children: [
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 14,
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [gaugeWidget, statusWidget],
-                      ),
-                      const SizedBox(height: 14),
-                      insightsCard,
-                    ],
-                  );
-                }
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    gaugeWidget,
-                    Container(
-                      height: 86,
-                      width: 1,
-                      margin: const EdgeInsets.symmetric(horizontal: 14),
-                      color: const Color(0xFFEDE9FE),
-                    ),
-                    Expanded(flex: 4, child: Center(child: statusWidget)),
-                    const SizedBox(width: 14),
-                    Expanded(flex: 5, child: insightsCard),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // 3. MODALITY ROWS CARD: Questionnaire, Facial FER, Voice Prosody
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFEAE2FC), width: 1.2),
+              color: const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFCD34D).withValues(alpha: 0.7)),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildSessionModalityListRow(
-                  icon: LucideIcons.userCheck,
-                  iconColor: AppColors.primary,
-                  iconBg: const Color(0xFFEDE9FE),
-                  title: isSinhala ? 'ප්‍රශ්නාවලි ප්‍රතිචාර' : 'Questionnaire Response',
-                  tag: '${(effWeightQ * 100).round()}% Weight',
-                  subtitle:
-                      '$favorableCount Favorable (${qScore.toStringAsFixed(1)}%) • $skippedCount Skipped • $answeredCount/$totalQuestions Answered',
-                  isRecorded: true,
-                  scoreValue: qScore,
-                  isSinhala: isSinhala,
-                ),
-                const Divider(height: 1, color: Color(0xFFF1ECFD)),
-                _buildSessionModalityListRow(
-                  icon: LucideIcons.smile,
-                  iconColor: const Color(0xFF2563EB),
-                  iconBg: const Color(0xFFDBEAFE),
-                  title: isSinhala ? 'මුහුණේ හැඟීම් (FER)' : 'Real-Time Facial Affect (FER)',
-                  tag: '${(effWeightF * 100).round()}% Weight',
-                  subtitle: hasFacialActivity
-                      ? 'Dominant: $dominantFaceEmotion (${(facialConf * 100).round()}% conf)'
-                      : (isSinhala ? 'කැමරා පරීක්ෂාව සිදු කර නොමැත (0%)' : 'Facial activity not performed (0%)'),
-                  isRecorded: hasFacialActivity,
-                  scoreValue: facialScore,
-                  isSinhala: isSinhala,
-                ),
-                const Divider(height: 1, color: Color(0xFFF1ECFD)),
-                _buildSessionModalityListRow(
-                  icon: LucideIcons.mic,
-                  iconColor: const Color(0xFF16A34A),
-                  iconBg: const Color(0xFFDCFCE7),
-                  title: isSinhala ? 'හඬ ස්වර විශ්ලේෂණය' : 'Real-Time Voice Prosody & Emotion',
-                  tag: '${(effWeightV * 100).round()}% Weight',
-                  subtitle: hasVoiceSession
-                      ? 'Acoustic Tone: $voiceEmotion (${(voiceConf * 100).round()}% conf)'
-                      : (isSinhala ? 'හඬ පරීක්ෂාව සිදු කර නොමැත (0%)' : 'Voice activity not performed (0%)'),
-                  isRecorded: hasVoiceSession,
-                  scoreValue: voiceScore,
-                  isSinhala: isSinhala,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // 4. BOTTOM ELDER NOTED REASONS & CARE QUOTE BANNER
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFF9E6), Color(0xFFFEF3C7), Color(0xFFF9F1FF)],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                stops: [0.0, 0.55, 1.0],
-              ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final bool isNarrow = constraints.maxWidth < 700;
-
-                final reasonsBlock = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        const Icon(LucideIcons.messageCircleHeart, size: 16, color: Color(0xFF92400E)),
-                        const SizedBox(width: 7),
-                        Text(
-                          isSinhala
-                              ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
-                              : 'Elder Noted Reasons & Details',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF78350F),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (rawReasons.isEmpty)
-                      Row(
-                        children: [
-                          const Icon(LucideIcons.checkCircle2, size: 14, color: Color(0xFFD97706)),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              isSinhala
-                                  ? 'අහිතකර හේතු කිසිවක් සටහන් කර නොමැත — සුබවාදී ප්‍රතිචාර ලබා දී ඇත.'
-                                  : 'No negative or distress reasons noted during this assessment.',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF78350F)),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      ...rawReasons.entries.map((entry) {
-                        final reasonText = entry.value.toString().replaceAll('\n', ' • ');
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 5),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                margin: const EdgeInsets.only(top: 2),
-                                padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFF59E0B),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(LucideIcons.check, size: 10, color: Colors.white),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Q${entry.key}: $reasonText',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF78350F),
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                  ],
-                );
-
-                final bottomQuote = Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                    const Icon(LucideIcons.messageSquareHeart, size: 13, color: Color(0xFFD97706)),
+                    const SizedBox(width: 6),
                     Text(
-                      isSinhala
-                          ? 'නිරෝගී සහ සතුටින් පිරි\nවැඩිහිටි දිවියක් වෙනුවෙන්...'
-                          : 'Together for a healthier\nand happier elder life...',
-                      textAlign: TextAlign.right,
+                      isSinhala ? 'වැඩිහිටියා දුන් හේතුව:' : "Elder's Noted Reason:",
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDeep,
-                        height: 1.3,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB45309),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(LucideIcons.heart, size: 16, color: AppColors.primary),
                   ],
-                );
-
-                if (isNarrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      reasonsBlock,
-                      const SizedBox(height: 10),
-                      Align(alignment: Alignment.centerRight, child: bottomQuote),
-                    ],
-                  );
-                }
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(child: reasonsBlock),
-                    const SizedBox(width: 18),
-                    bottomQuote,
-                  ],
-                );
-              },
+                ),
+                const SizedBox(height: 5),
+                if (reasonParts.isEmpty)
+                  Text(
+                    entry.value.toString(),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF78350F),
+                      height: 1.35,
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: reasonParts.map((part) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Text(
+                          part,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF78350F),
+                            height: 1.35,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+              ],
             ),
           ),
         ],
@@ -3111,6 +3619,7 @@ class _CaregiverWeeklyEmotionalWellnessViewState
     required IconData icon,
     required Color iconColor,
     required Color iconBg,
+    required String emoji,
     required String title,
     required String tag,
     required String subtitle,
@@ -3125,9 +3634,10 @@ class _CaregiverWeeklyEmotionalWellnessViewState
     final Color pillBg = isRecorded
         ? (isStrong ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7))
         : const Color(0xFFF1F5F9);
+    final double barTarget = isRecorded ? (scoreValue / 100.0).clamp(0.0, 1.0) : 0.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
       child: Row(
         children: [
           Container(
@@ -3148,6 +3658,7 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    Text(emoji, style: const TextStyle(fontSize: 13.5)),
                     Text(
                       title,
                       style: const TextStyle(
@@ -3178,10 +3689,31 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                   subtitle,
                   style: const TextStyle(fontSize: 11.8, color: AppColors.body),
                 ),
+                const SizedBox(height: 6),
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0.0, end: barTarget),
+                  duration: const Duration(milliseconds: 750),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, animRatio, _) {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: SizedBox(
+                        height: 6,
+                        child: LinearProgressIndicator(
+                          value: animRatio,
+                          backgroundColor: const Color(0xFFF1ECF9),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            isRecorded ? pillColor : const Color(0xFFCBD5E1),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
             decoration: BoxDecoration(

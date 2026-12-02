@@ -58,9 +58,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   // Real-time analysis metrics
   String _selectedEmotion = 'Happy';
   double _facialConfidence = 0.85;
-  String _voiceEmotion = 'Neutral';
-  double _voiceConfidence = 0.72;
-  double _vocalWellnessScore = 75.0;
+  String _voiceEmotion = 'Awaiting Voice';
+  double _voiceConfidence = 0.0;
+  double _vocalWellnessScore = 0.0;
+  bool _hasReliableVoiceEmotion = false;
+  DateTime? _lastBackendVoiceSyncAt;
+  DateTime? _lastBackendModelEmotionAt;
+  bool _isVoiceAiInFlight = false;
 
   // Scores
   int _lonelinessScore = 67;
@@ -1379,12 +1383,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         _selectedEmotion = 'Neutral';
         _currentFaceAsset = 'assets/images/landing/senior_neutral_calm_face.jpg';
         _facialConfidence = 0.80;
-        _voiceEmotion = 'Calm / Steady Prosody';
-        _voiceConfidence = 0.75;
         _commLevel = 'Moderate';
         _engagementLevel = 'Moderate';
         _responseTime = 'Normal';
       }
+    }
+    if (!_hasRecordedVoice && !_isRecording) {
+      _voiceEmotion = 'Awaiting Voice';
+      _voiceConfidence = 0.0;
+      _vocalWellnessScore = 0.0;
+      _hasReliableVoiceEmotion = false;
     }
     _fetchLatestSocialAuditForCurrentResident();
     _fetchRealRalpaDataForCurrentResident();
@@ -1731,17 +1739,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           if (words.isNotEmpty) {
             setState(() {
               _spokenText = words;
-              _micStatusNotice = 'Captured voice: "$words"';
+              _micStatusNotice = 'Captured speech: "$words"';
             });
-            _analyzeSpokenVoice(words);
           }
         },
         onSoundLevelChange: (level) {
           if (mounted && _isRecording) {
             setState(() {
-              _soundLevel = level;
-              if (level.abs() > 0.08 && _spokenText.isEmpty) {
-                _micStatusNotice = '🎙️ Hearing elder voice... analyzing affect';
+              // Keep STT sound level only as secondary fallback when Web Audio isn't active
+              if (_soundLevel <= 0.0) {
+                _soundLevel = level;
               }
             });
           }
@@ -1797,9 +1804,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   Color _getVoiceEmotionColor(String emotion) {
     final lower = emotion.toLowerCase();
-    if (lower.contains('happy') || lower.contains('cheerful')) {
+    if (lower.contains('happy') || lower.contains('cheerful') || lower.contains('laughter')) {
       return AppColors.riskLow;
-    } else if (lower.contains('sad') || lower.contains('depressed')) {
+    } else if (lower.contains('sad') || lower.contains('depressed') || lower.contains('crying')) {
       return AppColors.riskHigh;
     } else if (lower.contains('angry') || lower.contains('confus') || lower.contains('agitated')) {
       return const Color(0xFFEA580C);
@@ -1807,49 +1814,66 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       return AppColors.primary;
     } else if (lower.contains('listening')) {
       return Colors.blueAccent;
+    } else if (lower.contains('insufficient') ||
+        lower.contains('no audio') ||
+        lower.contains('no usable') ||
+        lower.contains('awaiting') ||
+        lower.contains('unavailable') ||
+        lower.contains('disconnected') ||
+        lower.contains('unclear')) {
+      return AppColors.muted;
     }
     return const Color(0xFF0284C7);
   }
 
-  Future<void> _analyzeSpokenVoice(String text) async {
-    final clean = text.trim();
-    try {
-      final soundNorm = (_soundLevel.abs() * 2.5).clamp(0.0, 1.0);
-      final double pitchMod = (0.35 + (soundNorm * 0.55)).clamp(0.25, 0.95);
-      final double rhythmCalm = (0.80 - (soundNorm * 0.40)).clamp(0.30, 0.90);
+  void _applyVoiceBehaviorIndicators(String acousticProfile) {
+    if (acousticProfile == 'HAP') {
+      _commLevel = 'High';
+      _engagementLevel = 'High';
+      _responseTime = 'Normal';
+    } else if (acousticProfile == 'SAD') {
+      _commLevel = 'Low';
+      _engagementLevel = 'Low';
+      _responseTime = 'Delayed';
+    } else if (acousticProfile == 'ANG' || acousticProfile == 'DIS') {
+      _commLevel = 'Elevated';
+      _engagementLevel = 'High';
+      _responseTime = 'Rapid';
+    } else if (acousticProfile == 'FEA') {
+      _commLevel = 'Guarded';
+      _engagementLevel = 'Low';
+      _responseTime = 'Variable';
+    } else if (acousticProfile == 'INSUFFICIENT') {
+      _commLevel = 'Pending';
+      _engagementLevel = 'Low';
+      _responseTime = 'Normal';
+    } else {
+      _commLevel = 'Moderate';
+      _engagementLevel = 'Moderate';
+      _responseTime = 'Normal';
+    }
+  }
 
+  /// Evaluates explicit preset speech chip text (never overrides real acoustic capture when text is empty).
+  Future<void> _analyzeSpokenVoice(String text, {bool fromPresetChip = false}) async {
+    final clean = text.trim();
+    if (clean.isEmpty) {
+      return;
+    }
+    try {
       final res = await VocalEmotionAiService.analyzeSpokenSpeech(
         spokenText: clean,
-        pitchModulation: pitchMod,
-        rhythmCalmness: rhythmCalm,
       );
       if (!mounted) return;
+      if (!fromPresetChip && _isRecording && _hasReliableVoiceEmotion) {
+        return;
+      }
       setState(() {
         _voiceEmotion = res.profileLabel;
         _voiceConfidence = res.confidence;
         _vocalWellnessScore = res.vocalWellnessScore;
-
-        if (res.acousticProfile == 'HAP') {
-          _commLevel = 'High';
-          _engagementLevel = 'High';
-          _responseTime = 'Normal';
-        } else if (res.acousticProfile == 'SAD') {
-          _commLevel = 'Low';
-          _engagementLevel = 'Low';
-          _responseTime = 'Delayed';
-        } else if (res.acousticProfile == 'ANG' || res.acousticProfile == 'DIS') {
-          _commLevel = 'Elevated';
-          _engagementLevel = 'High';
-          _responseTime = 'Rapid';
-        } else if (res.acousticProfile == 'FEA') {
-          _commLevel = 'Guarded';
-          _engagementLevel = 'Low';
-          _responseTime = 'Variable';
-        } else {
-          _commLevel = 'Moderate';
-          _engagementLevel = 'Moderate';
-          _responseTime = 'Normal';
-        }
+        _hasReliableVoiceEmotion = res.isReliable;
+        _applyVoiceBehaviorIndicators(res.acousticProfile);
       });
     } catch (e) {
       debugPrint('Vocal analysis error: $e');
@@ -1860,14 +1884,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     _recordTimer?.cancel();
     if (_isRecording) {
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (mounted) {
-          setState(() {
-            _recordSeconds++;
-          });
-          if (_isRecording) {
-            _analyzeSpokenVoice(_spokenText);
+        if (!mounted || !_isRecording) return;
+        setState(() {
+          _recordSeconds++;
+          if (!_hasReliableVoiceEmotion && _recordSeconds >= 2 && _voiceConfidence == 0.0) {
+            _voiceEmotion = 'Listening for clear voice...';
           }
-        }
+        });
       });
     }
   }
@@ -2019,42 +2042,148 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   Future<void> _toggleRecording() async {
     if (!_isRecording) {
-      final consentGranted = await _ensureFacialObservationConsent();
-      if (!mounted) return;
       setState(() {
         _isRecording = true;
         _hasRecordedVoice = true;
+        _hasReliableVoiceEmotion = false;
+        _lastBackendVoiceSyncAt = null;
+        _lastBackendModelEmotionAt = null;
+        _isVoiceAiInFlight = false;
         _recordSeconds = 0;
         _spokenText = '';
         _soundLevel = 0.0;
-        _micStatusNotice = '🎙️ Listening... (Speak in $_selectedVoiceLocaleLabel)';
-        _voiceEmotion = 'Listening live...';
-        _voiceConfidence = 0.65;
+        _micStatusNotice = '🎙️ Initializing microphone...';
+        _voiceEmotion = 'Listening...';
+        _voiceConfidence = 0.0;
+        _vocalWellnessScore = 0.0;
+      });
+
+      final bool micStarted = await LiveVoiceCaptureService.instance.start(
+        onStreamError: (reason) {
+          if (!mounted) return;
+          _recordTimer?.cancel();
+          _stopContinuousListening();
+          if (!_isManualCamActive) {
+            _facialCaptureService.stopCapture();
+          }
+          setState(() {
+            _isRecording = false;
+            if (!_isManualCamActive) {
+              _isElderCamActive = false;
+            }
+            _soundLevel = 0.0;
+            _micStatusNotice = reason;
+            if (!_hasReliableVoiceEmotion) {
+              _voiceEmotion = 'Mic Disconnected';
+              _voiceConfidence = 0.0;
+              _vocalWellnessScore = 0.0;
+            }
+          });
+        },
+        onAcousticFrame: (frame) {
+          if (!mounted || !_isRecording) return;
+          final now = DateTime.now();
+          final bool holdRecentBackendMl = _lastBackendModelEmotionAt != null &&
+              now.difference(_lastBackendModelEmotionAt!).inMilliseconds < 2400;
+
+          setState(() {
+            _soundLevel = frame.volume;
+            if (frame.status == 'no_usable_audio') {
+              _hasReliableVoiceEmotion = false;
+              _lastBackendModelEmotionAt = null;
+              _voiceEmotion = frame.suggestedEmotion;
+              _voiceConfidence = 0.0;
+              _vocalWellnessScore = 0.0;
+              _micStatusNotice = frame.statusNote;
+            } else if (frame.isReliable) {
+              // Keep recent 5-class Sinhala+RAVDESS ML label (including Angry) stable between sync ticks
+              if (!holdRecentBackendMl || frame.isLaughing) {
+                _hasReliableVoiceEmotion = true;
+                _voiceEmotion = frame.suggestedEmotion;
+                _voiceConfidence = frame.confidence;
+                _vocalWellnessScore = frame.wellnessScore;
+                if (frame.isLaughing) {
+                  _applyVoiceBehaviorIndicators('HAP');
+                } else if (frame.suggestedEmotion.toLowerCase().contains('sad')) {
+                  _applyVoiceBehaviorIndicators('SAD');
+                } else if (frame.suggestedEmotion.toLowerCase().contains('anxious')) {
+                  _applyVoiceBehaviorIndicators('FEA');
+                } else {
+                  _applyVoiceBehaviorIndicators('NEU');
+                }
+              }
+            } else if (!_hasReliableVoiceEmotion && _recordSeconds >= 2) {
+              _voiceEmotion = frame.suggestedEmotion;
+              _voiceConfidence = frame.confidence;
+              _vocalWellnessScore = frame.wellnessScore;
+              _micStatusNotice = frame.statusNote;
+            }
+          });
+
+          // Sync real recorded WAV audio + DSP features periodically (~1.6s) with Sinhala+RAVDESS backend
+          if (frame.isReliable &&
+              !_isVoiceAiInFlight &&
+              (_lastBackendVoiceSyncAt == null ||
+                  now.difference(_lastBackendVoiceSyncAt!).inMilliseconds >= 1600)) {
+            _lastBackendVoiceSyncAt = now;
+            _isVoiceAiInFlight = true;
+            final recentWav = LiveVoiceCaptureService.instance.exportRecentWavBytes(maxSeconds: 4);
+            final Future<VocalEmotionResult> reqFuture = recentWav != null
+                ? VocalEmotionAiService.analyzeRecordedAudio(
+                    wavBytes: recentWav,
+                    acousticFeatures: frame.acousticFeatures,
+                  )
+                : VocalEmotionAiService.analyzeAcousticFeatures(frame.acousticFeatures);
+            reqFuture.then((res) {
+              if (!mounted || !_isRecording) return;
+              if (res.isReliable) {
+                setState(() {
+                  _hasReliableVoiceEmotion = true;
+                  if (res.isModelInference) {
+                    _lastBackendModelEmotionAt = DateTime.now();
+                  }
+                  _voiceEmotion = res.profileLabel;
+                  _voiceConfidence = res.confidence;
+                  _vocalWellnessScore = res.vocalWellnessScore;
+                  _applyVoiceBehaviorIndicators(res.acousticProfile);
+                });
+              }
+            }).whenComplete(() {
+              _isVoiceAiInFlight = false;
+            });
+          }
+        },
+      );
+
+      if (!mounted) return;
+      if (!micStarted) {
+        setState(() {
+          _isRecording = false;
+          _hasRecordedVoice = false;
+          _hasReliableVoiceEmotion = false;
+          _soundLevel = 0.0;
+          _voiceEmotion = LiveVoiceCaptureService.instance.lastError != null
+              ? (LiveVoiceCaptureService.instance.lastError!.toLowerCase().contains('permission')
+                  ? 'Microphone Permission Denied'
+                  : 'Microphone Unavailable')
+              : 'Microphone Unavailable';
+          _voiceConfidence = 0.0;
+          _vocalWellnessScore = 0.0;
+          _micStatusNotice = LiveVoiceCaptureService.instance.lastError ??
+              'Microphone permission denied or hardware unavailable.';
+        });
+        return;
+      }
+
+      setState(() {
+        _micStatusNotice = '🎙️ Listening... (Speak, laugh, or express naturally)';
       });
       _startRecordingTimer();
       _startContinuousListening();
 
-      // Start physical Web Audio API microphone stream for real-time acoustic & laughter detection
-      LiveVoiceCaptureService.instance.start(
-        onAcousticFrame: (frame) {
-          if (!mounted || !_isRecording) return;
-          setState(() {
-            _soundLevel = frame.volume;
-            // Real-time laughter / cheerful voice detection (e.g. speaking while smiling/laughing)
-            if (frame.isLaughing) {
-              _voiceEmotion = 'Happy';
-              _voiceConfidence = frame.confidence;
-              _commLevel = 'High';
-              _engagementLevel = 'High';
-              _responseTime = 'Normal';
-            } else if (frame.volume > 0.08 && _spokenText.isEmpty) {
-              _voiceEmotion = frame.suggestedEmotion;
-              _voiceConfidence = frame.confidence;
-            }
-          });
-        },
-      );
-
+      // Request facial observation consent after microphone stream is already active
+      final consentGranted = await _ensureFacialObservationConsent();
+      if (!mounted || !_isRecording) return;
       if (consentGranted) {
         setState(() {
           _isElderCamActive = true;
@@ -2062,13 +2191,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         await _facialCaptureService.startCaptureForVoiceRecording();
       }
     } else {
+      final sessionFeatures = LiveVoiceCaptureService.instance.getSessionAcousticFeatures();
+      final wavBytes = LiveVoiceCaptureService.instance.exportRecordedWavBytes();
+
       setState(() {
         _isRecording = false;
         if (!_isManualCamActive) {
           _isElderCamActive = false;
         }
         _soundLevel = 0.0;
-        _micStatusNotice = '';
+        _micStatusNotice = 'Analyzing recorded voice session...';
       });
       _recordTimer?.cancel();
       _stopContinuousListening();
@@ -2076,9 +2208,33 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       if (!_isManualCamActive) {
         _facialCaptureService.stopCapture();
       }
-      if (_spokenText.isNotEmpty) {
-        _analyzeSpokenVoice(_spokenText);
-      }
+
+      final finalRes = await VocalEmotionAiService.analyzeRecordedAudio(
+        wavBytes: wavBytes,
+        acousticFeatures: sessionFeatures,
+      );
+      if (!mounted) return;
+
+      setState(() {
+        if (finalRes.isReliable) {
+          _hasReliableVoiceEmotion = true;
+          _voiceEmotion = finalRes.profileLabel;
+          _voiceConfidence = finalRes.confidence;
+          _vocalWellnessScore = finalRes.vocalWellnessScore;
+          _applyVoiceBehaviorIndicators(finalRes.acousticProfile);
+          _micStatusNotice = finalRes.statusNote;
+        } else if (!_hasReliableVoiceEmotion) {
+          _hasReliableVoiceEmotion = false;
+          _voiceEmotion = finalRes.profileLabel;
+          _voiceConfidence = finalRes.confidence;
+          _vocalWellnessScore = finalRes.vocalWellnessScore;
+          _applyVoiceBehaviorIndicators('INSUFFICIENT');
+          _micStatusNotice = finalRes.statusNote;
+        } else {
+          // Preserve latest valid real-time acoustic detection if short final tail dropped confidence
+          _micStatusNotice = '';
+        }
+      });
     }
   }
 
@@ -6769,27 +6925,25 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
 
     // 3. Real-Time Voice Emotion Analysis Component Score (S_V)
-    final bool hasVoiceSession = _hasRecordedVoice || _recordSeconds > 0;
+    final bool hasVoiceSession = (_hasRecordedVoice || _recordSeconds > 0) && _hasReliableVoiceEmotion;
     double voiceScore = 0.0;
     if (hasVoiceSession) {
-      voiceScore = 75.0;
-      final voiceLower = _voiceEmotion.toLowerCase();
-      if (['happy', 'laugh'].any(voiceLower.contains)) {
-        voiceScore = 90.0;
-      } else if (voiceLower.contains('calm')) {
-        voiceScore = 80.0;
-      } else if (voiceLower.contains('neutral')) {
-        voiceScore = 75.0;
-      } else if (['guarded', 'elevated'].any(voiceLower.contains)) {
-        voiceScore = 50.0;
-      } else if (voiceLower.contains('sad')) {
-        voiceScore = 32.0;
-      } else if (voiceLower.contains('fear')) {
-        voiceScore = 28.0;
-      } else if (voiceLower.contains('ang')) {
-        voiceScore = 25.0;
+      if (_vocalWellnessScore > 0.0) {
+        voiceScore = _vocalWellnessScore.clamp(15.0, 95.0);
       } else {
-        voiceScore = _vocalWellnessScore.clamp(20.0, 95.0);
+        voiceScore = 70.0;
+        final voiceLower = _voiceEmotion.toLowerCase();
+        if (['happy', 'laugh'].any(voiceLower.contains)) {
+          voiceScore = 88.0;
+        } else if (voiceLower.contains('calm')) {
+          voiceScore = 76.0;
+        } else if (voiceLower.contains('anxious') || voiceLower.contains('fear')) {
+          voiceScore = 44.0;
+        } else if (voiceLower.contains('sad')) {
+          voiceScore = 32.0;
+        } else if (voiceLower.contains('ang')) {
+          voiceScore = 30.0;
+        }
       }
     }
     final double voiceConf = hasVoiceSession ? _voiceConfidence : 0.0;
@@ -10485,7 +10639,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           const Icon(LucideIcons.clock, size: 12, color: Color(0xFF7C3AED)),
                           const SizedBox(width: 4),
                           Text(
-                            'Duration : ${_formatTimer(_recordSeconds > 0 ? _recordSeconds : 60)}',
+                            'Duration : ${_formatTimer(_recordSeconds)}',
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
                           ),
                         ],
@@ -10863,9 +11017,10 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           crossAxisAlignment: CrossAxisAlignment.center,
           children: List.generate(14, (i) {
             final idx = isLeft ? (13 - i) : i;
+            final double levelBoost = (_soundLevel.abs() * 28.0).clamp(0.0, 26.0);
             final dynamicHeight = _isRecording
-                ? (6.0 + 32.0 * ((idx % 4 + 1) / 4.0) * (_waveController.value * 0.8 + 0.2)).clamp(6.0, 38.0)
-                : (6.0 + (idx % 3) * 6.0);
+                ? (6.0 + levelBoost + 12.0 * ((idx % 4 + 1) / 4.0) * (_waveController.value * 0.7 + 0.3)).clamp(6.0, 38.0)
+                : (6.0 + (idx % 3) * 4.0);
 
             return Container(
               width: 3.5,
@@ -10921,7 +11076,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           _spokenText = sampleText;
           _micStatusNotice = 'Sample selected: "$sampleText"';
         });
-        _analyzeSpokenVoice(sampleText);
+        _analyzeSpokenVoice(sampleText, fromPresetChip: true);
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -11158,7 +11313,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         _capturedImageBytes != null ||
         _hasFacialAnalysisResult;
 
-    final bool isMicActive = _isRecording || (_hasRecordedVoice && _spokenText.isNotEmpty);
+    final bool isMicActive = _isRecording || (_hasRecordedVoice && _hasReliableVoiceEmotion);
 
     return Container(
       padding: const EdgeInsets.all(20),

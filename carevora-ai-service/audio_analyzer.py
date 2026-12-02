@@ -1,4 +1,8 @@
+import io
+import math
 import os
+import re
+import wave
 import joblib
 import numpy as np
 
@@ -7,17 +11,18 @@ os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
 os.environ["OMP_NUM_THREADS"] = "1"
 
-# CREMA-D Emotion Acoustic Reference Norms: ANG, DIS, FEA, HAP, NEU, SAD
+# CREMA-D Emotion Acoustic Reference Norms: ANG, DIS, FEA, HAP, NEU, SAD, plus INSUFFICIENT
 ACOUSTIC_PROFILES = {
     'HAP': {'pitch_variability': 0.85, 'speech_rate': 0.78, 'valence': 0.90, 'label': 'Happy'},
     'NEU': {'pitch_variability': 0.65, 'speech_rate': 0.60, 'valence': 0.70, 'label': 'Calm'},
     'SAD': {'pitch_variability': 0.35, 'speech_rate': 0.38, 'valence': 0.30, 'label': 'Sad'},
-    'FEA': {'pitch_variability': 0.75, 'speech_rate': 0.82, 'valence': 0.40, 'label': 'Fear'},
+    'FEA': {'pitch_variability': 0.75, 'speech_rate': 0.82, 'valence': 0.40, 'label': 'Anxious'},
     'ANG': {'pitch_variability': 0.90, 'speech_rate': 0.88, 'valence': 0.25, 'label': 'Angry'},
     'DIS': {'pitch_variability': 0.50, 'speech_rate': 0.45, 'valence': 0.20, 'label': 'Confused'},
+    'INSUFFICIENT': {'pitch_variability': 0.0, 'speech_rate': 0.0, 'valence': 0.50, 'label': 'Insufficient Audio'},
 }
 
-# CREMA-D grounded 30-dim centroids directly derived from train.csv
+# CREMA-D grounded 30-dim centroids directly derived from train.csv (only for explicit 30-PCA vector tests/demo)
 PCA_CENTROIDS = {
     'HAP': [12.9367, 6.5247, -1.7251, -3.1493, -0.4824, -0.58, 1.6963, -0.6212, 0.6283, -0.2003, -0.7032, 0.6176, 0.0739, -0.0697, 0.9088, -0.5686, -0.1907, -0.4346, -0.1886, -0.1372, -0.5231, 0.3175, 0.6243, 0.251, 0.2596, -0.8061, -0.3706, 0.1008, 0.1282, -0.1513],
     'NEU': [-13.2904, 2.0243, -2.8665, 0.7958, -0.6923, -0.506, -0.6722, 2.0207, 0.818, -0.0531, -0.1764, 0.2818, -1.3357, 0.1279, 0.4925, -0.305, 0.0229, -0.2576, -0.8404, 0.7331, 0.9398, 0.75, -0.0598, 0.2509, 0.3134, 0.3626, -0.3183, -0.9274, -0.2958, -0.0877],
@@ -27,8 +32,17 @@ PCA_CENTROIDS = {
     'DIS': [-9.7283, 3.3158, 0.851, 0.4104, -1.5233, -0.6982, -0.6864, 0.6669, -0.7786, 0.1854, -0.3962, 0.2281, -0.5938, 0.107, 0.1094, -0.5999, -0.3996, 0.7719, 0.949, 0.1267, -0.268, -0.7287, -0.4901, 0.2132, -0.2839, 0.5266, 0.3441, 0.4246, 0.039, 0.1226],
 }
 
+from vocal_feature_extractor import (
+    extract_features_from_waveform as extract_ravdess_features_from_waveform,
+)
+
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "carevora_vocal_model.joblib")
+RAVDESS_MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "carevora_vocal_ravdess_model.joblib")
+SINHALA_HYBRID_MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "carevora_vocal_sinhala_model.joblib")
 _VOCAL_MODEL_DATA = None
+_RAVDESS_MODEL_DATA = None
+_SINHALA_HYBRID_MODEL_DATA = None
+
 
 def _load_vocal_model():
     global _VOCAL_MODEL_DATA
@@ -40,206 +54,923 @@ def _load_vocal_model():
     return _VOCAL_MODEL_DATA
 
 
-def analyze_vocal_affect(audio_bytes: bytes = None, simulated_cues: dict = None, features: list = None) -> dict:
-    """
-    Analyzes acoustic speech properties grounded in literature benchmark dimensions (CREMA-D)
-    and classifies emotional affect using the trained Carevora Vocal ML Classifier:
-    - Energy / RMS intensity
-    - Pitch modulation variability
-    - Speech cadence and pause latency
-    - 6-Class Vocal Emotion Classification (ANG, DIS, FEA, HAP, NEU, SAD)
+def _load_ravdess_model():
+    global _RAVDESS_MODEL_DATA
+    if _RAVDESS_MODEL_DATA is None and os.path.exists(RAVDESS_MODEL_PATH):
+        try:
+            _RAVDESS_MODEL_DATA = joblib.load(RAVDESS_MODEL_PATH)
+        except Exception:
+            _RAVDESS_MODEL_DATA = None
+    return _RAVDESS_MODEL_DATA
 
-    NOTE: Non-diagnostic proof-of-concept demonstration classifier.
+
+def _load_sinhala_hybrid_model():
+    global _SINHALA_HYBRID_MODEL_DATA
+    if _SINHALA_HYBRID_MODEL_DATA is None and os.path.exists(SINHALA_HYBRID_MODEL_PATH):
+        try:
+            _SINHALA_HYBRID_MODEL_DATA = joblib.load(SINHALA_HYBRID_MODEL_PATH)
+        except Exception:
+            _SINHALA_HYBRID_MODEL_DATA = None
+    return _SINHALA_HYBRID_MODEL_DATA
+
+
+def _decode_audio_bytes(audio_bytes: bytes) -> tuple[np.ndarray, int, str]:
+    """
+    Decodes RIFF WAV bytes (8/16/32-bit PCM, mono or multi-channel) or raw signed int8 PCM
+    into a normalized mono float64 waveform in [-1.0, 1.0].
+    """
+    if len(audio_bytes) >= 12 and audio_bytes[:4] == b"RIFF" and audio_bytes[8:12] == b"WAVE":
+        with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+            n_channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            sample_rate = wf.getframerate() or 16000
+            n_frames = wf.getnframes()
+            raw = wf.readframes(n_frames)
+
+        if sampwidth == 1:
+            arr = (np.frombuffer(raw, dtype=np.uint8).astype(np.float64) - 128.0) / 128.0
+        elif sampwidth == 2:
+            arr = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+        elif sampwidth == 4:
+            arr = np.frombuffer(raw, dtype="<i4").astype(np.float64) / 2147483648.0
+        else:
+            raise ValueError(f"Unsupported WAV sample width: {sampwidth} bytes")
+
+        if n_channels > 1:
+            usable_len = (len(arr) // n_channels) * n_channels
+            arr = arr[:usable_len].reshape(-1, n_channels).mean(axis=1)
+
+        return np.clip(arr, -1.0, 1.0), int(sample_rate), "wav_pcm"
+
+    # Raw PCM fallback (e.g., raw int8 buffers in legacy test fixtures)
+    samples = np.frombuffer(audio_bytes[:min(len(audio_bytes), 16000 * 30)], dtype=np.int8).astype(np.float64) / 128.0
+    return np.clip(samples, -1.0, 1.0), 16000, "raw_pcm"
+
+
+def _estimate_pitch_autocorr(frame: np.ndarray, sample_rate: int) -> tuple[float, float]:
+    """Normalized autocorrelation F0 estimation (75-420 Hz) with subharmonic octave guard."""
+    n = len(frame)
+    if n < 32:
+        return 0.0, 0.0
+
+    centered = frame - float(np.mean(frame))
+    rms = float(np.sqrt(np.mean(centered * centered)))
+    if rms <= 0.0015:
+        return 0.0, 0.0
+
+    min_lag = max(2, int(math.floor(sample_rate / 420.0)))
+    max_lag = min(n // 2, int(math.ceil(sample_rate / 75.0)))
+    if max_lag <= min_lag:
+        return 0.0, 0.0
+
+    corr = np.zeros(max_lag + 1, dtype=np.float64)
+    for lag in range(min_lag, max_lag + 1):
+        a = centered[:n - lag]
+        b = centered[lag:]
+        denom = float(np.sqrt(np.dot(a, a) * np.dot(b, b)))
+        if denom > 1e-12:
+            corr[lag] = float(np.dot(a, b)) / denom
+
+    global_max = float(np.max(corr[min_lag:max_lag + 1]))
+    if global_max <= 0.20:
+        return 0.0, float(np.clip(global_max, 0.0, 1.0))
+
+    threshold = global_max * 0.85
+    best_lag = min_lag
+    found_peak = False
+    for lag in range(min_lag + 1, max_lag):
+        if corr[lag] >= threshold and corr[lag] >= corr[lag - 1] and corr[lag] >= corr[lag + 1]:
+            best_lag = lag
+            found_peak = True
+            break
+    if not found_peak:
+        best_lag = min_lag + int(np.argmax(corr[min_lag:max_lag + 1]))
+
+    f0_hz = float(sample_rate) / float(best_lag)
+    return f0_hz, float(np.clip(global_max, 0.0, 1.0))
+
+
+def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int) -> dict:
+    """
+    Extracts short-time frame-level DSP metrics and aggregates temporal prosody features:
+    RMS, adaptive noise floor, SNR, ZCR, F0 (Hz, CV, jitter, slope), harmonicity,
+    spectral centroid, spectral flatness, and voiced burst rate / duration.
+    """
+    if samples is None or len(samples) < 64 or sample_rate <= 0:
+        return {
+            "duration_sec": 0.0,
+            "voiced_duration_sec": 0.0,
+            "voiced_ratio": 0.0,
+            "pause_ratio": 1.0,
+            "rms_mean": 0.0,
+            "rms_cv": 0.0,
+            "noise_floor_rms": 0.004,
+            "snr_ratio": 0.0,
+            "zcr_mean": 0.0,
+            "f0_mean_hz": 0.0,
+            "f0_std_hz": 0.0,
+            "f0_cv": 0.0,
+            "f0_jitter": 0.0,
+            "f0_slope_hz_per_sec": 0.0,
+            "harmonicity_mean": 0.0,
+            "spectral_centroid_mean_hz": 0.0,
+            "spectral_flatness_mean": 1.0,
+            "high_freq_ratio_mean": 0.0,
+            "burst_count": 0,
+            "burst_rate_hz": 0.0,
+            "mean_burst_duration_ms": 0.0,
+            "envelope_modulation": 0.0,
+            "usable_audio": False,
+            "has_non_zero_signal": False,
+        }
+
+    win_len = max(256, int(round(sample_rate * 0.032)))
+    hop_len = max(128, int(round(sample_rate * 0.016)))
+    hop_sec = hop_len / float(sample_rate)
+
+    if len(samples) < win_len:
+        padded = np.zeros(win_len, dtype=np.float64)
+        padded[:len(samples)] = samples
+        frame_starts = [0]
+        src_samples = padded
+    else:
+        frame_starts = list(range(0, len(samples) - win_len + 1, hop_len))
+        src_samples = samples
+
+    fft_len = 512 if win_len <= 512 else 1024
+    freqs = np.fft.rfftfreq(fft_len, d=1.0 / sample_rate)
+    band_mask = (freqs >= 75.0) & (freqs <= min(6000.0, sample_rate * 0.48))
+    high_mask = band_mask & (freqs >= 1500.0)
+    band_freqs = freqs[band_mask]
+
+    frames = []
+    for start in frame_starts:
+        frame = src_samples[start:start + win_len]
+        ts = start / float(sample_rate)
+        rms = float(np.sqrt(np.mean(frame * frame)))
+        if len(frame) > 1:
+            signs = frame >= 0
+            zcr = float(np.sum(signs[1:] != signs[:-1])) / float(len(frame) - 1)
+        else:
+            zcr = 0.0
+
+        f0_hz, harm = _estimate_pitch_autocorr(frame, sample_rate)
+
+        windowed = frame * np.hanning(len(frame))
+        spec = np.fft.rfft(windowed, n=fft_len)
+        power = (np.abs(spec) ** 2) + 1e-12
+        band_pow = power[band_mask]
+        total_pow = float(np.sum(band_pow))
+        if total_pow > 1e-10 and len(band_pow) > 0:
+            band_mag = np.sqrt(band_pow)
+            centroid = float(np.sum(band_freqs * band_mag) / max(float(np.sum(band_mag)), 1e-12))
+            geo_mean = float(np.exp(np.mean(np.log(band_pow))))
+            arith_mean = float(np.mean(band_pow))
+            flatness = float(np.clip(geo_mean / max(arith_mean, 1e-12), 0.0, 1.0))
+            high_ratio = float(np.clip(np.sum(power[high_mask]) / total_pow, 0.0, 1.0))
+        else:
+            centroid = 0.0
+            flatness = 1.0
+            high_ratio = 0.0
+
+        frames.append({
+            "ts": ts,
+            "rms": rms,
+            "zcr": zcr,
+            "f0": f0_hz,
+            "harm": harm,
+            "centroid": centroid,
+            "flatness": flatness,
+            "high_ratio": high_ratio,
+        })
+
+    rms_vals = np.array([f["rms"] for f in frames], dtype=np.float64)
+    has_non_zero = bool(np.any(rms_vals > 0.0005))
+    if not has_non_zero:
+        return {
+            "duration_sec": round(len(samples) / float(sample_rate), 3),
+            "voiced_duration_sec": 0.0,
+            "voiced_ratio": 0.0,
+            "pause_ratio": 1.0,
+            "rms_mean": 0.0,
+            "rms_cv": 0.0,
+            "noise_floor_rms": 0.004,
+            "snr_ratio": 0.0,
+            "zcr_mean": 0.0,
+            "f0_mean_hz": 0.0,
+            "f0_std_hz": 0.0,
+            "f0_cv": 0.0,
+            "f0_jitter": 0.0,
+            "f0_slope_hz_per_sec": 0.0,
+            "harmonicity_mean": 0.0,
+            "spectral_centroid_mean_hz": 0.0,
+            "spectral_flatness_mean": 1.0,
+            "high_freq_ratio_mean": 0.0,
+            "burst_count": 0,
+            "burst_rate_hz": 0.0,
+            "mean_burst_duration_ms": 0.0,
+            "envelope_modulation": 0.0,
+            "usable_audio": False,
+            "has_non_zero_signal": False,
+        }
+
+    # Estimate noise floor from quiet or flat-noise frames so continuous speech does not skew VAD,
+    # while remaining sensitive enough for quiet laptop microphones and soft calm speakers.
+    quiet_or_flat = [f["rms"] for f in frames if f["flatness"] > 0.55 or f["rms"] <= 0.015]
+    if quiet_or_flat:
+        est_floor = max(0.0008, float(np.percentile(quiet_or_flat, 25)))
+    else:
+        est_floor = max(0.0008, min(0.006, float(np.percentile(rms_vals, 10)) * 0.4))
+    active_rms_thresh = max(0.0020, est_floor * 2.0)
+
+    voiced_flags = []
+    voiced_frames = []
+    for f in frames:
+        is_voiced = (f["rms"] >= active_rms_thresh) and (f["harm"] >= 0.30 or f["flatness"] <= 0.52)
+        voiced_flags.append(is_voiced)
+        if is_voiced:
+            voiced_frames.append(f)
+
+    total_duration = max(len(samples) / float(sample_rate), hop_sec * len(frames))
+    voiced_duration = len(voiced_frames) * hop_sec
+    voiced_ratio = len(voiced_frames) / float(len(frames))
+    pause_ratio = 1.0 - voiced_ratio
+
+    if not voiced_frames:
+        return {
+            "duration_sec": round(total_duration, 3),
+            "voiced_duration_sec": 0.0,
+            "voiced_ratio": 0.0,
+            "pause_ratio": 1.0,
+            "rms_mean": round(float(np.median(rms_vals)), 5),
+            "rms_cv": 0.0,
+            "noise_floor_rms": round(est_floor, 5),
+            "snr_ratio": round(float(np.max(rms_vals)) / est_floor, 2),
+            "zcr_mean": round(float(np.mean([f["zcr"] for f in frames])), 4),
+            "f0_mean_hz": 0.0,
+            "f0_std_hz": 0.0,
+            "f0_cv": 0.0,
+            "f0_jitter": 0.0,
+            "f0_slope_hz_per_sec": 0.0,
+            "harmonicity_mean": round(float(np.mean([f["harm"] for f in frames])), 3),
+            "spectral_centroid_mean_hz": 0.0,
+            "spectral_flatness_mean": round(float(np.mean([f["flatness"] for f in frames])), 3),
+            "high_freq_ratio_mean": 0.0,
+            "burst_count": 0,
+            "burst_rate_hz": 0.0,
+            "mean_burst_duration_ms": 0.0,
+            "envelope_modulation": 0.0,
+            "usable_audio": False,
+            "has_non_zero_signal": True,
+        }
+
+    v_rms = np.array([f["rms"] for f in voiced_frames], dtype=np.float64)
+    rms_mean = float(np.mean(v_rms))
+    rms_cv = float(np.std(v_rms) / rms_mean) if rms_mean > 1e-6 else 0.0
+    zcr_arr = np.array([f["zcr"] for f in voiced_frames], dtype=np.float64)
+    zcr_mean = float(np.mean(zcr_arr))
+    zcr_std = float(np.std(zcr_arr))
+    harm_mean = float(np.mean([f["harm"] for f in voiced_frames]))
+    centroid_mean = float(np.mean([f["centroid"] for f in voiced_frames]))
+    flatness_mean = float(np.mean([f["flatness"] for f in voiced_frames]))
+    high_ratio_mean = float(np.mean([f["high_ratio"] for f in voiced_frames]))
+
+    pitched = [f for f in voiced_frames if 75.0 <= f["f0"] <= 420.0]
+    f0_mean = f0_std = f0_cv = f0_jitter = f0_slope = 0.0
+    if pitched:
+        f0_arr = np.array([f["f0"] for f in pitched], dtype=np.float64)
+        ts_arr = np.array([f["ts"] for f in pitched], dtype=np.float64)
+        f0_mean = float(np.mean(f0_arr))
+        f0_std = float(np.std(f0_arr))
+        f0_cv = f0_std / f0_mean if f0_mean > 1.0 else 0.0
+        if len(f0_arr) >= 2:
+            # Contiguous-frame median F0 jitter (ignores word pauses & octave flips)
+            jumps = []
+            max_dt = max(0.08, hop_sec * 2.5)
+            for i in range(1, len(pitched)):
+                prev_f, curr_f = pitched[i - 1], pitched[i]
+                if (curr_f["ts"] - prev_f["ts"]) <= max_dt and prev_f["harm"] >= 0.42 and curr_f["harm"] >= 0.42:
+                    ratio = curr_f["f0"] / max(prev_f["f0"], 1.0)
+                    if 0.65 <= ratio <= 1.55:
+                        jumps.append(abs(curr_f["f0"] - prev_f["f0"]) / max(f0_mean, 1.0))
+            f0_jitter = float(np.percentile(jumps, 75)) if jumps else 0.0
+            t_mean = float(np.mean(ts_arr))
+            den = float(np.sum((ts_arr - t_mean) ** 2))
+            if den > 1e-6:
+                f0_slope = float(np.sum((ts_arr - t_mean) * (f0_arr - f0_mean)) / den)
+
+    peak_rms = float(np.max(v_rms))
+    burst_on = max(active_rms_thresh, peak_rms * 0.42)
+    burst_off = max(active_rms_thresh * 0.75, peak_rms * 0.25)
+
+    burst_count = 0
+    in_burst = False
+    cur_start = 0.0
+    burst_durs_ms = []
+    for f, v in zip(frames, voiced_flags):
+        if not in_burst and v and f["rms"] >= burst_on:
+            in_burst = True
+            cur_start = f["ts"]
+            burst_count += 1
+        elif in_burst and ((not v) or f["rms"] < burst_off):
+            in_burst = False
+            burst_durs_ms.append(max(hop_sec * 1000.0, (f["ts"] - cur_start) * 1000.0))
+    if in_burst:
+        burst_durs_ms.append(max(hop_sec * 1000.0, (frames[-1]["ts"] - cur_start + hop_sec) * 1000.0))
+
+    mean_burst_dur_ms = float(np.mean(burst_durs_ms)) if burst_durs_ms else 0.0
+    burst_rate_hz = (burst_count / total_duration) if total_duration > 0.2 else 0.0
+
+    p10 = float(np.percentile(rms_vals, 10))
+    p90 = float(np.percentile(rms_vals, 90))
+    envelope_mod = float(np.clip((p90 - p10) / p90, 0.0, 1.0)) if p90 > 1e-6 else 0.0
+
+    is_stationary_hum = (
+        burst_count <= 1
+        and voiced_ratio > 0.85
+        and rms_cv < 0.06
+        and f0_cv < 0.012
+        and envelope_mod < 0.15
+    )
+
+    usable = (not is_stationary_hum) and (voiced_duration >= 0.45) and (harm_mean >= 0.28) and (flatness_mean <= 0.60)
+
+    return {
+        "duration_sec": round(total_duration, 3),
+        "voiced_duration_sec": round(voiced_duration, 3),
+        "voiced_ratio": round(voiced_ratio, 3),
+        "pause_ratio": round(pause_ratio, 3),
+        "rms_mean": round(rms_mean, 5),
+        "rms_cv": round(rms_cv, 3),
+        "noise_floor_rms": round(est_floor, 5),
+        "snr_ratio": round(rms_mean / est_floor, 2),
+        "zcr_mean": round(zcr_mean, 4),
+        "zcr_std": round(zcr_std, 5),
+        "f0_mean_hz": round(f0_mean, 1),
+        "f0_std_hz": round(f0_std, 1),
+        "f0_cv": round(f0_cv, 4),
+        "f0_jitter": round(f0_jitter, 4),
+        "f0_slope_hz_per_sec": round(f0_slope, 2),
+        "harmonicity_mean": round(harm_mean, 3),
+        "spectral_centroid_mean_hz": round(centroid_mean, 1),
+        "spectral_flatness_mean": round(flatness_mean, 3),
+        "high_freq_ratio_mean": round(high_ratio_mean, 3),
+        "burst_count": int(burst_count),
+        "burst_rate_hz": round(burst_rate_hz, 2),
+        "mean_burst_duration_ms": round(mean_burst_dur_ms, 1),
+        "envelope_modulation": round(envelope_mod, 3),
+        "usable_audio": bool(usable),
+        "has_non_zero_signal": True,
+    }
+
+
+def classify_from_acoustic_features(feats: dict) -> dict:
+    """
+    Classifies measured acoustic features into calibrated supportive emotional indicators.
+    Explicitly returns 'INSUFFICIENT' for silence, stationary noise, or low-evidence signals.
+    """
+    has_non_zero = bool(feats.get("has_non_zero_signal", True))
+    usable = bool(feats.get("usable_audio", False))
+    voiced_dur = float(feats.get("voiced_duration_sec", 0.0) or 0.0)
+    flatness = float(feats.get("spectral_flatness_mean", 1.0) or 1.0)
+    harm = float(feats.get("harmonicity_mean", 0.0) or 0.0)
+
+    if (not has_non_zero) or (not usable) or (voiced_dur < 0.45):
+        reason = (
+            "No active microphone signal detected."
+            if not has_non_zero
+            else (
+                "Background noise without clear vocal periodicity; cannot classify emotion reliably."
+                if (flatness > 0.58 or harm < 0.28)
+                else "Insufficient clear vocal duration to estimate emotion."
+            )
+        )
+        return {
+            "profile": "INSUFFICIENT",
+            "label": "Insufficient Audio" if has_non_zero else "No Audio Input",
+            "score": 0.0,
+            "confidence": 0.0,
+            "is_reliable": False,
+            "is_laughing_pattern": False,
+            "status": "insufficient_audio",
+            "status_note": reason,
+            "probabilities": {"INSUFFICIENT": 1.0},
+        }
+
+    rms_mean = float(feats.get("rms_mean", 0.0) or 0.0)
+    rms_cv = float(feats.get("rms_cv", 0.0) or 0.0)
+    zcr_mean = float(feats.get("zcr_mean", 0.0) or 0.0)
+    f0_cv = float(feats.get("f0_cv", 0.0) or 0.0)
+    f0_jitter = float(feats.get("f0_jitter", 0.0) or 0.0)
+    f0_slope = float(feats.get("f0_slope_hz_per_sec", 0.0) or 0.0)
+    centroid = float(feats.get("spectral_centroid_mean_hz", 0.0) or 0.0)
+    burst_count = int(feats.get("burst_count", 0) or 0)
+    burst_rate = float(feats.get("burst_rate_hz", 0.0) or 0.0)
+    burst_dur_ms = float(feats.get("mean_burst_duration_ms", 0.0) or 0.0)
+    env_mod = float(feats.get("envelope_modulation", 0.0) or 0.0)
+    pause_ratio = float(feats.get("pause_ratio", 0.0) or 0.0)
+
+    happy_s = 0.0
+    sad_s = 0.0
+    calm_s = 0.0
+    anxious_s = 0.0
+
+    is_rhythmic_laughter = (
+        burst_count >= 3
+        and 2.1 <= burst_rate <= 7.0
+        and burst_dur_ms <= 340.0
+        and env_mod >= 0.30
+        and rms_cv >= 0.28
+        and f0_slope > -22.0
+        and centroid >= 380.0
+    )
+    if is_rhythmic_laughter:
+        happy_s += 3.2
+
+    # Animated upbeat speech: strong melodic F0 modulation, bright spectral centroid, low tremor
+    if rms_mean >= 0.032 and f0_cv >= 0.085 and f0_jitter < 0.055 and centroid >= 400.0 and f0_slope >= -10.0:
+        happy_s += 2.2
+    if f0_cv >= 0.105 and rms_mean >= 0.065 and f0_jitter < 0.048 and f0_slope >= -8.0:
+        happy_s += 1.0
+    if f0_slope >= 8.0 and rms_mean >= 0.030:
+        happy_s += 0.9
+
+    # Sad / Crying: quiet low-energy weeping OR heavy slow sobbing with drooping F0 / muted tone
+    if rms_mean < 0.055 and f0_jitter < 0.085 and (f0_slope <= -3.0 or pause_ratio >= 0.28 or f0_cv < 0.09):
+        sad_s += 2.4
+    is_upbeat_bright = f0_cv >= 0.095 and f0_slope > -6.0 and centroid >= 420.0
+    is_tense_tremor = f0_jitter >= 0.055 and centroid >= 440.0 and f0_slope > -18.0
+    if (
+        (not is_rhythmic_laughter)
+        and (not is_upbeat_bright)
+        and (not is_tense_tremor)
+        and burst_rate <= 2.1
+        and (f0_slope <= -10.0 or burst_dur_ms >= 320.0)
+        and (f0_slope <= -10.0 or f0_jitter >= 0.055 or (pause_ratio >= 0.28 and rms_mean < 0.085))
+    ):
+        sad_s += 2.4
+    if f0_slope <= -12.0 and rms_cv > 0.10 and (not is_tense_tremor):
+        sad_s += 1.2
+    if 0.0 < centroid < 460.0 and rms_mean < 0.07:
+        sad_s += 0.7
+
+    # Anxious speech: contiguous pitch tremor / instability & rapid broken bursts
+    if f0_jitter >= 0.085:
+        anxious_s += 2.9
+    elif f0_jitter >= 0.055:
+        anxious_s += 2.3
+    if rms_mean >= 0.045 and f0_cv >= 0.075 and f0_jitter >= 0.055 and not is_rhythmic_laughter:
+        anxious_s += 0.8
+    if centroid >= 420.0 and f0_jitter >= 0.055 and rms_mean >= 0.045 and not is_rhythmic_laughter:
+        anxious_s += 0.7
+    if zcr_mean >= 0.15 and f0_cv >= 0.14 and not is_rhythmic_laughter:
+        anxious_s += 1.0
+    if burst_rate >= 2.0 and f0_jitter >= 0.055 and not is_rhythmic_laughter:
+        anxious_s += 0.9
+
+    # Calm / Relaxed speech: comfortable or soft fluent energy, low pitch jitter, smooth sustained phrases
+    if (
+        (rms_mean >= 0.032 or (rms_mean >= 0.012 and f0_slope > -4.0))
+        and f0_jitter < 0.052
+        and f0_cv <= 0.105
+        and abs(f0_slope) <= 14.0
+        and burst_rate <= 2.2
+        and not is_rhythmic_laughter
+    ):
+        calm_s += 2.6
+    if burst_dur_ms >= 260.0 and rms_cv <= 0.45 and f0_jitter < 0.052 and burst_rate <= 2.2:
+        calm_s += 0.8
+
+    raw = {
+        "HAP": max(happy_s, 0.05),
+        "SAD": max(sad_s, 0.05),
+        "NEU": max(calm_s, 0.05),
+        "FEA": max(anxious_s, 0.05),
+    }
+    temp = 1.15
+    exp_vals = {k: math.exp(v / temp) for k, v in raw.items()}
+    s_exp = sum(exp_vals.values())
+    probs = {k: round(v / s_exp, 3) for k, v in exp_vals.items()}
+
+    ordered = sorted(raw.items(), key=lambda kv: kv[1], reverse=True)
+    top_k, top_v = ordered[0]
+    second_v = ordered[1][1]
+
+    if top_v < 1.2:
+        return {
+            "profile": "INSUFFICIENT",
+            "label": "Unclear / Neutral Tone",
+            "score": 55.0,
+            "confidence": 0.35,
+            "is_reliable": False,
+            "is_laughing_pattern": False,
+            "status": "insufficient_audio",
+            "status_note": "Mixed or brief acoustic cues; supportive estimate has low certainty.",
+            "probabilities": probs,
+        }
+
+    margin = max(0.0, min(4.0, top_v - second_v))
+    dur_bonus = max(0.0, min(1.0, voiced_dur / 2.5)) * 0.14
+    conf = max(0.50, min(0.92, 0.52 + (margin / 4.0) * 0.28 + dur_bonus))
+
+    if top_k == "HAP":
+        label = "Happy (Laughter Detected)" if is_rhythmic_laughter else "Happy"
+        score = float(np.clip(76.0 + conf * 18.0, 74.0, 94.0))
+    elif top_k == "SAD":
+        label = "Sad (Quiet / Low Energy)" if rms_mean < 0.055 else "Sad"
+        score = float(np.clip(42.0 - conf * 18.0, 22.0, 45.0))
+    elif top_k == "FEA":
+        label = "Anxious"
+        score = float(np.clip(54.0 - conf * 16.0, 34.0, 54.0))
+    else:
+        top_k = "NEU"
+        label = "Calm"
+        score = float(np.clip(68.0 + conf * 10.0, 66.0, 80.0))
+
+    return {
+        "profile": top_k,
+        "label": label,
+        "score": round(score, 1),
+        "confidence": round(conf, 2),
+        "is_reliable": True,
+        "is_laughing_pattern": bool(is_rhythmic_laughter and top_k == "HAP"),
+        "status": "success",
+        "status_note": "Estimated from real acoustic prosody features (non-diagnostic).",
+        "probabilities": probs,
+    }
+
+
+def analyze_vocal_affect(
+    audio_bytes: bytes = None,
+    simulated_cues: dict = None,
+    features: list = None,
+    acoustic_features: dict = None,
+) -> dict:
+    """
+    Analyzes vocal acoustic properties from real recorded WAV/PCM audio bytes or
+    measured acoustic DSP features, preserving backward compatibility for legacy
+    PCA-vector or explicit preset-cue inputs without fabricating Calm on empty speech.
     """
     model_data = _load_vocal_model()
+    sinhala_data = _load_sinhala_hybrid_model()
+    ravdess_data = _load_ravdess_model()
+    active_speech_model_data = sinhala_data if (sinhala_data is not None and "model" in sinhala_data) else ravdess_data
     has_real_audio = audio_bytes is not None and len(audio_bytes) > 64
 
-    # 1. Feature extraction
+    # Track explicitly which analysis path ran (Sinhala+RAVDESS ML, RAVDESS ML, DSP prosody, or legacy 30-PCA)
+    extracted_feats = None
+    used_real_dsp = False
+    used_ravdess_ml = False
+    used_sinhala_hybrid_ml = False
+    is_reliable = True
+    status = "success"
+    status_note = ""
+    detected_profile = "INSUFFICIENT"
+    label = "Insufficient Audio"
+    acoustic_score = 0.0
+    confidence = 0.0
+    ml_probabilities = {}
+    pitch_mod = 0.0
+    rhythm_calmness = 0.0
+
+    # 1. Path A: Real Audio Waveform Bytes (WAV or Raw PCM)
     if has_real_audio:
         try:
-            # 16-bit PCM or raw byte energy estimation
-            audio_samples = np.frombuffer(audio_bytes[:min(len(audio_bytes), 16000)], dtype=np.int8)
-            rms = float(np.sqrt(np.mean(np.square(audio_samples.astype(float)))))
-            energy_norm = float(np.clip(rms / 40.0, 0.2, 0.95))
+            samples, sample_rate, encoding_kind = _decode_audio_bytes(audio_bytes)
+            extracted_feats = extract_acoustic_summary_from_waveform(samples, sample_rate)
+            cls_res = classify_from_acoustic_features(extracted_feats)
+            used_real_dsp = True
 
-            # Approximate pitch & rhythm variability from zero-crossing rate
-            zero_crossings = np.sum(np.diff(np.sign(audio_samples)) != 0) / max(len(audio_samples), 1)
-            pitch_mod = float(np.clip(zero_crossings * 4.0, 0.25, 0.95))
-            rhythm_calmness = float(np.clip(energy_norm * 0.5 + 0.3, 0.30, 0.90))
+            # Use trained bilingual Sinhala+RAVDESS real-audio ML classifier when signal passes VAD/noise gate,
+            # is real vocal acoustics (not pure narrowband synthetic oscillator tests), and isn't
+            # a non-verbal staccato laughter burst (absent from read-speech corpora).
+            can_run_speech_ml = (
+                active_speech_model_data is not None
+                and "model" in active_speech_model_data
+                and extracted_feats.get("usable_audio", False)
+                and (
+                    float(extracted_feats.get("zcr_std", 0.0)) >= 0.008
+                    or float(extracted_feats.get("spectral_flatness_mean", 0.0)) >= 0.004
+                )
+                and not cls_res.get("is_laughing_pattern", False)
+            )
+            speech_res = extract_ravdess_features_from_waveform(samples, sample_rate) if can_run_speech_ml else None
 
-            acoustic_score = (pitch_mod * 0.45 + rhythm_calmness * 0.55) * 100.0
-            acoustic_score = float(np.clip(acoustic_score, 30.0, 95.0))
-            confidence = 0.85 if model_data else 0.75
+            if speech_res is not None:
+                feat_vec, _ = speech_res
+                pipe = active_speech_model_data["model"]
+                classes = list(active_speech_model_data.get("classes", pipe.classes_))
+                probs = pipe.predict_proba(feat_vec.reshape(1, -1))[0]
+                ml_probabilities = {str(cls): round(float(p), 4) for cls, p in zip(classes, probs)}
+                sorted_idx = np.argsort(probs)[::-1]
+                best_idx = int(sorted_idx[0])
+                second_idx = int(sorted_idx[1]) if len(sorted_idx) > 1 else best_idx
+                top_prob = float(probs[best_idx])
+                margin = top_prob - float(probs[second_idx])
+                best_cls = str(classes[best_idx])
+
+                used_ravdess_ml = True
+                used_sinhala_hybrid_ml = (active_speech_model_data is sinhala_data)
+                if top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8:
+                    detected_profile = "INSUFFICIENT"
+                    label = "Uncertain / Brief Tone"
+                    acoustic_score = 55.0
+                    confidence = round(top_prob, 2)
+                    is_reliable = False
+                    status = "insufficient_audio"
+                    status_note = "Brief or ambiguous speech prosody; continue speaking clearly for a confident estimate."
+                else:
+                    detected_profile = best_cls
+                    base_label = ACOUSTIC_PROFILES.get(best_cls, {"label": best_cls})["label"]
+                    label = (
+                        f"{base_label} (Quiet / Low Energy)"
+                        if (best_cls == "SAD" and float(extracted_feats.get("rms_mean", 0.0)) < 0.035)
+                        else base_label
+                    )
+                    weighted_valence = sum(
+                        ml_probabilities.get(c, 0.0) * ACOUSTIC_PROFILES.get(c, {}).get("valence", 0.5)
+                        for c in classes
+                    )
+                    acoustic_score = float(np.clip(weighted_valence * 100.0, 22.0, 95.0))
+                    confidence = round(float(np.clip(top_prob, 0.20, 0.98)), 2)
+                    is_reliable = True
+                    status = "success"
+                    status_note = (
+                        f"Predicted by CAREVORA Bilingual Sinhala+RAVDESS Classifier "
+                        f"({active_speech_model_data.get('selected_algorithm', 'Bilingual_SoftVoting_Ensemble')})."
+                        if used_sinhala_hybrid_ml
+                        else f"Predicted by CAREVORA RAVDESS Speech Classifier ({active_speech_model_data.get('selected_algorithm', 'SVM_RBF_Calibrated')})."
+                    )
+            else:
+                detected_profile = cls_res["profile"]
+                label = cls_res["label"]
+                acoustic_score = cls_res["score"]
+                confidence = cls_res["confidence"]
+                is_reliable = cls_res["is_reliable"]
+                status = cls_res["status"]
+                status_note = cls_res["status_note"]
+                ml_probabilities = cls_res["probabilities"]
+
+            pitch_mod = round(float(np.clip(extracted_feats["f0_cv"] * 4.5 + extracted_feats["harmonicity_mean"] * 0.35, 0.0, 0.98)), 2) if extracted_feats["usable_audio"] else 0.0
+            rhythm_calmness = round(float(np.clip(1.0 - min(extracted_feats["burst_rate_hz"] / 6.0, 0.8), 0.15, 0.95)), 2) if extracted_feats["usable_audio"] else 0.0
             source = "Acoustic Feature Extraction from Recorded Audio"
         except Exception as e:
-            pitch_mod = 0.65
-            rhythm_calmness = 0.65
-            acoustic_score = 65.0
-            confidence = 0.50
-            source = f"Fallback Acoustic Parsing (Error: {e})"
-    elif simulated_cues:
-        spoken_text = str(simulated_cues.get('spoken_text', '')).lower().strip()
-        target_cue = 'NEU'
+            return {
+                "modality": "Vocal Acoustic Analysis",
+                "method": "Rule-Based Acoustic Feature Extraction & Signal Validation",
+                "data_source": f"Audio Decoding Failed ({e})",
+                "status": "error",
+                "usable_audio": False,
+                "is_reliable": False,
+                "acoustic_profile": "INSUFFICIENT",
+                "profile_label": "Audio Error",
+                "vocal_wellness_score": 0.0,
+                "confidence": 0.0,
+                "probabilities": {"INSUFFICIENT": 1.0},
+                "metrics": {"pitch_modulation": 0.0, "cadence_stability": 0.0, "valence_estimate": 0.5},
+                "model_evaluation": {
+                    "model_available": model_data is not None,
+                    "used_synthetic_pca_model": False,
+                    "limitation_note": "Could not decode uploaded audio stream.",
+                },
+                "clinical_disclaimer": "Non-diagnostic acoustic observation only; audio decoding error occurred.",
+            }
+
+    # 2. Path B: Real Browser/Client Measured DSP Acoustic Features
+    elif acoustic_features and isinstance(acoustic_features, dict):
+        extracted_feats = dict(acoustic_features)
+        cls_res = classify_from_acoustic_features(extracted_feats)
+        used_real_dsp = True
+
+        detected_profile = cls_res["profile"]
+        label = cls_res["label"]
+        acoustic_score = cls_res["score"]
+        confidence = cls_res["confidence"]
+        is_reliable = cls_res["is_reliable"]
+        status = cls_res["status"]
+        status_note = cls_res["status_note"]
+        ml_probabilities = cls_res["probabilities"]
+
+        f0_cv_v = float(extracted_feats.get("f0_cv", 0.0) or 0.0)
+        harm_v = float(extracted_feats.get("harmonicity_mean", 0.0) or 0.0)
+        burst_v = float(extracted_feats.get("burst_rate_hz", 0.0) or 0.0)
+        pitch_mod = round(float(np.clip(f0_cv_v * 4.5 + harm_v * 0.35, 0.0, 0.98)), 2) if is_reliable else 0.0
+        rhythm_calmness = round(float(np.clip(1.0 - min(burst_v / 6.0, 0.8), 0.15, 0.95)), 2) if is_reliable else 0.0
+        source = "Client-Measured Multi-Feature Acoustic Prosody"
+
+    # 3. Path C: Explicit 30-dim PCA vector OR explicit preset/RALPA simulation cues
+    elif (features and len(features) == 30) or (simulated_cues and isinstance(simulated_cues, dict) and (simulated_cues.get("spoken_text") or "pc1" in simulated_cues or "pitch_modulation" in simulated_cues)):
+        spoken_text = str((simulated_cues or {}).get("spoken_text", "")).lower().strip()
+        target_cue = None
+        default_pitch = 0.65
+        default_rhythm = 0.60
+
         if spoken_text:
-            import re
-            words = set(re.findall(r'[\w\u0d80-\u0dff]+', spoken_text.lower()))
+            words = set(re.findall(r"[\w\u0d80-\u0dff]+", spoken_text.lower()))
+
             def has_match(kw_list):
                 for kw in kw_list:
                     kw_lower = kw.lower()
-                    if ' ' in kw_lower:
+                    if " " in kw_lower:
                         if kw_lower in spoken_text:
                             return True
-                    else:
-                        if kw_lower in words:
-                            return True
+                    elif kw_lower in words:
+                        return True
                 return False
 
-            if has_match(['happy', 'good', 'great', 'fine', 'peace', 'joy', 'wonderful', 'smile', 'cheerful', 'grateful', 'blessed', 'love', 'hondin', 'hodin', 'hari', 'hare', 'sathutu', 'sathutin', 'yes', 'ow', 'sukha', 'prithi', 'හොඳින්', 'හොඳයි', 'සතුටින්', 'සතුටුයි', 'සැනසීමක්', 'සැනසිලිදායකයි', 'සුවෙන්', 'ඔව්', 'හරියටම', 'ප්‍රීති', 'හරි', 'සුවයි']):
-                target_cue = 'HAP'
-                default_pitch = 0.85
-                default_rhythm = 0.78
-                confidence = 0.89
-            elif has_match(['sad', 'lonely', 'alone', 'cry', 'crying', 'tired', 'bad', 'pain', 'hopeless', 'depressed', 'grief', 'duk', 'dukai', 'paalu', 'kamak na', 'amarui', 'na', 'ne', 'nehe', 'naha', 'epa', 'epaa', 'aul', 'thanikama', 'දුකයි', 'දුක', 'පාළුයි', 'පාළු', 'තනිකම', 'තනියම', 'අමාරුයි', 'අමාරු', 'එපා', 'අවුල්', 'නෑ', 'නැහැ', 'නැත', 'කමක් නෑ', 'අසනීපයි', 'වේදනයි', 'බැහැ', 'බෑ']):
-                target_cue = 'SAD'
-                default_pitch = 0.35
-                default_rhythm = 0.38
-                confidence = 0.88
-            elif has_match(['angry', 'hate', 'shout', 'rude', 'mad', 'annoyed', 'furious', 'taraha', 'tarahai', 'kenthara', 'තරහයි', 'කේන්තියි', 'තරහ', 'කේන්ති', 'එපා වෙනවා']):
-                target_cue = 'ANG'
-                default_pitch = 0.90
-                default_rhythm = 0.88
-                confidence = 0.86
-            elif has_match(['confused', 'puzzled', 'dont know', 'what happened', 'wonder', 'මොකක්ද', 'මොකද', 'ඇයි', 'ඇයි මෙහෙම', 'තේරෙන්නෙ නෑ', 'තේරෙන්නේ නෑ', 'අවුල්', 'කරදර', 'කරදරයි', 'ජූල්', 'සෑම', 'මිනිස්සු']):
-                target_cue = 'DIS'
-                default_pitch = 0.55
-                default_rhythm = 0.45
-                confidence = 0.84
-            elif has_match(['fear', 'scared', 'worry', 'worried', 'nervous', 'anxious', 'panic', 'afraid', 'baya', 'bayai', 'sanka', 'බයයි', 'බය', 'බිය', 'බියයි', 'භයයි', 'කලබලයි', 'ගැහෙනවා', 'සැකයි']):
-                target_cue = 'FEA'
-                default_pitch = 0.75
-                default_rhythm = 0.82
-                confidence = 0.85
-            elif has_match(['disgust', 'nasty', 'gross', 'repulsed', 'tired of this']):
-                target_cue = 'DIS'
-                default_pitch = 0.50
-                default_rhythm = 0.45
-                confidence = 0.82
+            if has_match(["happy", "good", "great", "fine", "peace", "joy", "wonderful", "smile", "cheerful", "grateful", "blessed", "love", "hondin", "hodin", "hari", "sathutu", "sathutin", "yes", "ow", "හොඳින්", "හොඳයි", "සතුටින්", "සතුටුයි", "සැනසීමක්", "සුවෙන්", "ඔව්"]):
+                target_cue, default_pitch, default_rhythm, confidence = "HAP", 0.85, 0.78, 0.86
+            elif has_match(["sad", "lonely", "alone", "cry", "crying", "tired", "bad", "pain", "hopeless", "depressed", "grief", "duk", "dukai", "paalu", "amarui", "thanikama", "දුකයි", "දුක", "පාළුයි", "පාළු", "තනිකම", "තනියම", "අමාරුයි"]):
+                target_cue, default_pitch, default_rhythm, confidence = "SAD", 0.35, 0.38, 0.85
+            elif has_match(["angry", "hate", "shout", "mad", "annoyed", "furious", "taraha", "tarahai", "තරහයි", "කේන්තියි"]):
+                target_cue, default_pitch, default_rhythm, confidence = "ANG", 0.90, 0.88, 0.84
+            elif has_match(["confused", "puzzled", "dont know", "what happened", "තේරෙන්නෙ නෑ", "තේරෙන්නේ නෑ", "කරදරයි"]):
+                target_cue, default_pitch, default_rhythm, confidence = "DIS", 0.55, 0.45, 0.82
+            elif has_match(["fear", "scared", "worry", "worried", "nervous", "anxious", "panic", "afraid", "baya", "bayai", "බයයි", "බියයි", "කලබලයි"]):
+                target_cue, default_pitch, default_rhythm, confidence = "FEA", 0.75, 0.82, 0.83
             else:
-                p_in = float(simulated_cues.get('pitch_modulation', 0.60))
-                if p_in >= 0.82:
-                    target_cue = 'ANG'
-                    default_pitch = 0.88
-                    default_rhythm = 0.85
-                    confidence = 0.82
-                elif p_in <= 0.42:
-                    target_cue = 'SAD'
-                    default_pitch = 0.35
-                    default_rhythm = 0.38
-                    confidence = 0.80
-                else:
-                    target_cue = 'NEU'
-                    default_pitch = 0.65
-                    default_rhythm = 0.60
-                    confidence = 0.78
+                target_cue, default_pitch, default_rhythm, confidence = "NEU", 0.65, 0.60, 0.70
+
+            pitch_mod = float((simulated_cues or {}).get("pitch_modulation", default_pitch))
+            rhythm_calmness = float((simulated_cues or {}).get("rhythm_calmness", default_rhythm))
+            acoustic_score = float(np.clip((pitch_mod * 0.45 + rhythm_calmness * 0.55) * 100.0, 30.0, 95.0))
+            source = f"Preset/Transcript Text Cue ('{spoken_text[:30]}')"
+        elif features and len(features) == 30 or (simulated_cues and "pc1" in simulated_cues):
+            source = "30-Dim Synthetic PCA Feature Vector"
+            pitch_mod = float((simulated_cues or {}).get("pitch_modulation", 0.65))
+            rhythm_calmness = float((simulated_cues or {}).get("rhythm_calmness", 0.60))
         else:
-            p_in = float(simulated_cues.get('pitch_modulation', 0.60))
+            # Explicit legacy pitch_modulation-only caller (e.g. RALPA test fixtures)
+            p_in = float(simulated_cues.get("pitch_modulation", 0.60))
             if p_in >= 0.82:
-                target_cue = 'ANG'
-                default_pitch = 0.88
-                default_rhythm = 0.85
-                confidence = 0.80
+                target_cue = "ANG"
             elif p_in <= 0.42:
-                target_cue = 'SAD'
-                default_pitch = 0.35
-                default_rhythm = 0.38
-                confidence = 0.78
+                target_cue = "SAD"
             else:
-                target_cue = 'NEU'
-                default_pitch = 0.65
-                default_rhythm = 0.60
-                confidence = 0.75
+                target_cue = "NEU"
+            pitch_mod = p_in
+            rhythm_calmness = float(simulated_cues.get("rhythm_calmness", 0.60))
+            acoustic_score = float(np.clip((pitch_mod * 0.45 + rhythm_calmness * 0.55) * 100.0, 30.0, 95.0))
+            confidence = 0.68
+            source = "Legacy Numeric Vocal Cues"
 
-        pitch_mod = float(simulated_cues.get('pitch_modulation', default_pitch))
-        rhythm_calmness = float(simulated_cues.get('rhythm_calmness', default_rhythm))
-        acoustic_score = (pitch_mod * 0.45 + rhythm_calmness * 0.55) * 100.0
-        acoustic_score = float(np.clip(acoustic_score, 30.0, 95.0))
-        source = f"Acoustic Cues & Spoken Text Analysis ('{spoken_text[:30]}')" if spoken_text else "Simulated Acoustic Cues (Demo Mode)"
+        # Use trained synthetic PCA model ONLY when real 30-dim PCA vector was passed
+        if model_data and "model" in model_data and ((features and len(features) == 30) or (simulated_cues and "pc1" in simulated_cues)):
+            try:
+                pipeline = model_data["model"]
+                classes = model_data.get("classes", ["ANG", "DIS", "FEA", "HAP", "NEU", "SAD"])
+                if features and len(features) == 30:
+                    feat_vec = np.array(features, dtype=float).reshape(1, -1)
+                else:
+                    feat_vec = np.array([float(simulated_cues.get(f"pc{i+1}", 0.0)) for i in range(30)], dtype=float).reshape(1, -1)
+                probs = pipeline.predict_proba(feat_vec)[0]
+                ml_probabilities = {cls: round(float(p), 4) for cls, p in zip(classes, probs)}
+                best_idx = int(np.argmax(probs))
+                detected_profile = classes[best_idx]
+                weighted_valence = sum(
+                    ml_probabilities.get(cls, 0.0) * ACOUSTIC_PROFILES.get(cls, {}).get("valence", 0.5)
+                    for cls in classes
+                )
+                acoustic_score = float(np.clip(weighted_valence * 100.0, 25.0, 96.0))
+                confidence = float(np.clip(probs[best_idx], 0.55, 0.99))
+            except Exception:
+                detected_profile = target_cue or "NEU"
+        else:
+            detected_profile = target_cue or "NEU"
+            ml_probabilities = {detected_profile: round(confidence, 3)}
+
+        label = ACOUSTIC_PROFILES.get(detected_profile, ACOUSTIC_PROFILES["NEU"])["label"]
+        status_note = "Note: Preset text cue used (no live microphone waveform provided)."
+
+    # 4. Path D: Empty / No Audio / Empty spoken_text -> Do NOT fabricate Calm (75%)!
     else:
-        # Default neutral baseline
-        target_cue = 'NEU'
-        pitch_mod = 0.60
-        rhythm_calmness = 0.60
-        acoustic_score = 60.0
-        confidence = 0.50
-        source = "Default Neutral Baseline (No Audio Stream Provided)"
+        return {
+            "modality": "Vocal Acoustic Analysis",
+            "method": "Rule-Based Acoustic Feature Extraction & Signal Validation",
+            "grounding_dataset": "Real-time DSP Prosody Norms (Non-Diagnostic)",
+            "data_source": "No Audio Signal Provided",
+            "status": "insufficient_audio",
+            "usable_audio": False,
+            "is_reliable": False,
+            "acoustic_profile": "INSUFFICIENT",
+            "profile_label": "Insufficient Audio",
+            "vocal_wellness_score": 0.0,
+            "confidence": 0.0,
+            "probabilities": {"INSUFFICIENT": 1.0},
+            "metrics": {
+                "pitch_modulation": 0.0,
+                "cadence_stability": 0.0,
+                "valence_estimate": 0.5,
+            },
+            "model_evaluation": {
+                "model_available": model_data is not None,
+                "used_synthetic_pca_model": False,
+                "model_name": "Carevora Acoustic Prosody DSP Analyzer",
+                "limitation_note": "No microphone audio or valid speech cues were supplied; refusing to fabricate a Calm baseline.",
+            },
+            "contributing_insight": "Insufficient vocal evidence; record clear speech or vocal sounds to analyze emotion.",
+            "clinical_disclaimer": "Acoustic observation only; not a diagnostic clinical speech classifier.",
+        }
 
-    # 2. Machine Learning Inference if model is available
-    ml_probabilities = {}
-    detected_profile = None
-
-    if model_data and "model" in model_data:
-        try:
-            pipeline = model_data["model"]
-            classes = model_data.get("classes", ['ANG', 'DIS', 'FEA', 'HAP', 'NEU', 'SAD'])
-
-            if features and len(features) == 30:
-                feat_vec = np.array(features, dtype=float).reshape(1, -1)
-            elif simulated_cues and "pc1" in simulated_cues:
-                feat_vec = np.array([float(simulated_cues.get(f"pc{i+1}", 0.0)) for i in range(30)], dtype=float).reshape(1, -1)
-            else:
-                # Ground feature vector in dataset PCA centroids corresponding to observed speech cues
-                centroid = PCA_CENTROIDS.get(target_cue, PCA_CENTROIDS['NEU'])
-                feat_vec = np.array(centroid, dtype=float).reshape(1, -1)
-
-            probs = pipeline.predict_proba(feat_vec)[0]
-            ml_probabilities = {cls: round(float(p), 4) for cls, p in zip(classes, probs)}
-            best_idx = int(np.argmax(probs))
-            detected_profile = classes[best_idx]
-
-            # Adjust acoustic wellness score based on ML probability-weighted valence
-            weighted_valence = sum(
-                ml_probabilities.get(cls, 0.0) * ACOUSTIC_PROFILES.get(cls, {}).get('valence', 0.5)
-                for cls in classes
-            )
-            acoustic_score = float(np.clip(weighted_valence * 100.0, 25.0, 96.0))
-            confidence = float(np.clip(probs[best_idx], 0.65, 0.99))
-        except Exception:
-            detected_profile = None
-
-    # Fallback to rule-based profile if ML inference failed or model absent
-    if not detected_profile:
-        detected_profile = 'HAP' if acoustic_score >= 75.0 else ('NEU' if acoustic_score >= 55.0 else 'SAD')
-
-    profile_info = ACOUSTIC_PROFILES.get(detected_profile, ACOUSTIC_PROFILES['NEU'])
+    profile_info = ACOUSTIC_PROFILES.get(detected_profile, ACOUSTIC_PROFILES["INSUFFICIENT"])
 
     return {
         "modality": "Vocal Acoustic Analysis",
-        "method": "Rule-Based Acoustic Feature Extraction & Trained Vocal ML Classifier",
-        "grounding_dataset": "Carevora Synthetic Vocal Emotion Dataset v1 (CREMA-D Grounded)",
+        "method": (
+            "Bilingual Sinhala+RAVDESS 5-Class Real-Audio Speech Classifier + Acoustic Signal Validation"
+            if used_sinhala_hybrid_ml
+            else (
+                "RAVDESS Real-Audio Speech Emotion Classifier + Acoustic Signal Validation"
+                if used_ravdess_ml
+                else (
+                    "Rule-Based Multi-Feature DSP Acoustic Prosody Extraction"
+                    if used_real_dsp
+                    else "Rule-Based Speech/Cue Evaluation (Non-Waveform Mode)"
+                )
+            )
+        ),
+        "grounding_dataset": (
+            "Carevora Bilingual Sinhala (jithara) + RAVDESS 5-Class Real Audio"
+            if used_sinhala_hybrid_ml
+            else (
+                "RAVDESS Audio-Only Speech Actors 01-24 (Real Audio)"
+                if used_ravdess_ml
+                else (
+                    "Acoustic DSP Signal Features (Rule-Based Prosody)"
+                    if used_real_dsp
+                    else "Carevora Synthetic Vocal Emotion Dataset v1 (CREMA-D PCA Norms)"
+                )
+            )
+        ),
         "data_source": source,
+        "status": status,
+        "usable_audio": bool(is_reliable),
+        "is_reliable": bool(is_reliable),
         "acoustic_profile": detected_profile,
-        "profile_label": profile_info['label'],
-        "vocal_wellness_score": round(acoustic_score, 1),
-        "confidence": round(confidence, 2),
-        "probabilities": ml_probabilities if ml_probabilities else {
-            detected_profile: round(confidence, 2)
-        },
-        "model_evaluation": {
-            "model_available": model_data is not None,
-            "model_name": "Carevora Vocal Affect Classifier",
-            "model_type": "StandardScaler + Calibrated Multiclass Classifier",
-            "accuracy": model_data.get("metrics", {}).get("test_accuracy", 0.9494) if model_data else None,
-            "macro_f1": model_data.get("metrics", {}).get("test_macro_f1", 0.9494) if model_data else None,
-            "trained_classes": model_data.get("classes", list(ACOUSTIC_PROFILES.keys())) if model_data else list(ACOUSTIC_PROFILES.keys())
-        },
+        "profile_label": label,
+        "vocal_wellness_score": round(float(acoustic_score), 1),
+        "confidence": round(float(confidence), 2),
+        "probabilities": ml_probabilities if ml_probabilities else {detected_profile: round(float(confidence), 2)},
         "metrics": {
-            "pitch_modulation": round(pitch_mod, 2),
-            "cadence_stability": round(rhythm_calmness, 2),
-            "valence_estimate": profile_info['valence']
+            "pitch_modulation": round(float(pitch_mod), 2),
+            "cadence_stability": round(float(rhythm_calmness), 2),
+            "valence_estimate": profile_info["valence"],
+        },
+        "acoustic_features": extracted_feats,
+        "model_evaluation": {
+            "model_available": active_speech_model_data is not None if used_real_dsp else (model_data is not None),
+            "used_sinhala_hybrid_model": used_sinhala_hybrid_ml,
+            "used_ravdess_model": used_ravdess_ml,
+            "used_synthetic_pca_model": bool(not used_real_dsp and model_data is not None and features and len(features) == 30),
+            "model_name": (
+                f"Carevora Sinhala+RAVDESS 5-Class Classifier ({active_speech_model_data.get('selected_algorithm', 'Bilingual_SoftVoting_Ensemble')})"
+                if used_sinhala_hybrid_ml
+                else (
+                    f"Carevora RAVDESS Speech Classifier ({active_speech_model_data.get('selected_algorithm', 'SVM_RBF_Calibrated')})"
+                    if used_ravdess_ml
+                    else ("Carevora Acoustic Prosody DSP Analyzer" if used_real_dsp else "Carevora Vocal Affect Classifier")
+                )
+            ),
+            "trained_classes": (
+                active_speech_model_data.get("classes", list(ACOUSTIC_PROFILES.keys()))
+                if used_ravdess_ml and active_speech_model_data
+                else (model_data.get("classes", list(ACOUSTIC_PROFILES.keys())) if model_data else list(ACOUSTIC_PROFILES.keys()))
+            ),
+            "sinhala_held_out_accuracy": (
+                active_speech_model_data.get("sinhala_held_out_metrics", {}).get("accuracy")
+                if used_sinhala_hybrid_ml and active_speech_model_data
+                else None
+            ),
+            "unseen_speaker_ravdess_accuracy": (
+                active_speech_model_data.get("ravdess_unseen_speaker_metrics", {}).get("accuracy")
+                if used_sinhala_hybrid_ml and active_speech_model_data
+                else (
+                    active_speech_model_data.get("held_out_test_metrics", {}).get("test_accuracy")
+                    if used_ravdess_ml and active_speech_model_data
+                    else None
+                )
+            ),
+            "limitation_note": (
+                active_speech_model_data.get("clinical_disclaimer", "")
+                if used_ravdess_ml and active_speech_model_data
+                else (
+                    "Existing carevora_vocal_model.joblib was trained on synthetic 30-dim CREMA-D PCA norms, not raw microphone audio. "
+                    "Non-speech / heuristic path used; treat as supportive, non-diagnostic evidence."
+                )
+            ),
         },
         "contributing_insight": (
-            f"Observed acoustic profile: {profile_info['label']}. "
-            f"Vocal pitch modulation ({round(pitch_mod, 2)}) and steady cadence contribute to affective feature input."
+            status_note
+            if status_note
+            else f"Observed acoustic profile: {label}. Pitch modulation ({round(float(pitch_mod), 2)}) and cadence ({round(float(rhythm_calmness), 2)})."
         ),
-        "clinical_disclaimer": "Trained on synthetic vocal emotion dataset (CREMA-D grounded). Acoustic observation only; not a diagnostic clinical speech classifier."
+        "clinical_disclaimer": (
+            "Supportive observation from real Sinhala + RAVDESS speech acoustics with training-only elderly/mic augmentations; not a clinical diagnosis."
+            if used_sinhala_hybrid_ml
+            else (
+                "Supportive observation from real RAVDESS-trained speech acoustics (acted adult English corpus); not a diagnostic clinical speech classifier."
+                if used_ravdess_ml
+                else "Supportive acoustic observation only (non-diagnostic); not a clinical speech classifier."
+            )
+        ),
     }

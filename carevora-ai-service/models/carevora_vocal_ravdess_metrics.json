@@ -1,0 +1,203 @@
+{
+  "model_name": "Carevora RAVDESS Real-Audio Speech Emotion Classifier",
+  "selected_algorithm": "SVM_RBF_Calibrated",
+  "classes": [
+    "ANG",
+    "DIS",
+    "FEA",
+    "HAP",
+    "NEU",
+    "SAD"
+  ],
+  "cv_comparison": {
+    "LogisticRegression_Balanced": {
+      "cv_mean_accuracy": 0.5202,
+      "cv_mean_macro_f1": 0.5108,
+      "oof_accuracy": 0.5202,
+      "oof_macro_f1": 0.5182
+    },
+    "SVM_RBF_Calibrated": {
+      "cv_mean_accuracy": 0.5712,
+      "cv_mean_macro_f1": 0.5611,
+      "oof_accuracy": 0.5712,
+      "oof_macro_f1": 0.5659
+    },
+    "ExtraTrees_Balanced": {
+      "cv_mean_accuracy": 0.5288,
+      "cv_mean_macro_f1": 0.4933,
+      "oof_accuracy": 0.5288,
+      "oof_macro_f1": 0.4978
+    },
+    "HistGradientBoosting": {
+      "cv_mean_accuracy": 0.5433,
+      "cv_mean_macro_f1": 0.5255,
+      "oof_accuracy": 0.5433,
+      "oof_macro_f1": 0.5315
+    },
+    "MLP_Regularized": {
+      "cv_mean_accuracy": 0.5308,
+      "cv_mean_macro_f1": 0.5198,
+      "oof_accuracy": 0.5308,
+      "oof_macro_f1": 0.5269
+    }
+  },
+  "held_out_test_metrics": {
+    "test_actors": [
+      "21",
+      "22",
+      "23",
+      "24"
+    ],
+    "test_samples": 208,
+    "train_actors": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20"
+    ],
+    "train_samples_clean": 1040,
+    "train_samples_with_aug": 2080,
+    "test_accuracy": 0.5385,
+    "test_balanced_accuracy": 0.526,
+    "test_macro_f1": 0.5206,
+    "test_weighted_f1": 0.534
+  },
+  "confusion_matrix": {
+    "labels": [
+      "ANG",
+      "DIS",
+      "FEA",
+      "HAP",
+      "NEU",
+      "SAD"
+    ],
+    "matrix": [
+      [
+        26,
+        2,
+        3,
+        1,
+        0,
+        0
+      ],
+      [
+        15,
+        11,
+        0,
+        4,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        16,
+        8,
+        3,
+        1
+      ],
+      [
+        4,
+        2,
+        8,
+        11,
+        4,
+        3
+      ],
+      [
+        0,
+        1,
+        0,
+        10,
+        33,
+        4
+      ],
+      [
+        3,
+        6,
+        0,
+        2,
+        6,
+        15
+      ]
+    ]
+  },
+  "classification_report": {
+    "ANG": {
+      "precision": 0.52,
+      "recall": 0.8125,
+      "f1-score": 0.6341463414634146,
+      "support": 32.0
+    },
+    "DIS": {
+      "precision": 0.4583333333333333,
+      "recall": 0.34375,
+      "f1-score": 0.39285714285714285,
+      "support": 32.0
+    },
+    "FEA": {
+      "precision": 0.5925925925925926,
+      "recall": 0.5,
+      "f1-score": 0.5423728813559322,
+      "support": 32.0
+    },
+    "HAP": {
+      "precision": 0.3055555555555556,
+      "recall": 0.34375,
+      "f1-score": 0.3235294117647059,
+      "support": 32.0
+    },
+    "NEU": {
+      "precision": 0.7021276595744681,
+      "recall": 0.6875,
+      "f1-score": 0.6947368421052632,
+      "support": 48.0
+    },
+    "SAD": {
+      "precision": 0.625,
+      "recall": 0.46875,
+      "f1-score": 0.5357142857142857,
+      "support": 32.0
+    },
+    "accuracy": 0.5384615384615384,
+    "macro avg": {
+      "precision": 0.5339348568426582,
+      "recall": 0.5260416666666666,
+      "f1-score": 0.5205594842101241,
+      "support": 208.0
+    },
+    "weighted avg": {
+      "precision": 0.5468727647451052,
+      "recall": 0.5384615384615384,
+      "f1-score": 0.5339577425097501,
+      "support": 208.0
+    }
+  },
+  "dataset_info": {
+    "name": "RAVDESS Audio-Only Speech Actors 01-24",
+    "total_ravdess_files": 1440,
+    "used_files": 1248,
+    "excluded_classes": {
+      "08": "surprised (192 clips excluded to align 6 CAREVORA labels)"
+    },
+    "sample_rate_hz": 16000,
+    "feature_dim": 177,
+    "synthetic": false
+  }
+}
