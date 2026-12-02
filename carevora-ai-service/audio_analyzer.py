@@ -388,6 +388,7 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
     envelope_mod = float(np.clip((p90 - p10) / p90, 0.0, 1.0)) if p90 > 1e-6 else 0.0
 
     snr_val = (rms_mean / est_floor) if est_floor > 1e-8 else 0.0
+    strong_pitched_dur = len([f for f in pitched if f["harm"] >= 0.42]) * hop_sec
     is_stationary_hum = (
         burst_count <= 1
         and voiced_ratio > 0.82
@@ -400,8 +401,10 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
     usable = (
         (not is_stationary_hum)
         and (voiced_duration >= 0.45)
-        and (harm_mean >= 0.28)
-        and (flatness_mean <= 0.60)
+        and (strong_pitched_dur >= 0.20)
+        and (harm_mean >= 0.45)
+        and (flatness_mean <= 0.58)
+        and (zcr_mean <= 0.34)
         and not (burst_count < 2 and snr_val < 5.0 and rms_mean < 0.006)
     )
 
