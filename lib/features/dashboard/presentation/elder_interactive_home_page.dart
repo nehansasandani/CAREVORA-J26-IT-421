@@ -2042,7 +2042,7 @@ class _ElderInteractiveHomePageState
         buttonText: isSinhala ? 'පොත් කියවන්න' : 'Open Library',
         accent: const Color(0xFF7C3AED),
         bgTint: const Color(0xFFFAF5FF),
-        onTap: () => _showReadingLibraryModal(context, isSinhala),
+        onTap: () => context.go('/dashboard/elder-reading'),
       ),
       _buildLeisureCard(
         icon: LucideIcons.palette,
@@ -2546,106 +2546,6 @@ class _ElderInteractiveHomePageState
           ),
         );
       },
-    );
-  }
-
-  void _showReadingLibraryModal(BuildContext context, bool isSinhala) {
-    _speak(
-      isSinhala
-          ? 'පොත් කියවීම: කතා සහ උපදෙස් තෝරාගෙන සවන් දෙන්න.'
-          : 'Reading corner: choose an uplifting story or wellness tip.',
-      isSinhala: isSinhala,
-    );
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('📖', style: TextStyle(fontSize: 24)),
-                const SizedBox(width: 10),
-                Text(
-                  isSinhala
-                      ? 'පොත් කියවීම (නවකතා සහ රසකතා)'
-                      : 'Story & Wisdom Corner',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            ListTile(
-              leading: const Icon(LucideIcons.newspaper, color: AppColors.primary),
-              title: Text(
-                isSinhala
-                    ? 'අද දවසේ ප්‍රධාන පුවත් සහ විස්තර'
-                    : 'Today\'s Inspiring Updates',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing: const Icon(LucideIcons.volume2, color: AppColors.primary),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'අද දවසේ පුවත්: කාලගුණය යහපත් අතර, වැඩිහිටි සුභසාධන වැඩසටහන් ඉතා සාර්ථකව ක්‍රියාත්මක වේ.'
-                      : 'Today\'s positive update: pleasant weather and uplifting community programs are active today.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.bookOpen, color: AppColors.primary),
-              title: Text(
-                isSinhala
-                    ? 'ආදර්ශවත් ජාතක කතා සහ කෙටිකතා'
-                    : 'Moral Stories & Nostalgic Tales',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing: const Icon(LucideIcons.volume2, color: AppColors.primary),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'වණ්ණුපථ ජාතකය: උත්සාහය හා ධෛර්යය තුළින් ඕනෑම අභියෝගයක් ජයගත හැකි අයුරු මෙම කතාවෙන් කියවේ.'
-                      : 'Gentle wisdom story: Patience and steady kindness overcome every challenge step by step.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-            ListTile(
-              leading:
-                  const Icon(LucideIcons.heartPulse, color: Color(0xFF16A34A)),
-              title: Text(
-                isSinhala
-                    ? 'සුවබර දිවියකට නිරෝගී උපදෙස්'
-                    : 'Senior Wellness & Nutrition Tips',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing:
-                  const Icon(LucideIcons.volume2, color: Color(0xFF16A34A)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'සුවදායී උපදෙස: දිනපතා ප්‍රමාණවත් පරිදි ජලය පානය කරන්න. මද ඇවිදීම මනසට හා සිරුරට ගුණදායකය.'
-                      : 'Wellness tip: Stay hydrated through the day and enjoy gentle stretches for energy.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 
