@@ -27,6 +27,7 @@ import '../../features/assessment/presentation/emotional_ralpa_trajectory_page.d
 import '../../features/dashboard/presentation/elder_interactive_home_page.dart';
 import '../../features/dashboard/presentation/elder_meal_experience_page.dart';
 import '../../features/dashboard/presentation/elder_reading_room_page.dart';
+import '../../features/dashboard/presentation/elder_music_lounge_page.dart';
 
 GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -56,6 +57,9 @@ class AppRouter {
       }
       if (state.uri.toString().contains('elder-reading')) {
         return const DashboardShell(child: ElderReadingRoomPage());
+      }
+      if (state.uri.toString().contains('elder-music')) {
+        return const DashboardShell(child: ElderMusicLoungePage());
       }
       return Scaffold(
         body: Center(
@@ -109,6 +113,10 @@ class AppRouter {
           GoRoute(
             path: '/dashboard/elder-reading',
             builder: (context, state) => const ElderReadingRoomPage(),
+          ),
+          GoRoute(
+            path: '/dashboard/elder-music',
+            builder: (context, state) => const ElderMusicLoungePage(),
           ),
           GoRoute(
             path: '/dashboard/residents',

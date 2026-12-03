@@ -2071,11 +2071,11 @@ class _ElderInteractiveHomePageState
         onTap: () {
           _speak(
             isSinhala
-                ? 'සන්සුන් සංගීතය සහ රසවින්දනය ඔබ වෙනුවෙන් විවෘත කළා.'
-                : 'Opening calming music and nature soundscapes.',
+                ? 'සන්සුන් සිංහල ගීත මැදිරිය ඔබ වෙනුවෙන් විවෘත කළා.'
+                : 'Opening Classic Sinhala Music Lounge.',
             isSinhala: isSinhala,
           );
-          _showMusicPlayerModal(context, isSinhala);
+          context.go('/dashboard/elder-music');
         },
       ),
     ];
@@ -2640,87 +2640,6 @@ class _ElderInteractiveHomePageState
                   isSinhala
                       ? 'සරල අත්කම් නිර්මාණ මඟින් ඇඟිලි හා දෑත්වල ක්‍රියාකාරිත්වය ප්‍රබෝධමත් වේ.'
                       : 'Simple crafts keep hands active and bring joy.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showMusicPlayerModal(BuildContext context, bool isSinhala) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('🎧', style: TextStyle(fontSize: 24)),
-                const SizedBox(width: 10),
-                Text(
-                  isSinhala
-                      ? 'සන්සුන් සංගීතය සහ ස්වභාවික නාද'
-                      : 'Calming Music & Nature Sounds',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            ListTile(
-              leading: const Icon(LucideIcons.music, color: Color(0xFF059669)),
-              title: Text(
-                isSinhala
-                    ? 'මනස සන්සුන් කරන මිහිරි තනුව'
-                    : 'Calming Acoustic Melody',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing: const Icon(
-                LucideIcons.playCircle,
-                color: Color(0xFF059669),
-                size: 28,
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'සන්සුන් සංගීතය වාදනය ආරම්භ කළා.'
-                      : 'Playing soothing acoustic melody.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.waves, color: Color(0xFF0284C7)),
-              title: Text(
-                isSinhala
-                    ? 'ගලායන දිය දහරාව සහ කුරුළු නාදය'
-                    : 'Nature Stream & Morning Birds',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing: const Icon(
-                LucideIcons.playCircle,
-                color: Color(0xFF0284C7),
-                size: 28,
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'ස්වභාවික කුරුළු නාදය සහ දිය දහරාව වාදනය ආරම්භ කළා.'
-                      : 'Playing gentle nature stream and morning birds.',
                   isSinhala: isSinhala,
                 );
               },
