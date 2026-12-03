@@ -457,7 +457,9 @@ class DesktopSidebar extends ConsumerWidget {
   }) {
     final isActive = currentRoute == route ||
         (route != '/dashboard' && currentRoute.startsWith(route)) ||
-        (route == '/dashboard/elder-home' && currentRoute == '/dashboard/elder-meal');
+        (route == '/dashboard/elder-home' &&
+            (currentRoute == '/dashboard/elder-meal' ||
+                currentRoute == '/dashboard/elder-reading'));
 
     final effectiveIconColor = _resolveIconColor(icon);
 
