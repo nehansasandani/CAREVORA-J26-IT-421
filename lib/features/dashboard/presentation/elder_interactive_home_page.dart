@@ -2034,6 +2034,7 @@ class _ElderInteractiveHomePageState
       _buildLeisureCard(
         icon: LucideIcons.bookOpenCheck,
         emoji: '📖',
+        imageAsset: 'assets/images/leisure_reading.jpg',
         title: isSinhala ? 'පොත් කියවීම' : 'Story & Wisdom Corner',
         subtitle: isSinhala
             ? 'හිත සැනසෙන කතා, පුවත් සහ ජීවිත උපදෙස්'
@@ -2046,6 +2047,7 @@ class _ElderInteractiveHomePageState
       _buildLeisureCard(
         icon: LucideIcons.palette,
         emoji: '🎨',
+        imageAsset: 'assets/images/leisure_creative.jpg',
         title: isSinhala ? 'නිර්මාණාත්මක විනෝදාංශ' : 'Creative & Garden Joy',
         subtitle: isSinhala
             ? 'චිත්‍ර, මල් වගාව සහ සරල අත්කම් විනෝදය'
@@ -2058,6 +2060,7 @@ class _ElderInteractiveHomePageState
       _buildLeisureCard(
         icon: LucideIcons.headphones,
         emoji: '🎧',
+        imageAsset: 'assets/images/leisure_music.jpg',
         title: isSinhala ? 'සන්සුන් සංගීතය' : 'Calming Soundscapes',
         subtitle: isSinhala
             ? 'මිහිරි තනු සහ ස්වභාවික කුරුළු නාද අසන්න'
@@ -2124,6 +2127,7 @@ class _ElderInteractiveHomePageState
   Widget _buildLeisureCard({
     required IconData icon,
     required String emoji,
+    required String imageAsset,
     required String title,
     required String subtitle,
     required String buttonText,
@@ -2138,93 +2142,144 @@ class _ElderInteractiveHomePageState
         border: Border.all(color: AppColors.border, width: 1.4),
         boxShadow: [
           BoxShadow(
-            color: accent.withValues(alpha: 0.07),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: accent.withValues(alpha: 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(23),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: bgTint,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.22),
+                // Illustrated Header Banner Picture
+                SizedBox(
+                  height: 158,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        imageAsset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: bgTint,
+                          alignment: Alignment.center,
+                          child: Icon(icon, color: accent, size: 42),
                         ),
                       ),
-                      child: Icon(icon, color: accent, size: 25),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
+                      // Subtle bottom gradient blend into card surface
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 44,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.white.withValues(alpha: 0.85),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: bgTint,
-                        borderRadius: BorderRadius.circular(99),
+                      // Floating Icon Pill
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.90),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.25),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon, color: accent, size: 17),
+                              const SizedBox(width: 5),
+                              Text(emoji, style: const TextStyle(fontSize: 15)),
+                            ],
+                          ),
+                        ),
                       ),
-                      child: Text(emoji, style: const TextStyle(fontSize: 18)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.body,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: bgTint,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: accent.withValues(alpha: 0.25)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        buttonText,
-                        style: TextStyle(
-                          fontSize: 13.5,
+                        title,
+                        style: const TextStyle(
+                          fontSize: 17.5,
                           fontWeight: FontWeight.w800,
-                          color: accent,
+                          color: AppColors.navy,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Icon(LucideIcons.arrowRight, size: 15, color: accent),
+                      const SizedBox(height: 5),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.body,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: bgTint,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              buttonText,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(LucideIcons.arrowRight, size: 15, color: accent),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
