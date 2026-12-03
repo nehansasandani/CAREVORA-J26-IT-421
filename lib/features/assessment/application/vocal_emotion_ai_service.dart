@@ -6,7 +6,7 @@ import 'voice_acoustic_analyzer.dart';
 
 class VocalEmotionResult {
   final String acousticProfile; // 'HAP', 'NEU', 'SAD', 'ANG', 'FEA', 'DIS', 'INSUFFICIENT'
-  final String profileLabel; // 'Happy', 'Calm', 'Sad', 'Anxious', 'Insufficient Audio', etc.
+  final String profileLabel; // 'Happy', 'Calm', 'Sad', 'Fear', 'Insufficient Audio', etc.
   final double vocalWellnessScore; // 0 - 100
   final double confidence; // 0.0 - 1.0
   final Map<String, double> probabilities;
@@ -255,12 +255,16 @@ class VocalEmotionAiService {
     }
 
     // 2. Try acoustic_features JSON endpoint if WAV wasn't uploaded
-    if (acousticFeatures != null && acousticFeatures.isNotEmpty) {
+    if (speakerProfile == null &&
+        acousticFeatures != null &&
+        acousticFeatures.isNotEmpty) {
       return evaluateAcousticFeatures(acousticFeatures);
     }
 
     return VocalEmotionResult.insufficientAudio(
-      note: 'No recorded audio or usable acoustic features available.',
+      note: speakerProfile != null
+          ? 'Could not verify the enrolled elder voice. Recorded audio and AI service are required.'
+          : 'No recorded audio or usable acoustic features available.',
     );
   }
 
@@ -418,7 +422,7 @@ class VocalEmotionAiService {
       case 'ANG':
         return 'Angry';
       case 'FEA':
-        return 'Anxious';
+        return 'Fear';
       case 'DIS':
         return 'Confused';
       case 'NEU':
@@ -512,7 +516,7 @@ class VocalEmotionAiService {
     if (feaHits > 0) {
       return const VocalEmotionResult(
         acousticProfile: 'FEA',
-        profileLabel: 'Anxious',
+        profileLabel: 'Fear',
         vocalWellnessScore: 42.0,
         confidence: 0.82,
         probabilities: {'FEA': 0.82, 'NEU': 0.18},

@@ -514,12 +514,12 @@ def verify_speaker_against_profile(
     feature_vector: np.ndarray,
     summary: Dict[str, float],
     enrolled_profile: Dict[str, Any],
-    threshold: float = 0.78,
+    threshold: float = 0.81,
 ) -> Dict[str, Any]:
     """
     Compares current speech against an enrolled elder speaker profile.
-    Tolerates emotional pitch swings (+/- 8 semitones) while rejecting distinct speakers
-    and far-field background chatter.
+    Tolerates emotional pitch swings (+/- 6.5 semitones cleanly, soft rolloff above)
+    while rejecting distinct speakers and far-field background voices.
     """
     cur_prof = extract_speaker_embedding_from_feature_vector(feature_vector, summary)
     base_raw = enrolled_profile.get("embedding") if isinstance(enrolled_profile, dict) else None
@@ -545,19 +545,24 @@ def verify_speaker_against_profile(
 
     sim = float(np.clip(np.dot(cur_emb, base_emb), -1.0, 1.0))
 
-    # Emotion-tolerant pitch proximity guard (natural emotions stay within ~8 semitones)
+    # Strict close-mic vs far-field background speech loudness ratio guard
+    base_rms = float(enrolled_profile.get("rms_mean", 0.0) or 0.0)
+    cur_rms = float(summary.get("rms_mean", cur_prof.get("rms_mean", 0.0)) or 0.0)
+    if base_rms >= 0.015 and cur_rms < (base_rms * 0.30):
+        return {
+            "verified": False,
+            "similarity": round(float(sim * 0.70), 3),
+            "threshold": float(threshold),
+            "reason": "Background voice detected / Ignored (distant low-energy sound compared to enrolled elder baseline).",
+        }
+
+    # Pitch proximity guard (emotional speech shifts stay near elder pitch; distinct gender/age shifts diverge)
     base_f0 = float(enrolled_profile.get("f0_median_hz", 0.0) or 0.0)
     cur_f0 = float(cur_prof.get("f0_median_hz", 0.0) or 0.0)
     if base_f0 > 40.0 and cur_f0 > 40.0:
         semitones = abs(12.0 * math.log2(cur_f0 / base_f0))
-        if semitones > 8.0:
-            sim *= max(0.70, 1.0 - 0.035 * (semitones - 8.0))
-
-    # Far-field quiet background voice guard when enrolled at normal mic distance
-    base_rms = float(enrolled_profile.get("rms_mean", 0.0) or 0.0)
-    cur_rms = float(summary.get("rms_mean", cur_prof.get("rms_mean", 0.0)) or 0.0)
-    if base_rms >= 0.015 and cur_rms < (base_rms * 0.18) and sim < 0.85:
-        sim *= 0.85
+        if semitones > 6.5:
+            sim *= max(0.65, 1.0 - 0.045 * (semitones - 6.5))
 
     verified = sim >= threshold
     return {

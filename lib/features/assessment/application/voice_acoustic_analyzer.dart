@@ -633,7 +633,7 @@ class VoiceAcousticAnalyzer {
         wellness = (42.0 - calibratedConf * 18.0).clamp(22.0, 45.0);
         break;
       case 'FEA':
-        label = 'Anxious';
+        label = 'Fear';
         wellness = (54.0 - calibratedConf * 16.0).clamp(34.0, 54.0);
         break;
       default:

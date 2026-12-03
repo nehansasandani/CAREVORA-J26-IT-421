@@ -16,7 +16,7 @@ ACOUSTIC_PROFILES = {
     'HAP': {'pitch_variability': 0.85, 'speech_rate': 0.78, 'valence': 0.90, 'label': 'Happy'},
     'NEU': {'pitch_variability': 0.65, 'speech_rate': 0.60, 'valence': 0.70, 'label': 'Calm'},
     'SAD': {'pitch_variability': 0.35, 'speech_rate': 0.38, 'valence': 0.30, 'label': 'Sad'},
-    'FEA': {'pitch_variability': 0.75, 'speech_rate': 0.82, 'valence': 0.40, 'label': 'Anxious'},
+    'FEA': {'pitch_variability': 0.75, 'speech_rate': 0.82, 'valence': 0.40, 'label': 'Fear'},
     'ANG': {'pitch_variability': 0.90, 'speech_rate': 0.88, 'valence': 0.25, 'label': 'Angry'},
     'DIS': {'pitch_variability': 0.50, 'speech_rate': 0.45, 'valence': 0.20, 'label': 'Confused'},
     'INSUFFICIENT': {'pitch_variability': 0.0, 'speech_rate': 0.0, 'valence': 0.50, 'label': 'Insufficient Audio'},
@@ -605,7 +605,7 @@ def classify_from_acoustic_features(feats: dict) -> dict:
         label = "Sad (Quiet / Low Energy)" if rms_mean < 0.055 else "Sad"
         score = float(np.clip(42.0 - conf * 18.0, 22.0, 45.0))
     elif top_k == "FEA":
-        label = "Anxious"
+        label = "Fear"
         score = float(np.clip(54.0 - conf * 16.0, 34.0, 54.0))
     else:
         top_k = "NEU"
@@ -727,7 +727,7 @@ def analyze_vocal_affect(
             cls_res = classify_from_acoustic_features(extracted_feats)
             used_real_dsp = True
 
-            has_enrolled_speaker = isinstance(speaker_profile, dict) and bool(speaker_profile.get("embedding"))
+            has_enrolled_speaker = speaker_profile is not None
 
             # Use trained bilingual Sinhala+RAVDESS real-audio ML classifier when signal passes VAD/noise gate,
             # is real vocal acoustics (not pure narrowband synthetic oscillator tests), and isn't
@@ -875,6 +875,28 @@ def analyze_vocal_affect(
     # 2. Path B: Real Browser/Client Measured DSP Acoustic Features
     elif acoustic_features and isinstance(acoustic_features, dict):
         extracted_feats = dict(acoustic_features)
+        if speaker_profile is not None:
+            return {
+                "modality": "Vocal Acoustic Analysis",
+                "method": "Speaker Identity Verification Required",
+                "data_source": "Speaker verification requires recorded WAV audio",
+                "status": "speaker_verification_unavailable",
+                "usable_audio": False,
+                "is_reliable": False,
+                "acoustic_profile": "INSUFFICIENT",
+                "profile_label": "Cannot verify elder voice",
+                "vocal_wellness_score": 0.0,
+                "confidence": 0.0,
+                "probabilities": {"INSUFFICIENT": 1.0},
+                "metrics": {"pitch_modulation": 0.0, "cadence_stability": 0.0, "valence_estimate": 0.5},
+                "acoustic_features": extracted_feats,
+                "speaker_verification": {
+                    "verified": False,
+                    "similarity": 0.0,
+                    "reason": "Recorded audio is required to verify the enrolled elder voice.",
+                },
+                "clinical_disclaimer": "No emotion was estimated because speaker identity could not be verified.",
+            }
         cls_res = classify_from_acoustic_features(extracted_feats)
         used_real_dsp = True
 

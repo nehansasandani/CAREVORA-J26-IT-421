@@ -307,11 +307,18 @@ async def analyze_audio(
     """
     contents = await file.read()
     parsed_profile = None
-    if speaker_profile:
+    if speaker_profile is not None:
         try:
             parsed_profile = json.loads(speaker_profile)
-        except Exception:
-            parsed_profile = None
+            embedding = parsed_profile.get("embedding") if isinstance(parsed_profile, dict) else None
+            if (
+                not isinstance(embedding, list)
+                or len(embedding) != 14
+                or any(not isinstance(value, (int, float)) or not math.isfinite(value) for value in embedding)
+            ):
+                raise ValueError("speaker profile must contain a 14-value numeric embedding")
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid speaker profile: {exc}") from exc
     res = await run_in_threadpool(
         analyze_vocal_affect,
         audio_bytes=contents,
@@ -333,6 +340,20 @@ class VocalCuesRequest(BaseModel):
     acoustic_features: Optional[Dict[str, Any]] = None
     audio_wav_base64: Optional[str] = None
     speaker_profile: Optional[Dict[str, Any]] = None
+
+    @field_validator("speaker_profile")
+    @classmethod
+    def validate_speaker_profile(cls, profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if profile is None:
+            return profile
+        embedding = profile.get("embedding")
+        if (
+            not isinstance(embedding, list)
+            or len(embedding) != 14
+            or any(not isinstance(value, (int, float)) or not math.isfinite(value) for value in embedding)
+        ):
+            raise ValueError("speaker profile must contain a 14-value numeric embedding")
+        return profile
 
 
 @app.post("/api/ml/analyze-audio-json")
@@ -359,11 +380,21 @@ def analyze_audio_json(req: VocalCuesRequest):
             }
 
     if req.acoustic_features:
-        res = analyze_vocal_affect(acoustic_features=req.acoustic_features, features=req.features)
+        res = analyze_vocal_affect(
+            acoustic_features=req.acoustic_features,
+            features=req.features,
+            speaker_profile=req.speaker_profile,
+        )
         return {
             "success": True,
             "analysis": res,
         }
+
+    if req.speaker_profile is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="An enrolled speaker profile requires recorded WAV audio for verification.",
+        )
 
     cues = dict(req.simulated_cues or {})
     if req.spoken_text:

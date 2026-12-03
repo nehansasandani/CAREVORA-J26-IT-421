@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:camera/camera.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/responsive/responsive_builder.dart';
 import '../../../core/theme/app_colors.dart';
@@ -637,6 +638,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     _initResidents();
     _initActivitiesAndHistory();
     _loadResidentData(_currentResident.id);
+    _loadSavedSpeakerProfile(_currentResident.id);
     _initAnimations();
     _initVoiceEngines();
     _initFacialCapture();
@@ -1256,6 +1258,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   }
 
   void _loadResidentData(String id) {
+    _loadSavedSpeakerProfile(id);
     final dataset = _residentDatasets[id] ?? _createDefaultDataset(_currentResident.name);
     _historyLogs = List.from(dataset.logs);
     _activities = List.from(dataset.activities);
@@ -2051,11 +2054,52 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     await TtsService.instance.speak(text, isSinhala: isSinhala);
   }
 
+  Future<void> _loadSavedSpeakerProfile(String residentId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('elder_voice_profile_$residentId');
+      if (!mounted || _currentResident.id != residentId) return;
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic> && decoded['embedding'] != null) {
+          setState(() {
+            _enrolledSpeakerProfile = decoded;
+            _backgroundVoiceBlocked = false;
+            _speakerGuardStatus = '';
+          });
+          return;
+        }
+      }
+      setState(() {
+        _enrolledSpeakerProfile = null;
+        _backgroundVoiceBlocked = false;
+        _speakerGuardStatus = '';
+      });
+    } catch (e) {
+      debugPrint('Speaker profile load error: $e');
+    }
+  }
+
+  Future<void> _saveSpeakerProfile(String residentId, Map<String, dynamic>? profile) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = 'elder_voice_profile_$residentId';
+      if (profile == null) {
+        await prefs.remove(key);
+      } else {
+        await prefs.setString(key, jsonEncode(profile));
+      }
+    } catch (e) {
+      debugPrint('Speaker profile save error: $e');
+    }
+  }
+
   void _clearSpeakerEnrollment() {
     _enrollTimer?.cancel();
     if (_isEnrollingSpeaker == true) {
       LiveVoiceCaptureService.instance.stop();
     }
+    _saveSpeakerProfile(_currentResident.id, null);
     setState(() {
       _isEnrollingSpeaker = false;
       _enrollSecondsLeft = 0;
@@ -2065,7 +2109,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     });
   }
 
-  Future<void> _startSpeakerEnrollment() async {
+  Future<void> _startSpeakerEnrollment({bool autoStartRecordingAfter = false}) async {
     if (_isRecording || (_isEnrollingSpeaker == true)) return;
     final isSinhala = ref.read(languageProvider).isSinhala;
     _enrollTimer?.cancel();
@@ -2145,9 +2189,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
       final enrollRes = await VocalEmotionAiService.enrollElderVoiceBaseline(enrollWav);
       if (!mounted) return;
+      final bool enrolledOk = enrollRes.enrolled && enrollRes.speakerProfile != null;
+      if (enrolledOk) {
+        await _saveSpeakerProfile(_currentResident.id, enrollRes.speakerProfile);
+      }
+      if (!mounted) return;
       setState(() {
         _isEnrollingSpeaker = false;
-        if (enrollRes.enrolled && enrollRes.speakerProfile != null) {
+        if (enrolledOk) {
           _enrolledSpeakerProfile = enrollRes.speakerProfile;
           _speakerGuardStatus = isSinhala
               ? 'වැඩිහිටියාගේ හඬ lock කළා — වටපිටාවේ හඬ මඟහැරෙනු ඇත.'
@@ -2158,12 +2207,74 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               : 'Could not hear clear elder speech; try again.';
         }
       });
+
+      if (enrolledOk && autoStartRecordingAfter && mounted && !_isRecording) {
+        await _beginRecordingSession();
+      }
     });
   }
 
   Future<void> _toggleRecording() async {
     if (_isEnrollingSpeaker == true) return;
     if (!_isRecording) {
+      if (_enrolledSpeakerProfile == null) {
+        final isSinhala = ref.read(languageProvider).isSinhala;
+        final choice = await showDialog<String>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Row(
+              children: [
+                const Icon(LucideIcons.shieldCheck, color: Color(0xFF6366F1), size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isSinhala ? 'වැඩිහිටියාගේ හඬ Lock කරන්න' : 'Lock Elder Voice First',
+                    style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              isSinhala
+                  ? 'වටපිටාවේ ශබ්ද සහ වෙනත් අයගේ කටහඬ මඟහැර වැඩිහිටියාගේ කටහඬ පමණක් විශ්ලේෂණය කිරීමට, පළමුව තත්පර 3ක් වැඩිහිටියාට කතා කිරීමට දෙන්න.'
+                  : 'To ignore background people and analyze only the elder\'s voice, let the elder speak for 3 seconds first to lock their voiceprint.',
+              style: const TextStyle(fontSize: 13.5, height: 1.45),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop('skip'),
+                child: Text(isSinhala ? 'Lock නොකර යන්න' : 'Skip Lock'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6366F1),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => Navigator.of(ctx).pop('lock'),
+                icon: const Icon(LucideIcons.mic, size: 16),
+                label: Text(isSinhala ? 'හඬ Lock (3s) කර පටන් ගන්න' : 'Lock Voice (3s) & Start'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || choice == null) return;
+        if (choice == 'lock') {
+          await _startSpeakerEnrollment(autoStartRecordingAfter: true);
+          return;
+        }
+      }
+      await _beginRecordingSession();
+      return;
+    }
+
+    await _stopRecordingSession();
+  }
+
+  Future<void> _beginRecordingSession() async {
+    if (_isRecording || (_isEnrollingSpeaker == true)) return;
+
       setState(() {
         _isRecording = true;
         _hasRecordedVoice = true;
@@ -2308,13 +2419,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             _lastBackendVoiceSyncAt = now;
             _isVoiceAiInFlight = true;
             _voiceAiInFlightStartedAt = now;
-            final Future<VocalEmotionResult> reqFuture = recentWav != null
-                ? VocalEmotionAiService.analyzeRecordedAudio(
-                    wavBytes: recentWav,
-                    acousticFeatures: frame.acousticFeatures,
-                    speakerProfile: _enrolledSpeakerProfile,
-                  )
-                : VocalEmotionAiService.analyzeAcousticFeatures(frame.acousticFeatures);
+            final Future<VocalEmotionResult> reqFuture =
+                VocalEmotionAiService.analyzeRecordedAudio(
+              wavBytes: recentWav,
+              acousticFeatures: frame.acousticFeatures,
+              speakerProfile: _enrolledSpeakerProfile,
+            );
             reqFuture.then((res) {
               if (!mounted || !_isRecording) return;
               if (res.isBackgroundVoiceIgnored) {
@@ -2329,6 +2439,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     _voiceConfidence = 0.0;
                     _vocalWellnessScore = 0.0;
                   }
+                });
+              } else if (hasSpeakerLock && !res.isModelInference) {
+                // Speaker lock requires live AI service verification; do not let offline DSP classify
+                final isSinhala = ref.read(languageProvider).isSinhala;
+                setState(() {
+                  _speakerGuardStatus = isSinhala
+                      ? 'හඬ Lock සක්‍රීයයි: AI සේවාව (port 8000) සම්බන්ධ නැත.'
+                      : 'Elder voice locked: AI service (port 8000) offline.';
                 });
               } else if (res.isReliable) {
                 _voiceSessionAggregator.addSample(res);
@@ -2402,7 +2520,10 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         });
         await _facialCaptureService.startCaptureForVoiceRecording();
       }
-    } else {
+  }
+
+  Future<void> _stopRecordingSession() async {
+    if (!_isRecording) return;
       final sessionFeatures = LiveVoiceCaptureService.instance.getSessionAcousticFeatures();
       final wavBytes = LiveVoiceCaptureService.instance.exportRecordedWavBytes();
 
@@ -2478,7 +2599,6 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           _micStatusNotice = '';
         }
       });
-    }
   }
 
   Future<void> _toggleElderCam() async {
@@ -10927,12 +11047,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                               : _enrolledSpeakerProfile != null
                                   ? (ref.watch(languageProvider).isSinhala
                                       ? 'වැඩිහිටියාගේ හඬ Lock කර ඇත (වටපිටාවේ හඬ මඟහැරේ)'
-                                      : 'Elder Voice Locked (Background voices ignored)')
+                                      : 'Elder voice locked (other voices ignored)')
                                   : ((_speakerGuardStatus ?? '').isNotEmpty
                                       ? (_speakerGuardStatus ?? '')
                                       : (ref.watch(languageProvider).isSinhala
                                           ? 'වටපිටාවේ හඬ ඉවත් කිරීමට තත්. 3ක් හඬ Lock කරන්න'
-                                          : 'Lock elder voice (3s) to ignore surrounding voices')),
+                                          : 'Lock the elder voice (3s) to ignore surrounding voices')),
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,

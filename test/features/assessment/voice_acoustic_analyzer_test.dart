@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,7 +160,7 @@ void main() {
       expect(res.classification.profile, 'HAP');
     });
 
-    test('Anxious speech with vocal pitch instability detects Anxious', () {
+    test('Fearful speech with vocal pitch instability detects Fear', () {
       final n = (sr * 2.2).round();
       final f0 = List<double>.filled(n, 0.0);
       final amp = List<double>.filled(n, 0.0);
@@ -188,7 +189,7 @@ void main() {
 
       expect(res.classification.isReliable, isTrue);
       expect(res.classification.profile, 'FEA');
-      expect(res.classification.label, 'Anxious');
+      expect(res.classification.label, 'Fear');
     });
 
     test('Fluent conversational speech with pauses and an octave flip does not lock to Anxious', () {
@@ -299,6 +300,30 @@ void main() {
       expect(res.isReliable, isTrue);
       expect(res.acousticProfile, 'HAP');
       expect(res.confidence, closeTo(0.84, 1e-6));
+    });
+
+    test('enrolled voice does not fall back to unverified acoustic features offline', () async {
+      final mockClient = MockClient((_) async {
+        throw const SocketException('AI service is offline');
+      });
+      final service = VocalEmotionAiService(client: mockClient, baseUrl: 'http://localhost:8000');
+      final wavBytes = VoiceAcousticAnalyzer.encodePcm16ToWavBytes(List<int>.filled(1600, 1200));
+
+      final result = await service.evaluateRecordedAudio(
+        wavBytes: wavBytes,
+        acousticFeatures: const {
+          'usable_audio': true,
+          'voiced_duration_sec': 2.0,
+          'rms_mean': 0.08,
+          'f0_jitter': 0.01,
+          'f0_cv': 0.12,
+        },
+        speakerProfile: {'embedding': List<double>.filled(14, 0.25)},
+      );
+
+      expect(result.isReliable, isFalse);
+      expect(result.acousticProfile, 'INSUFFICIENT');
+      expect(result.statusNote, contains('Could not verify the enrolled elder voice'));
     });
 
     test('enrollVoiceBaseline & speaker_profile isolate background voices', () async {
