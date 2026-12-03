@@ -470,7 +470,8 @@ class DesktopSidebar extends ConsumerWidget {
         (route != '/dashboard' && currentRoute.startsWith(route)) ||
         (route == '/dashboard/elder-home' &&
             (currentRoute == '/dashboard/elder-meal' ||
-                currentRoute == '/dashboard/elder-reading'));
+                currentRoute == '/dashboard/elder-reading' ||
+                currentRoute == '/dashboard/elder-music'));
 
     final effectiveIconColor = _resolveIconColor(icon);
 
