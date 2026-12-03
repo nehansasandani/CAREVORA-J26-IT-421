@@ -667,19 +667,27 @@ class WebTtsService implements TtsService {
       }).toList();
       if (siVoices.isNotEmpty) {
         try {
+          final myToken = (_speakToken ?? 0) + 1;
+          _speakToken = myToken;
           final utterance = html.SpeechSynthesisUtterance(text);
+          _currentUtterance = utterance;
           utterance.voice = siVoices.first;
           utterance.lang = 'si-LK';
           utterance.rate = 0.88;
           utterance.pitch = 1.02;
           utterance.onEnd.listen((_) {
+            if ((_speakToken ?? 0) != myToken) return;
             _isSpeaking = false;
+            _currentUtterance = null;
             onComplete?.call();
           });
           utterance.onError.listen((_) {
+            if ((_speakToken ?? 0) != myToken) return;
             _isSpeaking = false;
+            _currentUtterance = null;
             onComplete?.call();
           });
+          html.window.speechSynthesis!.resume();
           html.window.speechSynthesis!.speak(utterance);
           return;
         } catch (_) {}
@@ -750,62 +758,91 @@ class WebTtsService implements TtsService {
   }
 
   void _speakPhoneticSinhala(String text) {
-    try {
-      if (html.window.speechSynthesis == null) {
-        _isSpeaking = false;
-        onComplete?.call();
-        return;
-      }
-
-      final singlish = _toSinglish(text);
-      final utterance = html.SpeechSynthesisUtterance(singlish);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.92; // Natural, clear fluent pace matching memory assessment
-      utterance.pitch = 1.0; // Clean natural human pitch without distortion
-
-      final voices = html.window.speechSynthesis!.getVoices();
-
-      // 1. Check for native Sinhala voice
-      final siVoices = voices.where((v) {
-        final lang = v.lang?.toLowerCase() ?? '';
-        final name = v.name?.toLowerCase() ?? '';
-        return lang.startsWith('si') || lang.contains('si-lk') || name.contains('sinhala') || name.contains('sinhalese');
-      }).toList();
-
-      if (siVoices.isNotEmpty) {
-        utterance.voice = siVoices.first;
-        utterance.lang = 'si-LK';
-      } else {
-        // 2. High-quality natural voice matching the memory test (Google US English / Zira / Natural)
-        final enVoices = voices.where((v) => (v.lang?.toLowerCase().startsWith('en') ?? false)).toList();
-        if (enVoices.isNotEmpty) {
-          final googleEn = enVoices.where((v) => (v.name?.toLowerCase().contains('google') ?? false)).toList();
-          final naturalEn = enVoices.where((v) {
-            final n = v.name?.toLowerCase() ?? '';
-            return n.contains('natural') || n.contains('neural') || n.contains('zira');
-          }).toList();
-          utterance.voice = googleEn.isNotEmpty
-              ? googleEn.first
-              : (naturalEn.isNotEmpty ? naturalEn.first : enVoices.first);
-        }
-      }
-
-      utterance.onEnd.listen((_) {
-        _isSpeaking = false;
-        onComplete?.call();
-      });
-      utterance.onError.listen((e) {
-        _isSpeaking = false;
-        onComplete?.call();
-        debugPrint('Web Speech synthesis error: $e');
-      });
-
-      html.window.speechSynthesis!.speak(utterance);
-    } catch (e) {
+    final synth = html.window.speechSynthesis;
+    if (synth == null) {
       _isSpeaking = false;
       onComplete?.call();
-      debugPrint('Speech synthesis exception: $e');
+      return;
     }
+
+    synth.getVoices();
+    final myToken = (_speakToken ?? 0) + 1;
+    _speakToken = myToken;
+
+    void startUtterance({int attempt = 0}) {
+      if ((_speakToken ?? 0) != myToken) return;
+      try {
+        final voices = synth.getVoices();
+        if (voices.isEmpty && attempt < 3) {
+          _pendingSpeakTimer?.cancel();
+          _pendingSpeakTimer = Timer(
+            const Duration(milliseconds: 140),
+            () => startUtterance(attempt: attempt + 1),
+          );
+          return;
+        }
+
+        final singlish = _toSinglish(text);
+        final utterance = html.SpeechSynthesisUtterance(singlish);
+        _currentUtterance = utterance;
+        utterance.lang = 'en-US';
+        utterance.rate = 0.92; // Natural, clear fluent pace matching memory assessment
+        utterance.pitch = 1.0; // Clean natural human pitch without distortion
+
+        // 1. Check for native Sinhala voice
+        final siVoices = voices.where((v) {
+          final lang = v.lang?.toLowerCase() ?? '';
+          final name = v.name?.toLowerCase() ?? '';
+          return lang.startsWith('si') || lang.contains('si-lk') || name.contains('sinhala') || name.contains('sinhalese');
+        }).toList();
+
+        if (siVoices.isNotEmpty) {
+          utterance.voice = siVoices.first;
+          utterance.lang = 'si-LK';
+        } else {
+          // 2. High-quality natural voice matching the memory test (Google US English / Zira / Natural)
+          final enVoices = voices.where((v) => (v.lang?.toLowerCase().startsWith('en') ?? false)).toList();
+          if (enVoices.isNotEmpty) {
+            final googleEn = enVoices.where((v) => (v.name?.toLowerCase().contains('google') ?? false)).toList();
+            final naturalEn = enVoices.where((v) {
+              final n = v.name?.toLowerCase() ?? '';
+              return n.contains('natural') || n.contains('neural') || n.contains('zira');
+            }).toList();
+            utterance.voice = googleEn.isNotEmpty
+                ? googleEn.first
+                : (naturalEn.isNotEmpty ? naturalEn.first : enVoices.first);
+          }
+        }
+
+        utterance.onEnd.listen((_) {
+          if ((_speakToken ?? 0) != myToken) return;
+          _isSpeaking = false;
+          _currentUtterance = null;
+          onComplete?.call();
+        });
+        utterance.onError.listen((_) {
+          if ((_speakToken ?? 0) != myToken) return;
+          _isSpeaking = false;
+          _currentUtterance = null;
+          onComplete?.call();
+        });
+
+        synth.resume();
+        synth.speak(utterance);
+      } catch (e) {
+        _isSpeaking = false;
+        _currentUtterance = null;
+        onComplete?.call();
+        debugPrint('Speech synthesis exception: $e');
+      }
+    }
+
+    // Small delay after stop()/cancel() avoids Chrome firing SpeechSynthesisErrorEvent.
+    _pendingSpeakTimer?.cancel();
+    _pendingSpeakTimer = Timer(
+      const Duration(milliseconds: 120),
+      () => startUtterance(),
+    );
   }
 
   void _speakEnglish(String text, {double rate = 0.95}) {

@@ -627,11 +627,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   void initState() {
     super.initState();
     TtsService.instance.onComplete = () {
-      if (mounted) {
-        setState(() {
-          _activeSpeakerKey = null;
-        });
-      }
+      if (!mounted || _activeSpeakerKey == null) return;
+      Timer.run(() {
+        if (mounted && _activeSpeakerKey != null) {
+          setState(() {
+            _activeSpeakerKey = null;
+          });
+        }
+      });
     };
     _reasonTextController = TextEditingController();
     _aiChatInputController = TextEditingController();
