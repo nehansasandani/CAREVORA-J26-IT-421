@@ -36,11 +36,21 @@ typedef FaceVerifyCallback = Future<({bool success, String? message, String? use
 class FaceCaptureDialog extends StatefulWidget {
   final FaceCaptureMode mode;
   final FaceVerifyCallback? onVerifyFace;
+  final String? customTitle;
+  final String? customSubtitle;
+  final String? customCaptureLabel;
+  final String? customConfirmLabel;
+  final bool enableVoice;
 
   const FaceCaptureDialog({
     super.key,
     required this.mode,
     this.onVerifyFace,
+    this.customTitle,
+    this.customSubtitle,
+    this.customCaptureLabel,
+    this.customConfirmLabel,
+    this.enableVoice = true,
   });
 
   static Future<FaceCaptureResult?> openForEnrollment(BuildContext context) {
@@ -48,6 +58,22 @@ class FaceCaptureDialog extends StatefulWidget {
       context: context,
       barrierDismissible: true,
       builder: (_) => const FaceCaptureDialog(mode: FaceCaptureMode.enroll),
+    );
+  }
+
+  static Future<FaceCaptureResult?> openForProfilePhoto(BuildContext context) {
+    return showDialog<FaceCaptureResult>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      builder: (_) => const FaceCaptureDialog(
+        mode: FaceCaptureMode.enroll,
+        customTitle: 'Take Profile Photo',
+        customSubtitle: 'Capture a live portrait from your camera',
+        customCaptureLabel: 'Take Photo',
+        customConfirmLabel: 'Use This Photo',
+        enableVoice: false,
+      ),
     );
   }
 
@@ -92,6 +118,7 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
   @override
   void initState() {
     super.initState();
+    _voiceEnabled = widget.enableVoice;
     _initCamera();
   }
 
@@ -564,7 +591,10 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        isLogin ? 'Sign in with Face' : 'Register Your Face',
+                                        widget.customTitle ??
+                                            (isLogin
+                                                ? 'Sign in with Face'
+                                                : 'Register Your Face'),
                                         style: const TextStyle(
                                           fontFamily: 'Plus Jakarta Sans',
                                           fontSize: 18,
@@ -575,9 +605,10 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        isLogin
-                                            ? 'Look directly at the camera to sign in easily'
-                                            : 'Look straight ahead in good light to save Face Login',
+                                        widget.customSubtitle ??
+                                            (isLogin
+                                                ? 'Look directly at the camera to sign in easily'
+                                                : 'Look straight ahead in good light to save Face Login'),
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: Colors.white.withValues(alpha: 0.9),
@@ -959,9 +990,9 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
             child: ElevatedButton.icon(
               onPressed: _confirmEnrollment,
               icon: const Icon(LucideIcons.check, size: 18, color: Colors.white),
-              label: const Text(
-                'Use This Face',
-                style: TextStyle(
+              label: Text(
+                widget.customConfirmLabel ?? 'Use This Face',
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: Colors.white,
@@ -1048,7 +1079,7 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
                                   : (_autoScanActive
                                       ? 'Scan Now (Auto-Scanning...)'
                                       : 'Scan & Sign In')))
-                          : 'Capture Face Photo',
+                          : (widget.customCaptureLabel ?? 'Capture Face Photo'),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,

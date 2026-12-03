@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'face_capture_dialog.dart';
+import 'profile_photo_picker_dialog.dart';
 
 class RegisterDialog extends StatefulWidget {
   const RegisterDialog({super.key});
@@ -169,130 +170,31 @@ class _RegisterDialogState extends State<RegisterDialog> {
     });
   }
 
-  void _showImageSourceModal() {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 18),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const Text(
-                'Upload Profile Picture',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Select a photo for your ${_selectedRole.toLowerCase()} profile',
-                style: const TextStyle(fontSize: 12, color: AppColors.body),
-              ),
-              const SizedBox(height: 18),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    LucideIcons.image,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                ),
-                title: const Text(
-                  'Choose from Gallery / Files',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Select a JPG or PNG image',
-                  style: TextStyle(fontSize: 11),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAvatar(ImageSource.gallery);
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    LucideIcons.camera,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                ),
-                title: const Text(
-                  'Take Photo with Camera',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                ),
-                subtitle: const Text(
-                  'Capture live portrait',
-                  style: TextStyle(fontSize: 11),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAvatar(ImageSource.camera);
-                },
-              ),
-              if (_avatarBytes != null) ...[
-                const Divider(),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.riskHighBg,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      LucideIcons.trash2,
-                      color: AppColors.riskHigh,
-                      size: 20,
-                    ),
-                  ),
-                  title: const Text(
-                    'Remove Photo',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                      color: AppColors.riskHigh,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _clearAvatar();
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+  Future<void> _showImageSourceModal() async {
+    final action = await ProfilePhotoPickerDialog.show(
+      context,
+      roleLabel: _selectedRole.toLowerCase(),
+      currentAvatarBytes: _avatarBytes,
     );
+    if (action == null || !mounted) return;
+    if (action == ProfilePhotoAction.remove) {
+      _clearAvatar();
+      return;
+    }
+    if (action == ProfilePhotoAction.camera) {
+      final captured = await FaceCaptureDialog.openForProfilePhoto(context);
+      if (captured != null && mounted) {
+        setState(() {
+          _avatarBytes = captured.bytes;
+          _avatarBase64 = captured.base64DataUrl;
+        });
+      }
+      return;
+    }
+    final source = imageSourceForAction(action);
+    if (source != null) {
+      await _pickAvatar(source);
+    }
   }
 
   void _switchMode(bool homeOnly) {
