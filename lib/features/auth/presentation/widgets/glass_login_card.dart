@@ -194,10 +194,12 @@ class _GlassLoginCardState extends ConsumerState<GlassLoginCard> {
   Future<void> _openFaceLoginDialog() async {
     final success = await FaceCaptureDialog.openForLogin(
       context,
-      onVerifyFace: (base64DataUrl) => ref.read(authProvider).loginWithFace(
-            base64DataUrl,
-            rememberMe: _rememberMe,
-          ),
+      onVerifyFace: (base64DataUrl, {livenessFrameBase64}) =>
+          ref.read(authProvider).loginWithFace(
+                base64DataUrl,
+                livenessFrameBase64: livenessFrameBase64,
+                rememberMe: _rememberMe,
+              ),
     );
 
     if (success == true && mounted) {

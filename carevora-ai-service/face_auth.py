@@ -335,7 +335,7 @@ def extract_face_embedding(image_bytes: bytes) -> Dict[str, Any]:
     return {
         "status": "success",
         "engine": "carevora_hog_lbp_dct_v1",
-        "recommended_threshold": 0.72,
+        "recommended_threshold": 0.68,
         "dimensions": len(embedding),
         "embedding": embedding,
         "message": "Face embedding extracted successfully.",

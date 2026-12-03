@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/services/tts_service.dart';
 import '../../../../core/theme/app_colors.dart';
 
 class FaceCaptureResult {
@@ -24,9 +25,10 @@ enum FaceCaptureMode {
   login,
 }
 
-typedef FaceVerifyCallback = Future<({bool success, String? message})> Function(
-  String base64DataUrl,
-);
+typedef FaceVerifyCallback = Future<({bool success, String? message, String? userName})> Function(
+  String base64DataUrl, {
+  String? livenessFrameBase64,
+});
 
 /// Reusable Web + Android front-camera dialog for both Face Registration (enroll)
 /// and passwordless elder Face Login.
@@ -67,7 +69,7 @@ class FaceCaptureDialog extends StatefulWidget {
 }
 
 class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
-  static const int _maxAutoAttempts = 6;
+  static const int _maxAutoAttempts = 3;
 
   CameraController? _controller;
   Timer? _autoScanTimer;
@@ -77,6 +79,7 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
   bool _isVerifying = false;
   bool _isMatched = false;
   bool _autoScanActive = false;
+  bool _voiceEnabled = true;
   int _autoAttempts = 0;
   String? _cameraError;
   String? _statusError;
@@ -135,7 +138,10 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
       });
 
       if (widget.mode == FaceCaptureMode.login) {
+        _speakGuidance('Please look at the camera to sign in.');
         _startAutoScan(initialDelay: const Duration(milliseconds: 1200));
+      } else {
+        _speakGuidance('Look at the camera and tap capture to save your face.');
       }
     } catch (e) {
       if (mounted) {
@@ -153,8 +159,27 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
     _isDisposed = true;
     _autoScanTimer?.cancel();
     _autoScanTimer = null;
+    try {
+      TtsService.instance.stop();
+    } catch (_) {}
     _disposeController();
     super.dispose();
+  }
+
+  void _speakGuidance(String text) {
+    if (!_voiceEnabled || _isDisposed) return;
+    try {
+      TtsService.instance.speak(text, isSinhala: false, rate: 0.48);
+    } catch (_) {}
+  }
+
+  void _toggleVoice() {
+    setState(() => _voiceEnabled = !_voiceEnabled);
+    if (!_voiceEnabled) {
+      try {
+        TtsService.instance.stop();
+      } catch (_) {}
+    }
   }
 
   void _startAutoScan({required Duration initialDelay}) {
@@ -212,9 +237,30 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
     });
 
     try {
-      final XFile photo = await ctrl.takePicture();
-      final bytes = await photo.readAsBytes();
-      await _handleCapturedBytes(bytes, isAuto: isAuto);
+      final XFile photo1 = await ctrl.takePicture().timeout(
+            const Duration(seconds: 4),
+          );
+      final bytes1 = await photo1.readAsBytes();
+
+      String? livenessBase64;
+      if (widget.mode == FaceCaptureMode.login && !_isDisposed && mounted) {
+        await Future.delayed(const Duration(milliseconds: 350));
+        if (!_isDisposed && mounted && _controller != null && _controller!.value.isInitialized) {
+          try {
+            final XFile photo2 = await _controller!.takePicture().timeout(
+                  const Duration(seconds: 3),
+                );
+            final bytes2 = await photo2.readAsBytes();
+            livenessBase64 = 'data:image/jpeg;base64,${base64Encode(bytes2)}';
+          } catch (_) {}
+        }
+      }
+
+      await _handleCapturedBytes(
+        bytes1,
+        isAuto: isAuto,
+        livenessFrameBase64: livenessBase64,
+      );
     } catch (e) {
       if (!mounted || _isDisposed) return;
       if (isAuto && _autoScanActive && _autoAttempts < _maxAutoAttempts) {
@@ -260,6 +306,7 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
   Future<void> _handleCapturedBytes(
     Uint8List bytes, {
     bool isAuto = false,
+    String? livenessFrameBase64,
   }) async {
     final b64 = 'data:image/jpeg;base64,${base64Encode(bytes)}';
 
@@ -273,7 +320,7 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
       return;
     }
 
-    // Login mode: verify against backend
+    // Login mode: verify against backend (with optional 2nd live frame for liveness check)
     if (!mounted || _isDisposed) return;
     setState(() {
       if (!isAuto) {
@@ -283,22 +330,39 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
       _isCapturing = false;
       _isVerifying = true;
       if (!isAuto) _statusError = null;
-      _liveStatusHint = 'Recognizing your face...';
+      _liveStatusHint = 'Verifying face & liveness...';
     });
 
     if (widget.onVerifyFace != null) {
-      final result = await widget.onVerifyFace!(b64);
+      ({bool success, String? message, String? userName}) result;
+      try {
+        result = await widget.onVerifyFace!(
+          b64,
+          livenessFrameBase64: livenessFrameBase64,
+        );
+      } catch (_) {
+        result = (
+          success: false,
+          message: 'Verification timed out. Please try again.',
+          userName: null,
+        );
+      }
       if (!mounted || _isDisposed) return;
       if (result.success) {
         _autoScanTimer?.cancel();
+        final firstName = (result.userName ?? '').trim().split(' ').first;
+        final greeting = firstName.isNotEmpty
+            ? 'Welcome back, $firstName!'
+            : 'Welcome back!';
+        _speakGuidance(greeting);
         setState(() {
           _isVerifying = false;
           _isMatched = true;
           _autoScanActive = false;
           _statusError = null;
-          _liveStatusHint = 'Face recognized! Signing you in...';
+          _liveStatusHint = '$greeting Signing you in...';
         });
-        await Future.delayed(const Duration(milliseconds: 300));
+        await Future.delayed(const Duration(milliseconds: 550));
         if (mounted && !_isDisposed) {
           Navigator.of(context).pop(true);
         }
@@ -311,9 +375,10 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
           if (!isUnreachable && _autoAttempts < _maxAutoAttempts && _autoScanActive) {
             setState(() {
               _isVerifying = false;
-              _liveStatusHint = 'Hold still — retrying automatically...';
+              _liveStatusHint =
+                  '${result.message ?? "Retrying..."} (${_autoAttempts + 1}/$_maxAutoAttempts)';
             });
-            _scheduleNextAutoAttempt(const Duration(milliseconds: 1800));
+            _scheduleNextAutoAttempt(const Duration(milliseconds: 1400));
             return;
           }
           setState(() {
@@ -453,6 +518,17 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
                           ),
                         ),
                         IconButton(
+                          tooltip: _voiceEnabled ? 'Mute voice guide' : 'Enable voice guide',
+                          onPressed: _toggleVoice,
+                          icon: Icon(
+                            _voiceEnabled
+                                ? LucideIcons.volume2
+                                : LucideIcons.volumeX,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        IconButton(
                           onPressed: _isVerifying
                               ? null
                               : () => Navigator.of(context).pop(),
@@ -486,17 +562,21 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
-                            children: const [
+                            children: [
                               Icon(
-                                Icons.wb_sunny_outlined,
+                                isLogin
+                                    ? LucideIcons.shieldCheck
+                                    : Icons.wb_sunny_outlined,
                                 size: 16,
                                 color: AppColors.primary,
                               ),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Look at the camera in good lighting — anywhere in the frame works.',
-                                  style: TextStyle(
+                                  isLogin
+                                      ? 'Look live at the camera — auto-scanning with anti-spoofing liveness check.'
+                                      : 'Look at the camera in good lighting — anywhere in the frame works.',
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.primaryDeep,

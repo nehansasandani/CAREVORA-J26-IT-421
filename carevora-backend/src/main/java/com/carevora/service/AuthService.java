@@ -70,6 +70,14 @@ public class AuthService {
         FaceRecognitionService.FaceEmbeddingPayload probe =
                 faceRecognitionService.extractEmbedding(request.getImageBase64());
 
+        if (request.getLivenessFrameBase64() != null && !request.getLivenessFrameBase64().isBlank()) {
+            faceRecognitionService.verifyLivenessPair(
+                    request.getImageBase64(),
+                    request.getLivenessFrameBase64(),
+                    probe
+            );
+        }
+
         List<User> enrolledUsers = userRepository.findByFaceEmbeddingIsNotNullAndActiveTrue();
         if (enrolledUsers.isEmpty()) {
             throw new BadRequestException(
@@ -276,6 +284,7 @@ public class AuthService {
                 .caregiverId(caregiverId)
                 .elderHomeId(elderHomeId)
                 .elderHomeName(elderHomeName)
+                .faceLoginEnabled(user.getFaceEmbedding() != null && !user.getFaceEmbedding().isBlank())
                 .build();
 
         return ApiResponse.ok(response);

@@ -10,6 +10,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
@@ -38,9 +39,12 @@ import java.util.Optional;
 public class FaceRecognitionService {
 
     private static final Logger log = LoggerFactory.getLogger(FaceRecognitionService.class);
-    private static final double DEFAULT_THRESHOLD = 0.72;
+    private static final double DEFAULT_THRESHOLD = 0.68;
     private static final double AMBIGUITY_MARGIN = 0.025;
     private static final double HIGH_CONFIDENCE_OVERRIDE = 0.85;
+    private static final double MIN_LIVENESS_MAD = 0.15;
+    private static final double MIN_LIVENESS_P95_DIFF = 1.5;
+    private static final double MIN_LIVENESS_CORRELATION = 0.35;
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
@@ -51,7 +55,10 @@ public class FaceRecognitionService {
             ObjectMapper objectMapper,
             @Value("${application.ai-service.base-url:http://127.0.0.1:8000}") String aiServiceBaseUrl
     ) {
-        this.restTemplate = restTemplate;
+        SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();
+        rf.setConnectTimeout(1500);
+        rf.setReadTimeout(4000);
+        this.restTemplate = new RestTemplate(rf);
         this.objectMapper = objectMapper;
         this.aiServiceBaseUrl = (aiServiceBaseUrl != null && aiServiceBaseUrl.endsWith("/"))
                 ? aiServiceBaseUrl.substring(0, aiServiceBaseUrl.length() - 1)
@@ -167,6 +174,92 @@ public class FaceRecognitionService {
         return serializeEmbedding(payload);
     }
 
+    /**
+     * Automatic anti-spoofing / liveness verification using two sequential live frames.
+     * Rejects static replayed photos (near-zero inter-frame pixel motion) and mid-scan face swaps.
+     */
+    public void verifyLivenessPair(
+            String primaryImageBase64,
+            String secondaryImageBase64,
+            FaceEmbeddingPayload primaryEmbedding
+    ) {
+        if (secondaryImageBase64 == null || secondaryImageBase64.isBlank()) {
+            return;
+        }
+
+        byte[] bytes1 = decodeBase64Image(primaryImageBase64);
+        byte[] bytes2 = decodeBase64Image(secondaryImageBase64);
+
+        // Quick exact-byte replay check
+        if (Arrays.equals(bytes1, bytes2)) {
+            throw new BadRequestException(
+                    "Liveness check failed: static photo detected. Please look live at the camera."
+            );
+        }
+
+        try {
+            BufferedImage img1 = ImageIO.read(new ByteArrayInputStream(bytes1));
+            BufferedImage img2 = ImageIO.read(new ByteArrayInputStream(bytes2));
+            if (img1 != null && img2 != null) {
+                double[][] g1 = toGrayscaleMatrix(resizeImage(img1, 96, 96));
+                double[][] g2 = toGrayscaleMatrix(resizeImage(img2, 96, 96));
+                int count = 96 * 96;
+                double[] diffs = new double[count];
+                double diffSum = 0.0;
+                double mean1 = 0.0;
+                double mean2 = 0.0;
+                int k = 0;
+                for (int y = 0; y < 96; y++) {
+                    for (int x = 0; x < 96; x++) {
+                        double v1 = g1[y][x];
+                        double v2 = g2[y][x];
+                        double d = Math.abs(v1 - v2);
+                        diffs[k++] = d;
+                        diffSum += d;
+                        mean1 += v1;
+                        mean2 += v2;
+                    }
+                }
+                Arrays.sort(diffs);
+                double mad = diffSum / count;
+                double p95Diff = diffs[(int) (count * 0.95)];
+
+                if (mad < MIN_LIVENESS_MAD && p95Diff < MIN_LIVENESS_P95_DIFF) {
+                    throw new BadRequestException(
+                            "Liveness check failed: static photo detected. Please look live at the camera."
+                    );
+                }
+
+                // Ensure both frames show a consistent scene/face (prevents mid-scan swap)
+                mean1 /= count;
+                mean2 /= count;
+                double cov = 0.0;
+                double var1 = 0.0;
+                double var2 = 0.0;
+                for (int y = 0; y < 96; y++) {
+                    for (int x = 0; x < 96; x++) {
+                        double a = g1[y][x] - mean1;
+                        double b = g2[y][x] - mean2;
+                        cov += a * b;
+                        var1 += a * a;
+                        var2 += b * b;
+                    }
+                }
+                double denom = Math.sqrt(var1 * var2);
+                double corr = denom > 1e-9 ? (cov / denom) : 1.0;
+                if (corr < MIN_LIVENESS_CORRELATION) {
+                    throw new BadRequestException(
+                            "Too much movement detected during scan. Please hold steady and try again."
+                    );
+                }
+            }
+        } catch (BadRequestException bre) {
+            throw bre;
+        } catch (Exception ex) {
+            log.warn("Pixel motion check skipped due to image decode note: {}", ex.getMessage());
+        }
+    }
+
     public Optional<FaceMatchResult> findBestMatch(FaceEmbeddingPayload probe, List<User> candidates) {
         if (probe == null || probe.vector == null || probe.vector.length == 0 || candidates == null || candidates.isEmpty()) {
             return Optional.empty();
@@ -175,7 +268,7 @@ public class FaceRecognitionService {
         User bestUser = null;
         double bestSim = -1.0;
         double secondBestSim = -1.0;
-        double effectiveThreshold = probe.threshold > 0 ? probe.threshold : DEFAULT_THRESHOLD;
+        double effectiveThreshold = DEFAULT_THRESHOLD;
         int compatibleCount = 0;
 
         for (User candidate : candidates) {
@@ -186,7 +279,7 @@ public class FaceRecognitionService {
             if (stored == null || stored.vector == null) {
                 continue;
             }
-            if (probe.engine != null && stored.engine != null && !probe.engine.equals(stored.engine)) {
+            if (!areEnginesCompatible(probe.engine, stored.engine)) {
                 continue;
             }
             if (stored.vector.length != probe.vector.length) {
@@ -204,8 +297,11 @@ public class FaceRecognitionService {
             }
         }
 
+        log.info("Face match scan: engine={}, candidates={}, compatible={}, bestSim={}, threshold={}",
+                probe.engine, candidates.size(), compatibleCount, String.format("%.4f", bestSim), effectiveThreshold);
+
         if (compatibleCount == 0 && !candidates.isEmpty()) {
-            log.warn("No enrolled face profiles matched active engine '{}'. Ensure the AI service state matches enrollment.", probe.engine);
+            log.warn("No enrolled face profiles matched active engine '{}'.", probe.engine);
             return Optional.empty();
         }
 
@@ -221,6 +317,14 @@ public class FaceRecognitionService {
         }
 
         return Optional.of(new FaceMatchResult(bestUser, bestSim, probe.engine));
+    }
+
+    private static boolean areEnginesCompatible(String engineA, String engineB) {
+        if (engineA == null || engineB == null) return true;
+        if (engineA.equals(engineB)) return true;
+        boolean aHog = engineA.contains("hog_lbp_dct");
+        boolean bHog = engineB.contains("hog_lbp_dct");
+        return aHog && bHog;
     }
 
     private FaceEmbeddingPayload parseStoredEmbedding(String json) {

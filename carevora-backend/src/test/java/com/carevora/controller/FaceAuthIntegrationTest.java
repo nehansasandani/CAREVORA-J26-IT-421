@@ -123,7 +123,32 @@ class FaceAuthIntegrationTest {
                     .andExpect(jsonPath("$.success").value(false));
         }
 
-        // 4. Blank image must be cleanly rejected
+        // 4. Static replay liveness spoof (exact same frame sent twice) must be rejected
+        Map<String, Object> spoofReq = Map.of(
+                "imageBase64", elderFaceHappy,
+                "livenessFrameBase64", elderFaceHappy
+        );
+        mockMvc.perform(post("/api/auth/face/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(spoofReq)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+
+        // 5. Genuine live motion pair (neutral -> happy) must pass liveness and log in
+        if (Files.exists(Path.of("..", "assets", "images", "landing", "senior_happy_face.jpg"))) {
+            Map<String, Object> livePairReq = Map.of(
+                    "imageBase64", elderFaceNeutral,
+                    "livenessFrameBase64", elderFaceHappy
+            );
+            mockMvc.perform(post("/api/auth/face/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(livePairReq)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.data.email").value("kamala.face.test@carevora.com"));
+        }
+
+        // 6. Blank image must be cleanly rejected
         mockMvc.perform(post("/api/auth/face/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("imageBase64", blankImage))))
