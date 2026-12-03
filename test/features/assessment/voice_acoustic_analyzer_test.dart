@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,7 +160,7 @@ void main() {
       expect(res.classification.profile, 'HAP');
     });
 
-    test('Anxious speech with vocal pitch instability detects Anxious', () {
+    test('Fearful speech with vocal pitch instability detects Fear', () {
       final n = (sr * 2.2).round();
       final f0 = List<double>.filled(n, 0.0);
       final amp = List<double>.filled(n, 0.0);
@@ -188,7 +189,7 @@ void main() {
 
       expect(res.classification.isReliable, isTrue);
       expect(res.classification.profile, 'FEA');
-      expect(res.classification.label, 'Anxious');
+      expect(res.classification.label, 'Fear');
     });
 
     test('Fluent conversational speech with pauses and an octave flip does not lock to Anxious', () {
@@ -301,6 +302,30 @@ void main() {
       expect(res.confidence, closeTo(0.84, 1e-6));
     });
 
+    test('enrolled voice does not fall back to unverified acoustic features offline', () async {
+      final mockClient = MockClient((_) async {
+        throw const SocketException('AI service is offline');
+      });
+      final service = VocalEmotionAiService(client: mockClient, baseUrl: 'http://localhost:8000');
+      final wavBytes = VoiceAcousticAnalyzer.encodePcm16ToWavBytes(List<int>.filled(1600, 1200));
+
+      final result = await service.evaluateRecordedAudio(
+        wavBytes: wavBytes,
+        acousticFeatures: const {
+          'usable_audio': true,
+          'voiced_duration_sec': 2.0,
+          'rms_mean': 0.08,
+          'f0_jitter': 0.01,
+          'f0_cv': 0.12,
+        },
+        speakerProfile: {'embedding': List<double>.filled(14, 0.25)},
+      );
+
+      expect(result.isReliable, isFalse);
+      expect(result.acousticProfile, 'INSUFFICIENT');
+      expect(result.statusNote, contains('Could not verify the enrolled elder voice'));
+    });
+
     test('enrollVoiceBaseline & speaker_profile isolate background voices', () async {
       final mockClient = MockClient((request) async {
         if (request.url.path == '/api/ml/enroll-voice') {
@@ -351,6 +376,61 @@ void main() {
       expect(res.isReliable, isFalse);
       expect(res.acousticProfile, 'BACKGROUND_VOICE');
       expect(res.profileLabel, 'Background voice detected / Ignored');
+    });
+
+    test('VoiceSessionEmotionAggregator averages mixed emotions across full session and skips background chatter', () {
+      final agg = VoiceSessionEmotionAggregator();
+
+      // Elder speaks mostly Sad (2 segments) & Anxious (1 segment), then briefly Happy at the end
+      agg.addSample(const VocalEmotionResult(
+        acousticProfile: 'SAD',
+        profileLabel: 'Sad',
+        vocalWellnessScore: 30.0,
+        confidence: 0.90,
+        probabilities: {'SAD': 0.85, 'FEA': 0.10, 'NEU': 0.05},
+      ));
+      agg.addSample(const VocalEmotionResult(
+        acousticProfile: 'SAD',
+        profileLabel: 'Sad',
+        vocalWellnessScore: 32.0,
+        confidence: 0.85,
+        probabilities: {'SAD': 0.80, 'NEU': 0.15, 'FEA': 0.05},
+      ));
+      agg.addSample(const VocalEmotionResult(
+        acousticProfile: 'FEA',
+        profileLabel: 'Anxious',
+        vocalWellnessScore: 42.0,
+        confidence: 0.80,
+        probabilities: {'FEA': 0.78, 'SAD': 0.14, 'ANG': 0.08},
+      ));
+      // Background chatter & silence must be excluded from elder session average
+      agg.addSample(const VocalEmotionResult(
+        acousticProfile: 'BACKGROUND_VOICE',
+        profileLabel: 'Background voice detected / Ignored',
+        vocalWellnessScore: 90.0,
+        confidence: 0.0,
+        probabilities: {'BACKGROUND_VOICE': 1.0},
+        isReliable: false,
+        status: 'background_voice_ignored',
+      ));
+      agg.addSample(VocalEmotionResult.insufficientAudio());
+      // Brief Happy tail must not override 3 earlier distressed segments
+      agg.addSample(const VocalEmotionResult(
+        acousticProfile: 'HAP',
+        profileLabel: 'Happy',
+        vocalWellnessScore: 86.0,
+        confidence: 0.75,
+        probabilities: {'HAP': 0.80, 'NEU': 0.20},
+      ));
+
+      final summary = agg.summarize();
+      expect(agg.sampleCount, 4);
+      expect(summary.isReliable, isTrue);
+      expect(summary.acousticProfile, 'SAD');
+      expect(summary.profileLabel, 'Sad');
+      // Weighted average: (30*0.9 + 32*0.85 + 42*0.8 + 86*0.75) / (0.9+0.85+0.8+0.75) = 46.1
+      expect(summary.vocalWellnessScore, closeTo(46.1, 0.2));
+      expect(summary.statusNote, contains('Session average (4 spoken segments)'));
     });
   });
 }

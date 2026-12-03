@@ -16,7 +16,7 @@ ACOUSTIC_PROFILES = {
     'HAP': {'pitch_variability': 0.85, 'speech_rate': 0.78, 'valence': 0.90, 'label': 'Happy'},
     'NEU': {'pitch_variability': 0.65, 'speech_rate': 0.60, 'valence': 0.70, 'label': 'Calm'},
     'SAD': {'pitch_variability': 0.35, 'speech_rate': 0.38, 'valence': 0.30, 'label': 'Sad'},
-    'FEA': {'pitch_variability': 0.75, 'speech_rate': 0.82, 'valence': 0.40, 'label': 'Anxious'},
+    'FEA': {'pitch_variability': 0.75, 'speech_rate': 0.82, 'valence': 0.40, 'label': 'Fear'},
     'ANG': {'pitch_variability': 0.90, 'speech_rate': 0.88, 'valence': 0.25, 'label': 'Angry'},
     'DIS': {'pitch_variability': 0.50, 'speech_rate': 0.45, 'valence': 0.20, 'label': 'Confused'},
     'INSUFFICIENT': {'pitch_variability': 0.0, 'speech_rate': 0.0, 'valence': 0.50, 'label': 'Insufficient Audio'},
@@ -283,7 +283,7 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
         est_floor = max(0.0008, float(np.percentile(quiet_or_flat, 25)))
     else:
         est_floor = max(0.0008, min(0.006, float(np.percentile(rms_vals, 10)) * 0.4))
-    active_rms_thresh = max(0.0020, est_floor * 2.0)
+    active_rms_thresh = max(0.0045, est_floor * 2.2)
 
     voiced_flags = []
     voiced_frames = []
@@ -397,15 +397,19 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
             or (rms_cv < 0.24 and envelope_mod < 0.45 and snr_val < 10.0)
         )
     )
+    is_mechanical_drone = (f0_cv < 0.016 and snr_val < 15.0) or (f0_cv < 0.010 and burst_count <= 2)
 
     usable = (
         (not is_stationary_hum)
+        and (not is_mechanical_drone)
         and (voiced_duration >= 0.45)
         and (strong_pitched_dur >= 0.20)
         and (harm_mean >= 0.45)
         and (flatness_mean <= 0.58)
         and (zcr_mean <= 0.34)
-        and not (burst_count < 2 and snr_val < 5.0 and rms_mean < 0.006)
+        and (rms_mean >= 0.0085)
+        and (snr_val >= 4.0)
+        and not (snr_val < 5.5 and rms_mean < 0.014)
     )
 
     return {
@@ -501,15 +505,22 @@ def classify_from_acoustic_features(feats: dict) -> dict:
         happy_s += 3.2
 
     # Animated upbeat speech: strong melodic F0 modulation, bright spectral centroid, low tremor
-    if rms_mean >= 0.032 and f0_cv >= 0.085 and f0_jitter < 0.055 and centroid >= 400.0 and f0_slope >= -10.0:
+    if rms_mean >= 0.011 and f0_cv >= 0.085 and f0_jitter < 0.055 and centroid >= 400.0 and f0_slope >= -10.0:
         happy_s += 2.2
     if f0_cv >= 0.105 and rms_mean >= 0.065 and f0_jitter < 0.048 and f0_slope >= -8.0:
         happy_s += 1.0
-    if f0_slope >= 8.0 and rms_mean >= 0.030:
+    if f0_slope >= 8.0 and rms_mean >= 0.012:
         happy_s += 0.9
 
-    # Sad / Crying: quiet low-energy weeping OR heavy slow sobbing with drooping F0 / muted tone
-    if rms_mean < 0.055 and f0_jitter < 0.085 and (f0_slope <= -3.0 or pause_ratio >= 0.28 or f0_cv < 0.09):
+    # Sad / Crying: quiet low-energy weeping (muted dark timbre / drooping pitch) OR heavy slow sobbing
+    if (
+        0.010 <= rms_mean < 0.055
+        and f0_jitter < 0.085
+        and (
+            (0.0 < centroid < 520.0 and (f0_slope <= -3.0 or pause_ratio >= 0.32))
+            or (f0_slope <= -8.0 and f0_cv <= 0.12 and rms_mean < 0.025)
+        )
+    ):
         sad_s += 2.4
     is_upbeat_bright = f0_cv >= 0.095 and f0_slope > -6.0 and centroid >= 420.0
     is_tense_tremor = f0_jitter >= 0.055 and centroid >= 440.0 and f0_slope > -18.0
@@ -543,12 +554,13 @@ def classify_from_acoustic_features(feats: dict) -> dict:
 
     # Calm / Relaxed speech: comfortable or soft fluent energy, low pitch jitter, smooth sustained phrases
     if (
-        (rms_mean >= 0.032 or (rms_mean >= 0.012 and f0_slope > -4.0))
+        rms_mean >= 0.011
         and f0_jitter < 0.052
-        and f0_cv <= 0.105
-        and abs(f0_slope) <= 14.0
+        and f0_cv <= 0.21
+        and abs(f0_slope) <= 15.0
         and burst_rate <= 2.2
         and not is_rhythmic_laughter
+        and not is_upbeat_bright
     ):
         calm_s += 2.6
     if burst_dur_ms >= 260.0 and rms_cv <= 0.45 and f0_jitter < 0.052 and burst_rate <= 2.2:
@@ -593,7 +605,7 @@ def classify_from_acoustic_features(feats: dict) -> dict:
         label = "Sad (Quiet / Low Energy)" if rms_mean < 0.055 else "Sad"
         score = float(np.clip(42.0 - conf * 18.0, 22.0, 45.0))
     elif top_k == "FEA":
-        label = "Anxious"
+        label = "Fear"
         score = float(np.clip(54.0 - conf * 16.0, 34.0, 54.0))
     else:
         top_k = "NEU"
@@ -715,7 +727,7 @@ def analyze_vocal_affect(
             cls_res = classify_from_acoustic_features(extracted_feats)
             used_real_dsp = True
 
-            has_enrolled_speaker = isinstance(speaker_profile, dict) and bool(speaker_profile.get("embedding"))
+            has_enrolled_speaker = speaker_profile is not None
 
             # Use trained bilingual Sinhala+RAVDESS real-audio ML classifier when signal passes VAD/noise gate,
             # is real vocal acoustics (not pure narrowband synthetic oscillator tests), and isn't
@@ -788,8 +800,13 @@ def analyze_vocal_affect(
                 used_ravdess_ml = True
                 used_sinhala_hybrid_ml = (active_speech_model_data is sinhala_data)
                 snr_cur = float(extracted_feats.get("snr_ratio", 0.0) or 0.0)
+                rms_cur = float(extracted_feats.get("rms_mean", 0.0) or 0.0)
                 bursts_cur = int(extracted_feats.get("burst_count", 0) or 0)
-                low_evidence_ambient = (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
+                low_evidence_ambient = (
+                    (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
+                    or (snr_cur < 7.5 and rms_cur < 0.015)
+                    or (best_cls == "SAD" and rms_cur < 0.018 and (top_prob < 0.74 or snr_cur < 10.0))
+                )
                 if (top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8) or low_evidence_ambient:
                     detected_profile = "INSUFFICIENT"
                     label = "Listening for clear voice..."
@@ -858,6 +875,28 @@ def analyze_vocal_affect(
     # 2. Path B: Real Browser/Client Measured DSP Acoustic Features
     elif acoustic_features and isinstance(acoustic_features, dict):
         extracted_feats = dict(acoustic_features)
+        if speaker_profile is not None:
+            return {
+                "modality": "Vocal Acoustic Analysis",
+                "method": "Speaker Identity Verification Required",
+                "data_source": "Speaker verification requires recorded WAV audio",
+                "status": "speaker_verification_unavailable",
+                "usable_audio": False,
+                "is_reliable": False,
+                "acoustic_profile": "INSUFFICIENT",
+                "profile_label": "Cannot verify elder voice",
+                "vocal_wellness_score": 0.0,
+                "confidence": 0.0,
+                "probabilities": {"INSUFFICIENT": 1.0},
+                "metrics": {"pitch_modulation": 0.0, "cadence_stability": 0.0, "valence_estimate": 0.5},
+                "acoustic_features": extracted_feats,
+                "speaker_verification": {
+                    "verified": False,
+                    "similarity": 0.0,
+                    "reason": "Recorded audio is required to verify the enrolled elder voice.",
+                },
+                "clinical_disclaimer": "No emotion was estimated because speaker identity could not be verified.",
+            }
         cls_res = classify_from_acoustic_features(extracted_feats)
         used_real_dsp = True
 
