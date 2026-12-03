@@ -23,4 +23,5 @@ public class LoginResponse {
     private Long caregiverId;
     private Long elderHomeId;
     private String elderHomeName;
+    private Boolean faceLoginEnabled;
 }

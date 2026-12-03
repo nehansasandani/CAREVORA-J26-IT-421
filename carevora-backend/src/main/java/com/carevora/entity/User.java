@@ -41,6 +41,10 @@ public class User {
     @Column(name = "avatar_url", columnDefinition = "LONGTEXT")
     private String avatarUrl;
 
+    @Lob
+    @Column(name = "face_embedding", columnDefinition = "LONGTEXT")
+    private String faceEmbedding;
+
     @Column(nullable = false)
     @Builder.Default
     private Boolean active = true;

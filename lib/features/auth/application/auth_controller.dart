@@ -434,6 +434,110 @@ class AuthNotifier extends ChangeNotifier {
     return false;
   }
 
+  Future<({bool success, String? message})> loginWithFace(
+    String imageBase64, {
+    bool rememberMe = true,
+  }) async {
+    _state = _state.copyWith(
+      isLoading: true,
+      errorMessage: null,
+      infoMessage: null,
+    );
+    notifyListeners();
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/auth/face/login');
+      final response = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'imageBase64': imageBase64}),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      Map<String, dynamic>? decoded;
+      try {
+        final raw = jsonDecode(response.body);
+        if (raw is Map<String, dynamic>) decoded = raw;
+      } catch (_) {}
+
+      if (response.statusCode == 200 && decoded != null && decoded['data'] != null) {
+        final data = decoded['data'] as Map<String, dynamic>;
+        final token = data['token'] as String?;
+        final email = (data['email'] as String? ?? '').trim().toLowerCase();
+        final name = data['name'] as String? ?? 'User';
+        final roleString = data['role'] as String?;
+        final role = _mapRoleString(roleString);
+        final elderHomeId = (data['elderHomeId'] as num?)?.toInt();
+        final elderHomeName = data['elderHomeName'] as String?;
+        final residentId = (data['residentId'] as num?)?.toInt();
+        final caregiverId = (data['caregiverId'] as num?)?.toInt();
+        final avatarUrl = data['avatarUrl'] as String?;
+
+        final prefs = await SharedPreferences.getInstance();
+        await _resetCollaborativeGameSession(
+          prefs: prefs,
+          cancelBackend: false,
+        );
+        if (rememberMe) {
+          await prefs.setBool('carevora_auth', true);
+          await prefs.setString('carevora_email', email);
+          await prefs.setString('carevora_user_name', name);
+          await prefs.setString('carevora_role', role.name);
+          if (token != null) await prefs.setString('carevora_token', token);
+          if (elderHomeId != null) {
+            await prefs.setInt('carevora_elder_home_id', elderHomeId);
+          }
+          if (elderHomeName != null) {
+            await prefs.setString('carevora_elder_home_name', elderHomeName);
+          }
+          if (residentId != null) {
+            await prefs.setInt('carevora_resident_id', residentId);
+          }
+          if (caregiverId != null) {
+            await prefs.setInt('carevora_caregiver_id', caregiverId);
+          }
+          if (avatarUrl != null && avatarUrl.isNotEmpty) {
+            await prefs.setString('carevora_avatar_url', avatarUrl);
+          } else {
+            await prefs.remove('carevora_avatar_url');
+          }
+        }
+
+        _state = _state.copyWith(
+          isAuthenticated: true,
+          email: email,
+          userName: name,
+          role: role,
+          token: token,
+          elderHomeId: elderHomeId,
+          elderHomeName: elderHomeName,
+          residentId: residentId,
+          caregiverId: caregiverId,
+          avatarUrl: avatarUrl,
+          isLoading: false,
+          failedAttempts: 0,
+        );
+        notifyListeners();
+        return (success: true, message: null);
+      }
+
+      final errMsg = decoded?['message']?.toString() ??
+          'Face not recognized. Please try again or sign in with email and password.';
+      _state = _state.copyWith(isLoading: false);
+      notifyListeners();
+      return (success: false, message: errMsg);
+    } catch (_) {
+      _state = _state.copyWith(isLoading: false);
+      notifyListeners();
+      return (
+        success: false,
+        message:
+            'Could not reach the authentication server. Please ensure the backend is running.',
+      );
+    }
+  }
+
   void _startLockoutCountdown(int seconds) {
     _lockoutTimer?.cancel();
     _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {

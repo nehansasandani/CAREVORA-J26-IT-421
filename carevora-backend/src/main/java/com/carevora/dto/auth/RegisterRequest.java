@@ -31,6 +31,9 @@ public class RegisterRequest {
     // Profile picture (Base64 data URL or image URL for CAREGIVER, ELDER, DOCTOR)
     private String avatarUrl;
 
+    // Optional live camera face photo (Base64 data URL) captured during registration for Face Login
+    private String faceImageBase64;
+
     // Selected Elder Home (Required for CAREGIVER and ELDER)
     private Long elderHomeId;
 

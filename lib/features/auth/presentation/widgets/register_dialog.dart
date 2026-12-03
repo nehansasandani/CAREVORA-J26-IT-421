@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'face_capture_dialog.dart';
 
 class RegisterDialog extends StatefulWidget {
   const RegisterDialog({super.key});
@@ -44,6 +45,8 @@ class _RegisterDialogState extends State<RegisterDialog> {
 
   Uint8List? _avatarBytes;
   String? _avatarBase64;
+  Uint8List? _faceBytes;
+  String? _faceBase64;
   final ImagePicker _imagePicker = ImagePicker();
 
   String _selectedRole = 'CAREGIVER'; // CAREGIVER, ELDER, DOCTOR
@@ -145,6 +148,24 @@ class _RegisterDialogState extends State<RegisterDialog> {
     setState(() {
       _avatarBytes = null;
       _avatarBase64 = null;
+    });
+  }
+
+  Future<void> _captureFaceForLogin() async {
+    final result = await FaceCaptureDialog.openForEnrollment(context);
+    if (result != null && mounted) {
+      setState(() {
+        _faceBytes = result.bytes;
+        _faceBase64 = result.base64DataUrl;
+        _errorMessage = null;
+      });
+    }
+  }
+
+  void _clearFaceCapture() {
+    setState(() {
+      _faceBytes = null;
+      _faceBase64 = null;
     });
   }
 
@@ -382,6 +403,9 @@ class _RegisterDialogState extends State<RegisterDialog> {
       if (_avatarBase64 != null && _avatarBase64!.isNotEmpty) {
         reqBody['avatarUrl'] = _avatarBase64;
       }
+      if (_faceBase64 != null && _faceBase64!.isNotEmpty) {
+        reqBody['faceImageBase64'] = _faceBase64;
+      }
 
       if (_selectedRole == 'CAREGIVER' || _selectedRole == 'ELDER') {
         reqBody['elderHomeId'] = elderHomeIdToAssign;
@@ -396,23 +420,53 @@ class _RegisterDialogState extends State<RegisterDialog> {
         reqBody['educationYears'] = eduVal ?? 12;
       }
 
-      await http
+      final res = await http
           .post(
             Uri.parse('${AppConfig.backendBaseUrl}/api/auth/register'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(reqBody),
           )
-          .timeout(const Duration(seconds: 4));
-    } catch (_) {}
+          .timeout(Duration(seconds: _faceBase64 != null ? 14 : 6));
+
+      if (res.statusCode != 200 && res.statusCode != 201) {
+        String msg = 'Registration failed (HTTP ${res.statusCode}).';
+        try {
+          final decoded = jsonDecode(res.body);
+          if (decoded is Map && decoded['message'] != null) {
+            msg = decoded['message'].toString();
+          }
+        } catch (_) {}
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = msg;
+          });
+        }
+        return;
+      }
+    } catch (_) {
+      if (_faceBase64 != null && mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage =
+              'Could not reach server to save your Face Login profile. Please ensure the backend is running.';
+        });
+        return;
+      }
+    }
 
     if (mounted) {
+      final faceNote = _faceBase64 != null
+          ? ' Face Login is enabled — you can now sign in with your face!'
+          : '';
       setState(() {
         _isLoading = false;
         _isSuccess = true;
         _lastRegisteredHomeOnly = false;
-        _successMessage = _selectedRole == 'DOCTOR'
-            ? 'Registered as Doctor with global clinical access across all elder homes.'
-            : 'Registered as ${_selectedRole.toLowerCase()} assigned to $assignedHomeName.';
+        _successMessage = (_selectedRole == 'DOCTOR'
+                ? 'Registered as Doctor with global clinical access across all elder homes.'
+                : 'Registered as ${_selectedRole.toLowerCase()} assigned to $assignedHomeName.') +
+            faceNote;
       });
     }
   }
@@ -1112,6 +1166,8 @@ class _RegisterDialogState extends State<RegisterDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildCompactAvatarRow(),
+              const SizedBox(height: 12),
+              _buildFaceLoginSetupRow(),
               const SizedBox(height: 16),
 
               LayoutBuilder(
@@ -1624,6 +1680,174 @@ class _RegisterDialogState extends State<RegisterDialog> {
                 },
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFaceLoginSetupRow() {
+    final isElder = _selectedRole == 'ELDER';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: _faceBytes != null
+            ? const Color(0xFFF0FDF4)
+            : const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _faceBytes != null
+              ? AppColors.riskLow.withValues(alpha: 0.5)
+              : const Color(0xFF99F6E4),
+        ),
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: _captureFaceForLogin,
+            borderRadius: BorderRadius.circular(30),
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _faceBytes != null
+                    ? AppColors.riskLowBg
+                    : const Color(0xFFCCFBF1),
+                border: Border.all(
+                  color: _faceBytes != null
+                      ? AppColors.riskLow
+                      : const Color(0xFF0D9488),
+                  width: 1.8,
+                ),
+              ),
+              child: ClipOval(
+                child: _faceBytes != null
+                    ? Image.memory(
+                        _faceBytes!,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                      )
+                    : const Icon(
+                        LucideIcons.scanFace,
+                        size: 22,
+                        color: Color(0xFF0D9488),
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    const Text(
+                      'Face Recognition Login',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _faceBytes != null
+                            ? AppColors.riskLowBg
+                            : const Color(0xFFCCFBF1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _faceBytes != null
+                            ? 'Face Ready'
+                            : (isElder ? 'Recommended' : 'Optional'),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: _faceBytes != null
+                              ? AppColors.riskLow
+                              : const Color(0xFF0F766E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _faceBytes != null
+                      ? 'Captured! Will be saved automatically when you register.'
+                      : 'Capture a live face photo for easy one-tap sign in.',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Wrap(
+            spacing: 6,
+            children: [
+              InkWell(
+                onTap: _captureFaceForLogin,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D9488),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _faceBytes != null
+                            ? LucideIcons.refreshCw
+                            : LucideIcons.camera,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _faceBytes != null ? 'Retake' : 'Capture Face',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_faceBytes != null)
+                InkWell(
+                  onTap: _clearFaceCapture,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppColors.riskHighBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      LucideIcons.trash2,
+                      size: 13,
+                      color: AppColors.riskHigh,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),

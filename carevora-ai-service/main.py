@@ -17,6 +17,7 @@ from audio_analyzer import analyze_vocal_affect, enroll_speaker_voice
 from ralpa_engine import RALPAEngine
 from cognitive_engine import CognitiveEngine, CognitiveValidationError
 from carevora_risk.predictor import RiskPredictor
+from face_auth import extract_face_embedding, decode_base64_image
 
 app = FastAPI(
     title="CAREVORA AI/ML Microservice",
@@ -505,6 +506,43 @@ def predict_metabolic(req: MetabolicRiskRequest):
 def metabolic_model_info():
     predictor = _require_metabolic_predictor()
     return {"success": True, "data": predictor.manifest}
+
+
+# ============================================================================
+# Face Recognition Authentication Endpoints (Passwordless Elder Login)
+# ============================================================================
+
+class FaceEmbeddingBase64Request(BaseModel):
+    image_base64: str = Field(..., description="Base64-encoded image or data URL from live camera")
+
+
+@app.post("/api/ml/face/extract-embedding", tags=["Face Authentication"],
+          summary="Extract a facial embedding vector from an uploaded photo")
+async def extract_face_embedding_file(file: UploadFile = File(...)):
+    contents = await file.read()
+    res = extract_face_embedding(contents)
+    return {
+        "success": res.get("status") == "success",
+        **res,
+    }
+
+
+@app.post("/api/ml/face/extract-embedding-base64", tags=["Face Authentication"],
+          summary="Extract a facial embedding vector from a base64-encoded photo")
+def extract_face_embedding_base64(req: FaceEmbeddingBase64Request):
+    try:
+        image_bytes = decode_base64_image(req.image_base64)
+    except Exception as exc:
+        return {
+            "success": False,
+            "status": "error",
+            "message": f"Invalid base64 image payload: {exc}",
+        }
+    res = extract_face_embedding(image_bytes)
+    return {
+        "success": res.get("status") == "success",
+        **res,
+    }
 
 
 if __name__ == "__main__":

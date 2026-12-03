@@ -11,6 +11,7 @@ import 'common/glass_container.dart';
 import 'common/gradient_button.dart';
 import 'common/rotating_message.dart';
 import 'common/shake_widget.dart';
+import 'face_capture_dialog.dart';
 import 'forgot_password_sheet.dart';
 import 'lockout_banner.dart';
 import 'protected_signin_strip.dart';
@@ -190,6 +191,30 @@ class _GlassLoginCardState extends ConsumerState<GlassLoginCard> {
     );
   }
 
+  Future<void> _openFaceLoginDialog() async {
+    final success = await FaceCaptureDialog.openForLogin(
+      context,
+      onVerifyFace: (base64DataUrl) => ref.read(authProvider).loginWithFace(
+            base64DataUrl,
+            rememberMe: _rememberMe,
+          ),
+    );
+
+    if (success == true && mounted) {
+      setState(() => _showSuccessCheck = true);
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      final authState = ref.read(authProvider).state;
+      if (authState.isAdmin) {
+        context.go('/admin/dashboard');
+      } else if (authState.isElder) {
+        context.go('/dashboard');
+      } else {
+        context.go('/dashboard/residents');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authNotifier = ref.watch(authProvider);
@@ -314,7 +339,72 @@ class _GlassLoginCardState extends ConsumerState<GlassLoginCard> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
+
+                // Sign in with Face (Elder Easy Login) — Prominent top placement
+                ElevatedButton(
+                  onPressed: authState.isLoading ? null : _openFaceLoginDialog,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 48),
+                    backgroundColor: const Color(0xFF0D9488),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        LucideIcons.scanFace,
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                      SizedBox(width: 9),
+                      Text(
+                        'Sign in with Face (Easy Login)',
+                        style: TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Subtle divider before email/password login
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: AppColors.border,
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'or sign in with email',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: AppColors.border,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
 
                 // Demo Mode Access Chip
                 if (kDemoMode && !_isDemoChipDismissed) ...[
