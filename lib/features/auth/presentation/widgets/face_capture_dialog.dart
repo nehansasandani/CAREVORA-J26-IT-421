@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -435,202 +436,302 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: 460,
-          maxHeight: (screenHeight * 0.90).clamp(420.0, 680.0),
+          maxWidth: 468,
+          maxHeight: (screenHeight * 0.90).clamp(420.0, 690.0),
         ),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: AppColors.lilac.withValues(alpha: 0.9),
-              width: 1.5,
-            ),
+            borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF1E1B4B).withValues(alpha: 0.25),
-                blurRadius: 32,
-                offset: const Offset(0, 14),
+                color: const Color(0xFF1E1B4B).withValues(alpha: 0.34),
+                blurRadius: 42,
+                offset: const Offset(0, 18),
+              ),
+              BoxShadow(
+                color: const Color(0xFF0D9488).withValues(alpha: 0.16),
+                blurRadius: 26,
+                spreadRadius: -4,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.45),
+              width: 1.5,
+            ),
+          ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Header
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(22, 18, 16, 16),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Color(0xFF312E81),
-                          Color(0xFF6D28D9),
-                          Color(0xFF0D9488),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xF5F5F3FF),
+                      Color(0xF2EEF2FF),
+                      Color(0xF5ECFEFF),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    // Subtle ambient aurora glow orbs behind dialog body
+                    Positioned(
+                      top: 90,
+                      left: -45,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 170,
+                          height: 170,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                const Color(0xFF8B5CF6).withValues(alpha: 0.18),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
+                    Positioned(
+                      bottom: -40,
+                      right: -35,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 190,
+                          height: 190,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: const Icon(
-                            LucideIcons.scanFace,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isLogin ? 'Sign in with Face' : 'Register Your Face',
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                isLogin
-                                    ? 'Look directly at the camera to sign in easily'
-                                    : 'Look straight ahead in good light to save Face Login',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                ),
-                              ),
-                            ],
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                const Color(0xFF14B8A6).withValues(alpha: 0.20),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: _voiceEnabled ? 'Mute voice guide' : 'Enable voice guide',
-                          onPressed: _toggleVoice,
-                          icon: Icon(
-                            _voiceEnabled
-                                ? LucideIcons.volume2
-                                : LucideIcons.volumeX,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _isVerifying
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
 
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Camera Viewport / Captured Preview
-                        _buildPreviewArea(),
-                        const SizedBox(height: 14),
-
-                        // Friendly tip
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primarySoft.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                isLogin
-                                    ? LucideIcons.shieldCheck
-                                    : Icons.wb_sunny_outlined,
-                                size: 16,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  isLogin
-                                      ? 'Look live at the camera — auto-scanning with anti-spoofing liveness check.'
-                                      : 'Look at the camera in good lighting — anywhere in the frame works.',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primaryDeep,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Error Banner
-                        if (_statusError != null) ...[
-                          const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Aurora Gradient Header
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppColors.riskHighBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: AppColors.riskHigh.withValues(alpha: 0.35),
+                            padding: const EdgeInsets.fromLTRB(22, 18, 14, 16),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Color(0xFF312E81),
+                                  Color(0xFF6D28D9),
+                                  Color(0xFF0D9488),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
                               ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
-                                  Icons.error_outline_rounded,
-                                  size: 18,
-                                  color: AppColors.riskHigh,
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.30),
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.scanFace,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 12),
                                 Expanded(
-                                  child: Text(
-                                    _statusError!,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.riskHigh,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isLogin ? 'Sign in with Face' : 'Register Your Face',
+                                        style: const TextStyle(
+                                          fontFamily: 'Plus Jakarta Sans',
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        isLogin
+                                            ? 'Look directly at the camera to sign in easily'
+                                            : 'Look straight ahead in good light to save Face Login',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white.withValues(alpha: 0.9),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  margin: const EdgeInsets.only(right: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: IconButton(
+                                    tooltip: _voiceEnabled ? 'Mute voice guide' : 'Enable voice guide',
+                                    onPressed: _toggleVoice,
+                                    icon: Icon(
+                                      _voiceEnabled
+                                          ? LucideIcons.volume2
+                                          : LucideIcons.volumeX,
+                                      color: Colors.white,
+                                      size: 19,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: IconButton(
+                                    onPressed: _isVerifying
+                                        ? null
+                                        : () => Navigator.of(context).pop(),
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      color: Colors.white,
+                                      size: 20,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
+
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Camera Viewport / Captured Preview
+                                _buildPreviewArea(),
+                                const SizedBox(height: 14),
+
+                                // Frosted Glass Info Strip
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 13,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFFDDD6FE).withValues(alpha: 0.9),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: isLogin
+                                              ? const Color(0xFFCCFBF1)
+                                              : AppColors.primarySoft,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Icon(
+                                          isLogin
+                                              ? LucideIcons.shieldCheck
+                                              : Icons.wb_sunny_outlined,
+                                          size: 15,
+                                          color: isLogin
+                                              ? const Color(0xFF0D9488)
+                                              : AppColors.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          isLogin
+                                              ? 'Look live at the camera — auto-scanning with anti-spoofing liveness check.'
+                                              : 'Look at the camera in good lighting — anywhere in the frame works.',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.navy,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                // Error Banner
+                                if (_statusError != null) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.riskHighBg.withValues(alpha: 0.95),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: AppColors.riskHigh.withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.error_outline_rounded,
+                                          size: 18,
+                                          color: AppColors.riskHigh,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            _statusError!,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.riskHigh,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+
+                                const SizedBox(height: 16),
+
+                                // Action Buttons
+                                _buildActions(isLogin),
+                              ],
+                            ),
+                          ),
                         ],
-
-                        const SizedBox(height: 16),
-
-                        // Action Buttons
-                        _buildActions(isLogin),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -640,83 +741,113 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
   }
 
   Widget _buildPreviewArea() {
+    final borderColors = (_isMatched || _capturedBytes != null)
+        ? const [Color(0xFF10B981), Color(0xFF059669)]
+        : (_isVerifying || _autoScanActive)
+            ? const [Color(0xFF6366F1), Color(0xFF14B8A6)]
+            : const [Color(0xFF818CF8), Color(0xFF2DD4BF)];
+
+    final glowColor = (_isMatched || _capturedBytes != null)
+        ? const Color(0xFF10B981)
+        : const Color(0xFF0D9488);
+
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: Container(
+        padding: const EdgeInsets.all(2.8),
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: _isMatched || _capturedBytes != null
-                ? AppColors.riskLow
-                : (_isVerifying || _autoScanActive
-                    ? const Color(0xFF0D9488)
-                    : AppColors.primary.withValues(alpha: 0.45)),
-            width: _isMatched ? 3 : 2,
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            colors: borderColors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: glowColor.withValues(alpha: _isMatched ? 0.35 : 0.20),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (_capturedBytes != null)
-                Image.memory(
-                  _capturedBytes!,
-                  fit: BoxFit.cover,
-                )
-              else if (_isInitializing)
-                const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(color: Colors.white),
-                      SizedBox(height: 12),
-                      Text(
-                        'Starting camera...',
-                        style: TextStyle(color: Colors.white70, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                )
-              else if (_controller != null && _controller!.value.isInitialized)
-                FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: kIsWeb
-                        ? (_controller!.value.previewSize?.width ?? 640)
-                        : (_controller!.value.previewSize?.height ?? 480),
-                    height: kIsWeb
-                        ? (_controller!.value.previewSize?.height ?? 480)
-                        : (_controller!.value.previewSize?.width ?? 640),
-                    child: CameraPreview(_controller!),
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Center(
+          borderRadius: BorderRadius.circular(19.5),
+          child: Container(
+            color: const Color(0xFF0F172A),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_capturedBytes != null)
+                  Image.memory(
+                    _capturedBytes!,
+                    fit: BoxFit.cover,
+                  )
+                else if (_isInitializing)
+                  const Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          LucideIcons.cameraOff,
-                          size: 38,
-                          color: Colors.white70,
-                        ),
-                        const SizedBox(height: 10),
+                        CircularProgressIndicator(color: Colors.white),
+                        SizedBox(height: 12),
                         Text(
-                          _cameraError ?? 'Camera unavailable.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                          ),
+                          'Starting camera...',
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
                         ),
                       ],
                     ),
+                  )
+                else if (_controller != null && _controller!.value.isInitialized)
+                  FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(
+                      width: kIsWeb
+                          ? (_controller!.value.previewSize?.width ?? 640)
+                          : (_controller!.value.previewSize?.height ?? 480),
+                      height: kIsWeb
+                          ? (_controller!.value.previewSize?.height ?? 480)
+                          : (_controller!.value.previewSize?.width ?? 640),
+                      child: CameraPreview(_controller!),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            LucideIcons.cameraOff,
+                            size: 38,
+                            color: Colors.white70,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _cameraError ?? 'Camera unavailable.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+
+                // Minimal 4-corner biometric brackets (unobtrusive — keeps face 100% open)
+                if (_capturedBytes == null &&
+                    _controller != null &&
+                    _controller!.value.isInitialized)
+                  IgnorePointer(
+                    child: CustomPaint(
+                      painter: _CornerBracketsPainter(
+                        color: _isMatched
+                            ? const Color(0xFF34D399)
+                            : Colors.white.withValues(alpha: 0.78),
+                      ),
+                    ),
+                  ),
 
               // Smooth non-blocking live auto-scan status pill at bottom of preview
               if (widget.mode == FaceCaptureMode.login &&
@@ -800,6 +931,7 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -855,47 +987,76 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hasLiveCamera)
-          ElevatedButton.icon(
-            onPressed: (_isCapturing || _isVerifying || _isMatched)
-                ? null
-                : () => _captureFromCamera(isAuto: false),
-            icon: (_isCapturing || _isVerifying)
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  )
-                : Icon(
-                    _isMatched
-                        ? Icons.check_circle_rounded
-                        : (isLogin ? LucideIcons.scanFace : LucideIcons.camera),
-                    size: 20,
-                    color: Colors.white,
-                  ),
-            label: Text(
-              isLogin
-                  ? (_isMatched
-                      ? 'Signed In!'
-                      : (_isVerifying
-                          ? 'Scanning Automatically...'
-                          : (_autoScanActive
-                              ? 'Scan Now (Auto-Scanning...)'
-                              : 'Scan & Sign In')))
-                  : 'Capture Face Photo',
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+          Container(
+            height: 52,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: LinearGradient(
+                colors: _isMatched
+                    ? const [Color(0xFF10B981), Color(0xFF059669)]
+                    : (_isCapturing || _isVerifying)
+                        ? const [Color(0xFF6366F1), Color(0xFF0D9488)]
+                        : const [Color(0xFF4F46E5), Color(0xFF0D9488)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: (_isMatched
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF4F46E5))
+                      .withValues(alpha: 0.28),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _isMatched ? AppColors.riskLow : AppColors.primary,
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
                 borderRadius: BorderRadius.circular(14),
+                onTap: (_isCapturing || _isVerifying || _isMatched)
+                    ? null
+                    : () => _captureFromCamera(isAuto: false),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_isCapturing || _isVerifying)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
+                    else
+                      Icon(
+                        _isMatched
+                            ? Icons.check_circle_rounded
+                            : (isLogin ? LucideIcons.scanFace : LucideIcons.camera),
+                        size: 20,
+                        color: Colors.white,
+                      ),
+                    const SizedBox(width: 9),
+                    Text(
+                      isLogin
+                          ? (_isMatched
+                              ? 'Signed In!'
+                              : (_isVerifying
+                                  ? 'Scanning Automatically...'
+                                  : (_autoScanActive
+                                      ? 'Scan Now (Auto-Scanning...)'
+                                      : 'Scan & Sign In')))
+                          : 'Capture Face Photo',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           )
@@ -935,4 +1096,74 @@ class _FaceCaptureDialogState extends State<FaceCaptureDialog> {
       ],
     );
   }
+}
+
+/// Draws sleek minimal L-shaped corner scanner brackets at the four corners
+/// of the camera viewport without obstructing the user's face.
+class _CornerBracketsPainter extends CustomPainter {
+  final Color color;
+
+  const _CornerBracketsPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3.0
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    const inset = 14.0;
+    const arm = 22.0;
+    const radius = 8.0;
+
+    final left = inset;
+    final top = inset;
+    final right = size.width - inset;
+    final bottom = size.height - inset;
+
+    // Top-left
+    canvas.drawPath(
+      Path()
+        ..moveTo(left, top + arm)
+        ..lineTo(left, top + radius)
+        ..quadraticBezierTo(left, top, left + radius, top)
+        ..lineTo(left + arm, top),
+      paint,
+    );
+
+    // Top-right
+    canvas.drawPath(
+      Path()
+        ..moveTo(right - arm, top)
+        ..lineTo(right - radius, top)
+        ..quadraticBezierTo(right, top, right, top + radius)
+        ..lineTo(right, top + arm),
+      paint,
+    );
+
+    // Bottom-left
+    canvas.drawPath(
+      Path()
+        ..moveTo(left, bottom - arm)
+        ..lineTo(left, bottom - radius)
+        ..quadraticBezierTo(left, bottom, left + radius, bottom)
+        ..lineTo(left + arm, bottom),
+      paint,
+    );
+
+    // Bottom-right
+    canvas.drawPath(
+      Path()
+        ..moveTo(right - arm, bottom)
+        ..lineTo(right - radius, bottom)
+        ..quadraticBezierTo(right, bottom, right, bottom - radius)
+        ..lineTo(right, bottom - arm),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerBracketsPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
