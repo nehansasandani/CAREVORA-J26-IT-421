@@ -440,10 +440,6 @@ class _ElderInteractiveHomePageState
                     _buildGuidedCareJourney(context, currentSlot, isSinhala),
                     const SizedBox(height: 24),
 
-                    // 4. Quick Carevora Hub Links (Cognitive, Metabolic, Care Help)
-                    _buildQuickServicesStrip(context, isSinhala),
-                    const SizedBox(height: 24),
-
                     // 5. Mindful Leisure Studio (Books, Creative Arts, Calm Music)
                     _buildLeisureStudioSection(context, isSinhala),
                     const SizedBox(height: 20),
@@ -1236,112 +1232,124 @@ class _ElderInteractiveHomePageState
     final emotionalSlot = _selectedEmotionalSlot ?? currentSlot;
     final memorySlot = _selectedMemorySlot ?? currentSlot;
 
-    final emotionalCard = _buildJourneyCard(
-      context: context,
-      isSinhala: isSinhala,
-      activityKey: 'emotional',
-      title: isSinhala ? 'මානසික සුවතාවය' : 'Emotional Wellness',
-      subtitle: isSinhala
-          ? 'ඔබගේ හැඟීම් බෙදාගෙන සිත සැහැල්ලු කරගමු'
-          : 'Share your thoughts and calm your mind with AI companion',
-      icon: LucideIcons.heartHandshake,
-      headerGradient: const [Color(0xFF6D28D9), Color(0xFF9333EA)],
-      accentColor: AppColors.primary,
-      softBg: AppColors.primarySoft,
-      selectedSlot: emotionalSlot,
-      currentSlot: currentSlot,
-      onSlotChanged: (slot) {
-        setState(() => _selectedEmotionalSlot = slot);
-        _speak(
-          '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මානසික සුවතා සැසිය' : 'emotional session'}',
+    Widget buildEmotionalCard({required bool stretchHeight}) =>
+        _buildJourneyCard(
+          context: context,
           isSinhala: isSinhala,
+          stretchHeight: stretchHeight,
+          activityKey: 'emotional',
+          imageAsset: 'assets/images/journey_emotional.jpg',
+          emoji: '💜',
+          badgeText: isSinhala ? 'හදවතට සමීප සුවය' : 'Calm & Care',
+          title: isSinhala ? 'මානසික සුවතාවය' : 'Emotional Wellness',
+          subtitle: isSinhala
+              ? 'ඔබගේ හැඟීම් බෙදාගෙන සිත සැහැල්ලු කරගමු'
+              : 'Share your thoughts and calm your mind with AI companion',
+          icon: LucideIcons.heartHandshake,
+          headerGradient: const [Color(0xFF6D28D9), Color(0xFF9333EA)],
+          accentColor: AppColors.primary,
+          softBg: AppColors.primarySoft,
+          selectedSlot: emotionalSlot,
+          currentSlot: currentSlot,
+          onSlotChanged: (slot) {
+            setState(() => _selectedEmotionalSlot = slot);
+            _speak(
+              '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මානසික සුවතා සැසිය' : 'emotional session'}',
+              isSinhala: isSinhala,
+            );
+          },
+          slotTitle: _emotionalSlotTitle(emotionalSlot, isSinhala),
+          slotTime: _slotTimeRange(emotionalSlot, isSinhala),
+          activities: _emotionalActivities(emotionalSlot, isSinhala),
+          primaryButtonText: _isSlotDone('emotional', emotionalSlot)
+              ? (isSinhala
+                  ? 'සම්පූර්ණයි (${_nextSlotInfo(emotionalSlot, true)}) ✓'
+                  : 'Completed (${_nextSlotInfo(emotionalSlot, false)}) ✓')
+              : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Wellness Session'),
+          onPrimaryTap: () {
+            if (_isSlotDone('emotional', emotionalSlot)) {
+              _showSessionAlreadyCompletedDialog(
+                context: context,
+                activityTitle:
+                    isSinhala ? 'මානසික ක්‍රියාකාරකම්' : 'Emotional Wellness',
+                slot: emotionalSlot,
+                isSinhala: isSinhala,
+                onContinueAnyway: () => context.go('/dashboard/emotional'),
+              );
+            } else {
+              _markSessionCompleted('emotional', emotionalSlot);
+              _speak(
+                isSinhala
+                    ? 'මානසික සුවතා කතාබහ වෙත පිවිසෙමු.'
+                    : 'Opening emotional wellness check-in.',
+                isSinhala: isSinhala,
+              );
+              context.go('/dashboard/emotional');
+            }
+          },
+          footerHintText: isSinhala
+              ? 'හඬින් හෝ අතින් පහසුවෙන් කතා කරන්න'
+              : 'Voice-friendly calm AI companion',
         );
-      },
-      slotTitle: _emotionalSlotTitle(emotionalSlot, isSinhala),
-      slotTime: _slotTimeRange(emotionalSlot, isSinhala),
-      activities: _emotionalActivities(emotionalSlot, isSinhala),
-      primaryButtonText: _isSlotDone('emotional', emotionalSlot)
-          ? (isSinhala
-              ? 'සම්පූර්ණයි (${_nextSlotInfo(emotionalSlot, true)}) ✓'
-              : 'Completed (${_nextSlotInfo(emotionalSlot, false)}) ✓')
-          : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Wellness Session'),
-      onPrimaryTap: () {
-        if (_isSlotDone('emotional', emotionalSlot)) {
-          _showSessionAlreadyCompletedDialog(
-            context: context,
-            activityTitle:
-                isSinhala ? 'මානසික ක්‍රියාකාරකම්' : 'Emotional Wellness',
-            slot: emotionalSlot,
-            isSinhala: isSinhala,
-            onContinueAnyway: () => context.go('/dashboard/emotional'),
-          );
-        } else {
-          _markSessionCompleted('emotional', emotionalSlot);
-          _speak(
-            isSinhala
-                ? 'මානසික සුවතා කතාබහ වෙත පිවිසෙමු.'
-                : 'Opening emotional wellness check-in.',
-            isSinhala: isSinhala,
-          );
-          context.go('/dashboard/emotional');
-        }
-      },
-    );
 
-    final memoryCard = _buildJourneyCard(
-      context: context,
-      isSinhala: isSinhala,
-      activityKey: 'memory',
-      title: isSinhala ? 'මතක ශක්තිය හා ක්‍රීඩා' : 'Memory & Mind Games',
-      subtitle: isSinhala
-          ? 'මතකය සහ අවධානය සතුටින් වර්ධනය කරන ක්‍රීඩා'
-          : 'Fun puzzles & recall challenges to keep your mind sharp',
-      icon: LucideIcons.brainCircuit,
-      headerGradient: const [Color(0xFF1D4ED8), Color(0xFF0D9488)],
-      accentColor: const Color(0xFF0F766E),
-      softBg: const Color(0xFFE0F2FE),
-      selectedSlot: memorySlot,
-      currentSlot: currentSlot,
-      onSlotChanged: (slot) {
-        setState(() => _selectedMemorySlot = slot);
-        _speak(
-          '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මනස ක්‍රීඩා සැසිය' : 'memory session'}',
+    Widget buildMemoryCard({required bool stretchHeight}) => _buildJourneyCard(
+          context: context,
           isSinhala: isSinhala,
+          stretchHeight: stretchHeight,
+          activityKey: 'memory',
+          imageAsset: 'assets/images/journey_memory.jpg',
+          emoji: '🧩',
+          badgeText: isSinhala ? 'මනස ප්‍රබෝධය' : 'Brain Boost',
+          title: isSinhala ? 'මතක ශක්තිය හා ක්‍රීඩා' : 'Memory & Mind Games',
+          subtitle: isSinhala
+              ? 'මතකය සහ අවධානය සතුටින් වර්ධනය කරන ක්‍රීඩා'
+              : 'Fun puzzles & recall challenges to keep your mind sharp',
+          icon: LucideIcons.brainCircuit,
+          headerGradient: const [Color(0xFF1D4ED8), Color(0xFF0D9488)],
+          accentColor: const Color(0xFF0F766E),
+          softBg: const Color(0xFFE0F2FE),
+          selectedSlot: memorySlot,
+          currentSlot: currentSlot,
+          onSlotChanged: (slot) {
+            setState(() => _selectedMemorySlot = slot);
+            _speak(
+              '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මනස ක්‍රීඩා සැසිය' : 'memory session'}',
+              isSinhala: isSinhala,
+            );
+          },
+          slotTitle: _memorySlotTitle(memorySlot, isSinhala),
+          slotTime: _slotTimeRange(memorySlot, isSinhala),
+          activities: _memoryActivities(memorySlot, isSinhala),
+          primaryButtonText: _isSlotDone('memory', memorySlot)
+              ? (isSinhala
+                  ? 'සම්පූර්ණයි (${_nextSlotInfo(memorySlot, true)}) ✓'
+                  : 'Completed (${_nextSlotInfo(memorySlot, false)}) ✓')
+              : (isSinhala ? 'මතක ක්‍රීඩා වෙත යන්න' : 'Play Memory Games'),
+          onPrimaryTap: () {
+            if (_isSlotDone('memory', memorySlot)) {
+              _showSessionAlreadyCompletedDialog(
+                context: context,
+                activityTitle:
+                    isSinhala ? 'මනස පරීක්ෂණ ක්‍රීඩා' : 'Memory Games',
+                slot: memorySlot,
+                isSinhala: isSinhala,
+                onContinueAnyway: () => context.go('/dashboard/memory-games'),
+              );
+            } else {
+              _markSessionCompleted('memory', memorySlot);
+              _speak(
+                isSinhala
+                    ? 'මතක ක්‍රීඩා පිටුව වෙත යමු.'
+                    : 'Opening memory games world.',
+                isSinhala: isSinhala,
+              );
+              context.go('/dashboard/memory-games');
+            }
+          },
+          secondaryActionText:
+              isSinhala ? 'මතක පරීක්ෂාව කරන්න' : 'Take Memory Check',
+          onSecondaryTap: () => context.go('/dashboard/cognitive/session'),
         );
-      },
-      slotTitle: _memorySlotTitle(memorySlot, isSinhala),
-      slotTime: _slotTimeRange(memorySlot, isSinhala),
-      activities: _memoryActivities(memorySlot, isSinhala),
-      primaryButtonText: _isSlotDone('memory', memorySlot)
-          ? (isSinhala
-              ? 'සම්පූර්ණයි (${_nextSlotInfo(memorySlot, true)}) ✓'
-              : 'Completed (${_nextSlotInfo(memorySlot, false)}) ✓')
-          : (isSinhala ? 'මතක ක්‍රීඩා වෙත යන්න' : 'Play Memory Games'),
-      onPrimaryTap: () {
-        if (_isSlotDone('memory', memorySlot)) {
-          _showSessionAlreadyCompletedDialog(
-            context: context,
-            activityTitle:
-                isSinhala ? 'මනස පරීක්ෂණ ක්‍රීඩා' : 'Memory Games',
-            slot: memorySlot,
-            isSinhala: isSinhala,
-            onContinueAnyway: () => context.go('/dashboard/memory-games'),
-          );
-        } else {
-          _markSessionCompleted('memory', memorySlot);
-          _speak(
-            isSinhala
-                ? 'මතක ක්‍රීඩා පිටුව වෙත යමු.'
-                : 'Opening memory games world.',
-            isSinhala: isSinhala,
-          );
-          context.go('/dashboard/memory-games');
-        }
-      },
-      secondaryActionText:
-          isSinhala ? 'මතක පරීක්ෂාව කරන්න' : 'Take Memory Check',
-      onSecondaryTap: () => context.go('/dashboard/cognitive/session'),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1361,20 +1369,22 @@ class _ElderInteractiveHomePageState
         LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth >= 900) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: emotionalCard),
-                  const SizedBox(width: 22),
-                  Expanded(child: memoryCard),
-                ],
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: buildEmotionalCard(stretchHeight: true)),
+                    const SizedBox(width: 22),
+                    Expanded(child: buildMemoryCard(stretchHeight: true)),
+                  ],
+                ),
               );
             }
             return Column(
               children: [
-                emotionalCard,
+                buildEmotionalCard(stretchHeight: false),
                 const SizedBox(height: 18),
-                memoryCard,
+                buildMemoryCard(stretchHeight: false),
               ],
             );
           },
@@ -1529,7 +1539,11 @@ class _ElderInteractiveHomePageState
   Widget _buildJourneyCard({
     required BuildContext context,
     required bool isSinhala,
+    required bool stretchHeight,
     required String activityKey,
+    required String imageAsset,
+    required String emoji,
+    required String badgeText,
     required String title,
     required String subtitle,
     required IconData icon,
@@ -1546,8 +1560,346 @@ class _ElderInteractiveHomePageState
     required VoidCallback onPrimaryTap,
     String? secondaryActionText,
     VoidCallback? onSecondaryTap,
+    String? footerHintText,
   }) {
     final isCurrentSelectedDone = _isSlotDone(activityKey, selectedSlot);
+
+    final bodyContent = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Title & Subtitle Band (cleanly aligned with Leisure Cards)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: headerGradient,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.22),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.muted,
+                        height: 1.35,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Segmented Time Slot Switcher
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F4F9),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: DailyAssessmentSlot.values.map((slot) {
+                final selected = slot == selectedSlot;
+                final done = _isSlotDone(activityKey, slot);
+                final isNow = slot == currentSlot;
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => onSlotChanged(slot),
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: selected ? Colors.white : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: selected
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            slot == DailyAssessmentSlot.morning
+                                ? LucideIcons.sunrise
+                                : (slot == DailyAssessmentSlot.afternoon
+                                    ? LucideIcons.sun
+                                    : LucideIcons.moon),
+                            size: 13.5,
+                            color: selected ? accentColor : AppColors.muted,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              _slotLabel(slot, isSinhala),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight:
+                                    selected ? FontWeight.w800 : FontWeight.w600,
+                                color: selected ? AppColors.navy : AppColors.body,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (done) ...[
+                            const SizedBox(width: 4),
+                            const Icon(
+                              LucideIcons.checkCircle2,
+                              size: 13,
+                              color: Color(0xFF16A34A),
+                            ),
+                          ] else if (isNow) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: accentColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 15),
+
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            child: KeyedSubtree(
+              key: ValueKey('${activityKey}_${selectedSlot.name}_$isSinhala'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          slotTitle,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: softBg,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.clock,
+                              size: 12,
+                              color: accentColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              slotTime,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: accentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ...activities.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: isCurrentSelectedDone
+                                  ? const Color(0xFFDCFCE7)
+                                  : softBg,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              LucideIcons.check,
+                              size: 13,
+                              color: isCurrentSelectedDone
+                                  ? const Color(0xFF15803D)
+                                  : accentColor,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.body,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          if (stretchHeight) const Spacer() else const SizedBox(height: 12),
+
+          // Primary CTA Button
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onPrimaryTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isCurrentSelectedDone
+                        ? const [Color(0xFF16A34A), Color(0xFF15803D)]
+                        : headerGradient,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (isCurrentSelectedDone
+                              ? const Color(0xFF16A34A)
+                              : accentColor)
+                          .withValues(alpha: 0.25),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      primaryButtonText,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(
+                      LucideIcons.arrowRight,
+                      color: Colors.white,
+                      size: 17,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+          // Equal-Height Footer Slot so both cards align pixel-perfectly
+          SizedBox(
+            height: 36,
+            child: Center(
+              child: (secondaryActionText != null && onSecondaryTap != null)
+                  ? TextButton.icon(
+                      onPressed: onSecondaryTap,
+                      icon: Icon(
+                        LucideIcons.clipboardCheck,
+                        size: 15,
+                        color: accentColor,
+                      ),
+                      label: Text(
+                        secondaryActionText,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.sparkles,
+                          size: 14,
+                          color: accentColor.withValues(alpha: 0.8),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          footerHintText ?? '',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -1567,462 +1919,144 @@ class _ElderInteractiveHomePageState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Gradient Top Header Band
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: headerGradient,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Row(
+            // Illustrated Banner Header Picture (Cohesive with Leisure Studio Cards)
+            SizedBox(
+              height: 156,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
+                  Image.asset(
+                    imageAsset,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: headerGradient,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(icon, color: Colors.white, size: 46),
+                    ),
+                  ),
+                  // Subtle bottom white gradient blend into card surface
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 48,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.white.withValues(alpha: 0.92),
+                          ],
+                        ),
                       ),
                     ),
-                    child: Icon(icon, color: Colors.white, size: 26),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
+                  // Floating Top-Left Pill Badge
+                  Positioned(
+                    top: 14,
+                    left: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: accentColor.withValues(alpha: 0.25),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white.withValues(alpha: 0.88),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Segmented Time Slot Switcher + Animated Details
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F9),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: DailyAssessmentSlot.values.map((slot) {
-                        final selected = slot == selectedSlot;
-                        final done = _isSlotDone(activityKey, slot);
-                        final isNow = slot == currentSlot;
-                        return Expanded(
-                          child: InkWell(
-                            onTap: () => onSlotChanged(slot),
-                            borderRadius: BorderRadius.circular(10),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: selected ? Colors.white : Colors.transparent,
-                                borderRadius: BorderRadius.circular(10),
-                                boxShadow: selected
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.06),
-                                          blurRadius: 6,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    slot == DailyAssessmentSlot.morning
-                                        ? LucideIcons.sunrise
-                                        : (slot == DailyAssessmentSlot.afternoon
-                                            ? LucideIcons.sun
-                                            : LucideIcons.moon),
-                                    size: 13.5,
-                                    color: selected
-                                        ? accentColor
-                                        : AppColors.muted,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      _slotLabel(slot, isSinhala),
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: selected
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                        color: selected
-                                            ? AppColors.navy
-                                            : AppColors.body,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (done) ...[
-                                    const SizedBox(width: 4),
-                                    const Icon(
-                                      LucideIcons.checkCircle2,
-                                      size: 13,
-                                      color: Color(0xFF16A34A),
-                                    ),
-                                  ] else if (isNow) ...[
-                                    const SizedBox(width: 4),
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        color: accentColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 240),
-                    child: KeyedSubtree(
-                      key: ValueKey('${activityKey}_${selectedSlot.name}_$isSinhala'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  slotTitle,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: softBg,
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.clock,
-                                      size: 12,
-                                      color: accentColor,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      slotTime,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: accentColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          ...activities.map(
-                            (item) => Padding(
-                              padding: const EdgeInsets.only(bottom: 9),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 22,
-                                    height: 22,
-                                    decoration: BoxDecoration(
-                                      color: isCurrentSelectedDone
-                                          ? const Color(0xFFDCFCE7)
-                                          : softBg,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      LucideIcons.check,
-                                      size: 13,
-                                      color: isCurrentSelectedDone
-                                          ? const Color(0xFF15803D)
-                                          : accentColor,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      item,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.body,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          Icon(icon, color: accentColor, size: 16),
+                          const SizedBox(width: 6),
+                          Text(emoji, style: const TextStyle(fontSize: 14)),
+                          const SizedBox(width: 5),
+                          Text(
+                            badgeText,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: accentColor,
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Primary CTA Button
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onPrimaryTap,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isCurrentSelectedDone
-                                ? const [Color(0xFF16A34A), Color(0xFF15803D)]
-                                : headerGradient,
+                  // Top-Right Status Badge
+                  Positioned(
+                    top: 14,
+                    right: 14,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: isCurrentSelectedDone
+                              ? const [Color(0xFF16A34A), Color(0xFF15803D)]
+                              : headerGradient,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.14),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
                           ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (isCurrentSelectedDone
-                                      ? const Color(0xFF16A34A)
-                                      : accentColor)
-                                  .withValues(alpha: 0.25),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              primaryButtonText,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              LucideIcons.arrowRight,
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isCurrentSelectedDone
+                                ? LucideIcons.checkCircle2
+                                : LucideIcons.sparkles,
+                            color: Colors.white,
+                            size: 13.5,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            isCurrentSelectedDone
+                                ? (isSinhala ? 'සම්පූර්ණයි ✓' : 'Done ✓')
+                                : _slotLabel(selectedSlot, isSinhala),
+                            style: const TextStyle(
                               color: Colors.white,
-                              size: 17,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-
-                  if (secondaryActionText != null &&
-                      onSecondaryTap != null) ...[
-                    const SizedBox(height: 8),
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: onSecondaryTap,
-                        icon: Icon(
-                          LucideIcons.clipboardCheck,
-                          size: 15,
-                          color: accentColor,
-                        ),
-                        label: Text(
-                          secondaryActionText,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: accentColor,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
+            if (stretchHeight) Expanded(child: bodyContent) else bodyContent,
           ],
         ),
       ),
-    );
-  }
-
-  // =========================================================================
-  // 4. CAREVORA COMPANION DOCK (COHESIVE LINKS TO ALL ELDER MODULES)
-  // =========================================================================
-  Widget _buildQuickServicesStrip(BuildContext context, bool isSinhala) {
-    final items = [
-      _QuickServiceItem(
-        icon: LucideIcons.brain,
-        title: isSinhala ? 'මතක පරීක්ෂාව' : 'Memory Check',
-        subtitle:
-            isSinhala ? 'මනස හා අවධානය පරීක්ෂා කරන්න' : 'Cognitive check-in',
-        accent: const Color(0xFF6C3FC5),
-        bg: const Color(0xFFF3E8FF),
-        onTap: () => context.go('/dashboard/cognitive/session'),
-      ),
-      _QuickServiceItem(
-        icon: LucideIcons.heartPulse,
-        title: isSinhala ? 'සෞඛ්‍ය තොරතුරු' : 'Health Metrics',
-        subtitle:
-            isSinhala ? 'රුධිර පීඩන හා සුවතා දත්ත' : 'Vitals & metabolic care',
-        accent: const Color(0xFF0D9488),
-        bg: const Color(0xFFCCFBF1),
-        onTap: () => context.go('/dashboard/metabolic'),
-      ),
-      _QuickServiceItem(
-        icon: LucideIcons.utensils,
-        title: isSinhala ? 'ආහාර වේල' : 'Meal Care',
-        subtitle:
-            isSinhala ? 'දිනපතා පෝෂණ සැලැස්ම බලන්න' : 'View meal plan',
-        accent: const Color(0xFFD97706),
-        bg: const Color(0xFFFEF3C7),
-        onTap: () => context.go('/dashboard/elder-meal'),
-      ),
-      _QuickServiceItem(
-        icon: LucideIcons.phoneCall,
-        title: isSinhala ? 'සහාය අමතන්න' : 'Care Help',
-        subtitle:
-            isSinhala ? 'රැකබලා ගන්නා හා වෛද්‍ය සහාය' : 'Reach caregiver team',
-        accent: const Color(0xFFE11D48),
-        bg: const Color(0xFFFFE4E6),
-        onTap: () => context.go('/dashboard/station-help'),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 980
-            ? 4
-            : (constraints.maxWidth >= 560 ? 2 : 1);
-        final spacing = 14.0;
-        final tileWidth =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
-
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: items.map((item) {
-            return SizedBox(
-              width: tileWidth,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border, width: 1.3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: item.accent.withValues(alpha: 0.06),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: item.onTap,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.all(15),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: item.bg,
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Icon(item.icon, color: item.accent, size: 22),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item.subtitle,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.muted,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            LucideIcons.chevronRight,
-                            size: 16,
-                            color: item.accent,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        );
-      },
     );
   }
 
@@ -2649,24 +2683,6 @@ class _ElderInteractiveHomePageState
       ),
     );
   }
-}
-
-class _QuickServiceItem {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color accent;
-  final Color bg;
-  final VoidCallback onTap;
-
-  const _QuickServiceItem({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.accent,
-    required this.bg,
-    required this.onTap,
-  });
 }
 
 class _RingProgressPainter extends CustomPainter {
