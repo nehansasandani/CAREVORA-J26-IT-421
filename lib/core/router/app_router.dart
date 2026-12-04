@@ -26,6 +26,9 @@ import '../../features/dashboard/presentation/emotional_wellness_games_page.dart
 import '../../features/assessment/presentation/emotional_ralpa_trajectory_page.dart';
 import '../../features/dashboard/presentation/elder_interactive_home_page.dart';
 import '../../features/dashboard/presentation/elder_meal_experience_page.dart';
+import '../../features/dashboard/presentation/elder_reading_room_page.dart';
+import '../../features/dashboard/presentation/elder_music_lounge_page.dart';
+import '../../features/dashboard/presentation/elder_creative_studio_page.dart';
 
 GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -52,6 +55,15 @@ class AppRouter {
       }
       if (state.uri.toString().contains('elder-meal')) {
         return const DashboardShell(child: ElderMealExperiencePage());
+      }
+      if (state.uri.toString().contains('elder-reading')) {
+        return const DashboardShell(child: ElderReadingRoomPage());
+      }
+      if (state.uri.toString().contains('elder-music')) {
+        return const DashboardShell(child: ElderMusicLoungePage());
+      }
+      if (state.uri.toString().contains('elder-creative')) {
+        return const DashboardShell(child: ElderCreativeStudioPage());
       }
       return Scaffold(
         body: Center(
@@ -101,6 +113,18 @@ class AppRouter {
           GoRoute(
             path: '/dashboard/elder-meal',
             builder: (context, state) => const ElderMealExperiencePage(),
+          ),
+          GoRoute(
+            path: '/dashboard/elder-reading',
+            builder: (context, state) => const ElderReadingRoomPage(),
+          ),
+          GoRoute(
+            path: '/dashboard/elder-music',
+            builder: (context, state) => const ElderMusicLoungePage(),
+          ),
+          GoRoute(
+            path: '/dashboard/elder-creative',
+            builder: (context, state) => const ElderCreativeStudioPage(),
           ),
           GoRoute(
             path: '/dashboard/residents',

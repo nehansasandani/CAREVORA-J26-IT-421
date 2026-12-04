@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import List, Literal, Optional, Dict, Any, Union
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -271,7 +272,7 @@ async def analyze_photo(file: UploadFile = File(...)):
     Explicitly reports success, no_face, unavailable, or error states.
     """
     contents = await file.read()
-    res = analyze_facial_affect(image_bytes=contents)
+    res = await run_in_threadpool(analyze_facial_affect, image_bytes=contents)
     is_success = res.get("status") == "success"
     return {
         "success": is_success,
@@ -288,7 +289,7 @@ async def enroll_voice(file: UploadFile = File(...)):
     so non-matching surrounding/background voices can be ignored during live emotion assessment.
     """
     contents = await file.read()
-    res = enroll_speaker_voice(audio_bytes=contents)
+    res = await run_in_threadpool(enroll_speaker_voice, audio_bytes=contents)
     return {
         "success": bool(res.get("success", False)),
         "filename": file.filename,
@@ -307,12 +308,23 @@ async def analyze_audio(
     """
     contents = await file.read()
     parsed_profile = None
-    if speaker_profile:
+    if speaker_profile is not None:
         try:
             parsed_profile = json.loads(speaker_profile)
-        except Exception:
-            parsed_profile = None
-    res = analyze_vocal_affect(audio_bytes=contents, speaker_profile=parsed_profile)
+            embedding = parsed_profile.get("embedding") if isinstance(parsed_profile, dict) else None
+            if (
+                not isinstance(embedding, list)
+                or len(embedding) != 14
+                or any(not isinstance(value, (int, float)) or not math.isfinite(value) for value in embedding)
+            ):
+                raise ValueError("speaker profile must contain a 14-value numeric embedding")
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid speaker profile: {exc}") from exc
+    res = await run_in_threadpool(
+        analyze_vocal_affect,
+        audio_bytes=contents,
+        speaker_profile=parsed_profile,
+    )
     return {
         "success": True,
         "filename": file.filename,
@@ -329,6 +341,20 @@ class VocalCuesRequest(BaseModel):
     acoustic_features: Optional[Dict[str, Any]] = None
     audio_wav_base64: Optional[str] = None
     speaker_profile: Optional[Dict[str, Any]] = None
+
+    @field_validator("speaker_profile")
+    @classmethod
+    def validate_speaker_profile(cls, profile: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if profile is None:
+            return profile
+        embedding = profile.get("embedding")
+        if (
+            not isinstance(embedding, list)
+            or len(embedding) != 14
+            or any(not isinstance(value, (int, float)) or not math.isfinite(value) for value in embedding)
+        ):
+            raise ValueError("speaker profile must contain a 14-value numeric embedding")
+        return profile
 
 
 @app.post("/api/ml/analyze-audio-json")
@@ -355,11 +381,21 @@ def analyze_audio_json(req: VocalCuesRequest):
             }
 
     if req.acoustic_features:
-        res = analyze_vocal_affect(acoustic_features=req.acoustic_features, features=req.features)
+        res = analyze_vocal_affect(
+            acoustic_features=req.acoustic_features,
+            features=req.features,
+            speaker_profile=req.speaker_profile,
+        )
         return {
             "success": True,
             "analysis": res,
         }
+
+    if req.speaker_profile is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="An enrolled speaker profile requires recorded WAV audio for verification.",
+        )
 
     cues = dict(req.simulated_cues or {})
     if req.spoken_text:

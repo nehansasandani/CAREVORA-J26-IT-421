@@ -100,13 +100,17 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
           'audio': <String, Object>{
             'echoCancellation': true,
             'noiseSuppression': true,
-            'autoGainControl': true,
+            'autoGainControl': false,
           },
         }.jsify()!;
         streamObj = await mediaDevices
             .callMethod<JSPromise<JSObject>>('getUserMedia'.toJS, constraints)
             .toDart;
       } catch (constraintErr) {
+        final errText = constraintErr.toString();
+        if (errText.contains('NotAllowedError') || errText.contains('Permission')) {
+          rethrow;
+        }
         debugPrint('Detailed getUserMedia constraints failed, retrying basic audio:true ($constraintErr)');
         final fallbackConstraints = <String, Object>{'audio': true}.jsify()!;
         streamObj = await mediaDevices

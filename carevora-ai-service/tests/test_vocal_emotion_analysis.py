@@ -156,7 +156,7 @@ class TestVocalEmotionAnalysis(unittest.TestCase):
         res = analyze_vocal_affect(audio_bytes=wav)
         self.assertTrue(res["is_reliable"])
         self.assertEqual(res["acoustic_profile"], "FEA")
-        self.assertEqual(res["profile_label"], "Anxious")
+        self.assertEqual(res["profile_label"], "Fear")
 
     def test_07_silence_returns_insufficient_not_calm(self):
         silence = np.zeros(self.sr * 2, dtype=np.float64)
@@ -358,6 +358,47 @@ class TestVocalEmotionAnalysis(unittest.TestCase):
         self.assertEqual(ana_other["acoustic_profile"], "BACKGROUND_VOICE")
         self.assertEqual(ana_other["profile_label"], "Background voice detected / Ignored")
         self.assertFalse(ana_other["speaker_verification"]["verified"])
+
+    def test_14_enrolled_voice_cannot_use_unverified_acoustic_features(self):
+        response = self.client.post(
+            "/api/ml/analyze-audio-json",
+            json={
+                "speaker_profile": {"embedding": [1.0] * 14},
+                "acoustic_features": {
+                    "usable_audio": True,
+                    "voiced_duration_sec": 2.0,
+                    "rms_mean": 0.08,
+                    "f0_jitter": 0.01,
+                    "f0_cv": 0.12,
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        analysis = response.json()["analysis"]
+        self.assertFalse(analysis["is_reliable"])
+        self.assertEqual(analysis["status"], "speaker_verification_unavailable")
+        self.assertEqual(analysis["acoustic_profile"], "INSUFFICIENT")
+
+    def test_15_invalid_enrolled_voice_profile_is_not_silently_disabled(self):
+        response = self.client.post(
+            "/api/ml/analyze-audio",
+            files={"file": ("sample.wav", b"sample audio", "audio/wav")},
+            data={"speaker_profile": "{invalid"},
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_16_enrolled_voice_cannot_use_text_cue_fallback(self):
+        response = self.client.post(
+            "/api/ml/analyze-audio-json",
+            json={
+                "speaker_profile": {"embedding": [1.0] * 14},
+                "spoken_text": "I am very happy",
+            },
+        )
+
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":

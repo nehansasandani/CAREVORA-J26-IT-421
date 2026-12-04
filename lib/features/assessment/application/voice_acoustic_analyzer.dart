@@ -482,7 +482,7 @@ class VoiceAcousticAnalyzer {
     }
 
     // Upbeat / Happy fluent speech (strong lively pitch range & bright timbre, low instability)
-    if (f.rmsMean >= 0.032 &&
+    if (f.rmsMean >= 0.011 &&
         f.f0Cv >= 0.085 &&
         f.f0Jitter < 0.055 &&
         f.spectralCentroidMeanHz >= 400.0 &&
@@ -495,14 +495,16 @@ class VoiceAcousticAnalyzer {
         f.f0SlopeHzPerSec >= -8.0) {
       happyScore += 1.0;
     }
-    if (f.f0SlopeHzPerSec >= 8.0 && f.rmsMean >= 0.030) {
+    if (f.f0SlopeHzPerSec >= 8.0 && f.rmsMean >= 0.012) {
       happyScore += 0.9;
     }
 
-    // 2. Sad / Crying detection: covers BOTH quiet crying and loud sobbing.
-    final bool quietSad = f.rmsMean < 0.055 &&
+    // 2. Sad / Crying detection: covers BOTH quiet crying (muted dark timbre / drooping pitch) and loud sobbing.
+    final bool quietSad = f.rmsMean >= 0.010 &&
+        f.rmsMean < 0.055 &&
         f.f0Jitter < 0.085 &&
-        (f.f0SlopeHzPerSec <= -3.0 || f.pauseRatio >= 0.28 || f.f0Cv < 0.09);
+        ((f.spectralCentroidMeanHz > 0 && f.spectralCentroidMeanHz < 520.0 && (f.f0SlopeHzPerSec <= -3.0 || f.pauseRatio >= 0.32)) ||
+            (f.f0SlopeHzPerSec <= -8.0 && f.f0Cv <= 0.12 && f.rmsMean < 0.025));
     if (quietSad) {
       sadScore += 2.4;
     }
@@ -555,12 +557,13 @@ class VoiceAcousticAnalyzer {
     }
 
     // 4. Calm / Relaxed speech: comfortable or soft fluent RMS, low pitch jitter, smooth sustained phrases.
-    if ((f.rmsMean >= 0.032 || (f.rmsMean >= 0.012 && f.f0SlopeHzPerSec > -4.0)) &&
+    if (f.rmsMean >= 0.011 &&
         f.f0Jitter < 0.052 &&
-        f.f0Cv <= 0.105 &&
-        f.f0SlopeHzPerSec.abs() <= 14.0 &&
+        f.f0Cv <= 0.21 &&
+        f.f0SlopeHzPerSec.abs() <= 15.0 &&
         f.burstRateHz <= 2.2 &&
-        !isRhythmicLaughter) {
+        !isRhythmicLaughter &&
+        !isUpbeatBright) {
       calmScore += 2.6;
     }
     if (f.meanBurstDurationMs >= 260.0 &&
@@ -630,7 +633,7 @@ class VoiceAcousticAnalyzer {
         wellness = (42.0 - calibratedConf * 18.0).clamp(22.0, 45.0);
         break;
       case 'FEA':
-        label = 'Anxious';
+        label = 'Fear';
         wellness = (54.0 - calibratedConf * 16.0).clamp(34.0, 54.0);
         break;
       default:
@@ -762,7 +765,7 @@ class VoiceAcousticWindowAnalyzer {
       estFloor = math.max(0.0008, math.min(0.006, rmsSorted[p10] * 0.4));
     }
 
-    final activeRmsThreshold = math.max(0.0020, estFloor * 2.0);
+    final activeRmsThreshold = math.max(0.0045, estFloor * 2.2);
 
     final voicedFrames = <AcousticFrameMetrics>[];
     final voicedFlags = <bool>[];
@@ -952,19 +955,24 @@ class VoiceAcousticWindowAnalyzer {
     final snrVal = rmsMean / estFloor;
     final strongPitchedDur =
         pitchedFrames.where((f) => f.harmonicity >= 0.42).length * frameStepSec;
-    // Continuous mechanical hum/fan/noise guard: unmodulated continuous drone with low modulation
+    // Continuous mechanical hum/fan/noise guard: unmodulated continuous drone or fixed-pitch hum
     final bool isStationaryHum = burstCount <= 1 &&
         voicedRatio > 0.82 &&
         ((rmsCv < 0.06 && f0Cv < 0.012 && envelopeMod < 0.15) ||
             (rmsCv < 0.24 && envelopeMod < 0.45 && snrVal < 10.0));
+    final bool isMechanicalDrone =
+        (f0Cv < 0.016 && snrVal < 15.0) || (f0Cv < 0.010 && burstCount <= 2);
 
     final bool usable = !isStationaryHum &&
+        !isMechanicalDrone &&
         voicedDuration >= 0.45 &&
         strongPitchedDur >= 0.20 &&
         harmMean >= 0.45 &&
         flatnessMean <= 0.58 &&
         zcrMean <= 0.34 &&
-        !(burstCount < 2 && snrVal < 5.0 && rmsMean < 0.006);
+        rmsMean >= 0.0085 &&
+        snrVal >= 4.0 &&
+        !(snrVal < 5.5 && rmsMean < 0.014);
 
     return AcousticSummaryFeatures(
       durationSec: totalDuration,
