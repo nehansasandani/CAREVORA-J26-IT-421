@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +8,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../application/auth_controller.dart';
 import 'common/app_text_field.dart';
-import 'common/glass_container.dart';
 import 'common/gradient_button.dart';
 import 'common/rotating_message.dart';
 import 'common/shake_widget.dart';
+import 'face_capture_dialog.dart';
 import 'forgot_password_sheet.dart';
 import 'lockout_banner.dart';
 import 'protected_signin_strip.dart';
@@ -190,6 +191,32 @@ class _GlassLoginCardState extends ConsumerState<GlassLoginCard> {
     );
   }
 
+  Future<void> _openFaceLoginDialog() async {
+    final success = await FaceCaptureDialog.openForLogin(
+      context,
+      onVerifyFace: (base64DataUrl, {livenessFrameBase64}) =>
+          ref.read(authProvider).loginWithFace(
+                base64DataUrl,
+                livenessFrameBase64: livenessFrameBase64,
+                rememberMe: _rememberMe,
+              ),
+    );
+
+    if (success == true && mounted) {
+      setState(() => _showSuccessCheck = true);
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      final authState = ref.read(authProvider).state;
+      if (authState.isAdmin) {
+        context.go('/admin/dashboard');
+      } else if (authState.isElder) {
+        context.go('/dashboard');
+      } else {
+        context.go('/dashboard/residents');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authNotifier = ref.watch(authProvider);
@@ -197,124 +224,327 @@ class _GlassLoginCardState extends ConsumerState<GlassLoginCard> {
 
     return ShakeWidget(
       key: _shakeKey,
-      child: GlassContainer(
-        borderRadius: 32,
-        blur: 20,
-        color: AppColors.glassWhite,
-        borderColor: AppColors.glassBorder,
-        borderWidth: 1.5,
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
-        child: AutofillGroup(
-          child: Form(
-            key: _formKey,
-            autovalidateMode: _hasSubmittedOnce
-                ? AutovalidateMode.onUserInteraction
-                : AutovalidateMode.disabled,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Top Gradient Accent Line (primary -> accentPink)
-                Center(
-                  child: Container(
-                    height: 3.5,
-                    width: 52,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primary, AppColors.accentPink],
-                      ),
-                      borderRadius: BorderRadius.circular(9999),
-                    ),
-                  ),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF1E1B4B).withValues(alpha: 0.24),
+              blurRadius: 42,
+              offset: const Offset(0, 18),
+            ),
+            BoxShadow(
+              color: const Color(0xFF0D9488).withValues(alpha: 0.14),
+              blurRadius: 28,
+              spreadRadius: -4,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.72),
+            width: 1.5,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xEFF5F3FF),
+                    Color(0xECEEF2FF),
+                    Color(0xEFECFEFF),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 18),
-
-                // Shield Tile & Heading
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.lilac.withValues(alpha: 0.8),
+              ),
+              child: Stack(
+                children: [
+                  // Subtle ambient aurora glow orbs
+                  Positioned(
+                    top: -55,
+                    right: -45,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 190,
+                        height: 190,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              const Color(0xFF8B5CF6).withValues(alpha: 0.18),
+                              Colors.transparent,
+                            ],
+                          ),
                         ),
                       ),
-                      child: const Icon(
-                        LucideIcons.shieldCheck,
-                        size: 22,
-                        color: AppColors.primary,
+                    ),
+                  ),
+                  Positioned(
+                    bottom: -60,
+                    left: -50,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 210,
+                        height: 210,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              const Color(0xFF14B8A6).withValues(alpha: 0.18),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Welcome Back!',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          RichText(
-                            text: const TextSpan(
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 13,
-                                color: AppColors.body,
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+                    child: AutofillGroup(
+                      child: Form(
+                        key: _formKey,
+                        autovalidateMode: _hasSubmittedOnce
+                            ? AutovalidateMode.onUserInteraction
+                            : AutovalidateMode.disabled,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Top Gradient Accent Line
+                            Center(
+                              child: Container(
+                                height: 4,
+                                width: 56,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF4F46E5),
+                                      Color(0xFF0D9488),
+                                      AppColors.accentPink,
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(9999),
+                                ),
                               ),
+                            ),
+                            const SizedBox(height: 18),
+
+                            // Shield Tile & Heading
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                TextSpan(text: 'Sign in to continue to '),
-                                TextSpan(
-                                  text: 'Carevora',
-                                  style: TextStyle(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w700,
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF4F46E5),
+                                        Color(0xFF7C3AED),
+                                        Color(0xFF0D9488),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.primary.withValues(alpha: 0.28),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.shieldCheck,
+                                    size: 22,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Welcome Back!',
+                                        style: TextStyle(
+                                          fontFamily: 'Plus Jakarta Sans',
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.navy,
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      RichText(
+                                        text: const TextSpan(
+                                          style: TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 13,
+                                            color: AppColors.body,
+                                          ),
+                                          children: [
+                                            TextSpan(text: 'Sign in to continue to '),
+                                            TextSpan(
+                                              text: 'Carevora',
+                                              style: TextStyle(
+                                                color: AppColors.primary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 12),
+
+                            // Rotating Care Reassurance Subtitle
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFDDD6FE).withValues(alpha: 0.8),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.heartHandshake,
+                                    size: 13,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: RotatingMessage(
+                                      messages: _careReassurances,
+                                      interval: const Duration(seconds: 5),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Sign in with Face (Elder Easy Login) — Prominent top placement
+                            Container(
+                              height: 50,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF0F766E),
+                                    Color(0xFF0D9488),
+                                    Color(0xFF14B8A6),
+                                  ],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF0D9488).withValues(alpha: 0.30),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: authState.isLoading ? null : _openFaceLoginDialog,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(
+                                          LucideIcons.scanFace,
+                                          size: 19,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 9),
+                                        const Flexible(
+                                          child: Text(
+                                            'Sign in with Face',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: 'Plus Jakarta Sans',
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(alpha: 0.22),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: const Text(
+                                            'Easy Login',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+
+                // Subtle divider before email/password login
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: AppColors.border,
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'or sign in with email',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: AppColors.border,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-
-                // Rotating Care Reassurance Subtitle
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        LucideIcons.heartHandshake,
-                        size: 13,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: RotatingMessage(
-                          messages: _careReassurances,
-                          interval: const Duration(seconds: 5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
 
                 // Demo Mode Access Chip
                 if (kDemoMode && !_isDemoChipDismissed) ...[
@@ -703,6 +933,12 @@ class _GlassLoginCardState extends ConsumerState<GlassLoginCard> {
                 // Bottom Secure Disclaimer & Footer
                 const SecureFooter(),
               ],
+            ),
+          ),
+        ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

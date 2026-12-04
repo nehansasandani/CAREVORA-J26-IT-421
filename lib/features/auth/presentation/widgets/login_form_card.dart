@@ -9,6 +9,7 @@ import '../../application/auth_controller.dart';
 import 'common/app_text_field.dart';
 import 'common/gradient_button.dart';
 import 'common/shake_widget.dart';
+import 'face_capture_dialog.dart';
 import 'forgot_password_sheet.dart';
 import 'lockout_banner.dart';
 import 'secure_footer.dart';
@@ -159,6 +160,32 @@ class _LoginFormCardState extends ConsumerState<LoginFormCard> {
     );
   }
 
+  Future<void> _openFaceLoginDialog() async {
+    final success = await FaceCaptureDialog.openForLogin(
+      context,
+      onVerifyFace: (base64DataUrl, {livenessFrameBase64}) =>
+          ref.read(authProvider).loginWithFace(
+                base64DataUrl,
+                livenessFrameBase64: livenessFrameBase64,
+                rememberMe: _rememberMe,
+              ),
+    );
+
+    if (success == true && mounted) {
+      setState(() => _showSuccessCheck = true);
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      final authState = ref.read(authProvider).state;
+      if (authState.isAdmin) {
+        context.go('/admin/dashboard');
+      } else if (authState.isElder) {
+        context.go('/dashboard/elder-home');
+      } else {
+        context.go('/dashboard/residents');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authNotifier = ref.watch(authProvider);
@@ -255,7 +282,71 @@ class _LoginFormCardState extends ConsumerState<LoginFormCard> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+
+                // Sign in with Face (Elder Easy Login) — Prominent top placement
+                ElevatedButton(
+                  onPressed: authState.isLoading ? null : _openFaceLoginDialog,
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 48),
+                    backgroundColor: const Color(0xFF0D9488),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        LucideIcons.scanFace,
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                      SizedBox(width: 9),
+                      Text(
+                        'Sign in with Face (Easy Login)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Subtle divider before email/password login
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: AppColors.border,
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text(
+                        'or sign in with email',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        height: 1,
+                        color: AppColors.border,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
 
                 // Demo Mode Access Chip
                 if (kDemoMode && !_isDemoChipDismissed) ...[

@@ -29,6 +29,7 @@ class AuthState {
   final int? residentId;
   final int? caregiverId;
   final String? avatarUrl;
+  final bool faceLoginEnabled;
 
   const AuthState({
     this.isAuthenticated = false,
@@ -46,6 +47,7 @@ class AuthState {
     this.residentId,
     this.caregiverId,
     this.avatarUrl,
+    this.faceLoginEnabled = false,
   });
 
   bool get isLockedOut => lockoutSecondsRemaining > 0;
@@ -70,6 +72,7 @@ class AuthState {
     int? residentId,
     int? caregiverId,
     String? avatarUrl,
+    bool? faceLoginEnabled,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -88,6 +91,7 @@ class AuthState {
       residentId: residentId ?? this.residentId,
       caregiverId: caregiverId ?? this.caregiverId,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      faceLoginEnabled: faceLoginEnabled ?? this.faceLoginEnabled,
     );
   }
 }
@@ -121,6 +125,7 @@ class AuthNotifier extends ChangeNotifier {
     final caregiverId = prefs.getInt('carevora_caregiver_id');
     final avatarUrl = prefs.getString('carevora_avatar_url');
     final token = prefs.getString('carevora_token');
+    final faceLoginEnabled = prefs.getBool('carevora_face_login_enabled') ?? false;
 
     UserRole role = UserRole.caregiver;
     if (roleStr == 'admin') {
@@ -142,6 +147,7 @@ class AuthNotifier extends ChangeNotifier {
       caregiverId: caregiverId,
       avatarUrl: avatarUrl,
       token: token,
+      faceLoginEnabled: faceLoginEnabled,
     );
     notifyListeners();
 
@@ -171,10 +177,14 @@ class AuthNotifier extends ChangeNotifier {
           final elderHomeName = data['elderHomeName'] as String?;
           final residentId = data['residentId'] as int?;
           final caregiverId = data['caregiverId'] as int?;
+          final faceLoginEnabled = data['faceLoginEnabled'] as bool?;
 
           final prefs = await SharedPreferences.getInstance();
           if (avatarUrl != null && avatarUrl.isNotEmpty) {
             await prefs.setString('carevora_avatar_url', avatarUrl);
+          }
+          if (faceLoginEnabled != null) {
+            await prefs.setBool('carevora_face_login_enabled', faceLoginEnabled);
           }
 
           _state = _state.copyWith(
@@ -184,6 +194,7 @@ class AuthNotifier extends ChangeNotifier {
             residentId: residentId ?? _state.residentId,
             caregiverId: caregiverId ?? _state.caregiverId,
             avatarUrl: (avatarUrl != null && avatarUrl.isNotEmpty) ? avatarUrl : _state.avatarUrl,
+            faceLoginEnabled: faceLoginEnabled ?? _state.faceLoginEnabled,
           );
           notifyListeners();
         }
@@ -251,6 +262,7 @@ class AuthNotifier extends ChangeNotifier {
           final residentId = data['residentId'] as int?;
           final caregiverId = data['caregiverId'] as int?;
           final avatarUrl = data['avatarUrl'] as String?;
+          final faceLoginEnabled = data['faceLoginEnabled'] as bool? ?? false;
 
           final prefs = await SharedPreferences.getInstance();
           await _resetCollaborativeGameSession(
@@ -262,6 +274,7 @@ class AuthNotifier extends ChangeNotifier {
             await prefs.setString('carevora_email', normalizedEmail);
             await prefs.setString('carevora_user_name', name);
             await prefs.setString('carevora_role', role.name);
+            await prefs.setBool('carevora_face_login_enabled', faceLoginEnabled);
             if (token != null) await prefs.setString('carevora_token', token);
             if (elderHomeId != null) await prefs.setInt('carevora_elder_home_id', elderHomeId);
             if (elderHomeName != null) await prefs.setString('carevora_elder_home_name', elderHomeName);
@@ -285,6 +298,7 @@ class AuthNotifier extends ChangeNotifier {
             residentId: residentId,
             caregiverId: caregiverId,
             avatarUrl: avatarUrl,
+            faceLoginEnabled: faceLoginEnabled,
             isLoading: false,
             failedAttempts: 0,
           );
@@ -434,6 +448,177 @@ class AuthNotifier extends ChangeNotifier {
     return false;
   }
 
+  Future<({bool success, String? message, String? userName})> loginWithFace(
+    String imageBase64, {
+    String? livenessFrameBase64,
+    bool rememberMe = true,
+  }) async {
+    _state = _state.copyWith(
+      isLoading: true,
+      errorMessage: null,
+      infoMessage: null,
+    );
+    notifyListeners();
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/auth/face/login');
+      final payload = <String, dynamic>{'imageBase64': imageBase64};
+      if (livenessFrameBase64 != null && livenessFrameBase64.isNotEmpty) {
+        payload['livenessFrameBase64'] = livenessFrameBase64;
+      }
+
+      final response = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      Map<String, dynamic>? decoded;
+      try {
+        final raw = jsonDecode(response.body);
+        if (raw is Map<String, dynamic>) decoded = raw;
+      } catch (_) {}
+
+      if (response.statusCode == 200 && decoded != null && decoded['data'] != null) {
+        final data = decoded['data'] as Map<String, dynamic>;
+        final token = data['token'] as String?;
+        final email = (data['email'] as String? ?? '').trim().toLowerCase();
+        final name = data['name'] as String? ?? 'User';
+        final roleString = data['role'] as String?;
+        final role = _mapRoleString(roleString);
+        final elderHomeId = (data['elderHomeId'] as num?)?.toInt();
+        final elderHomeName = data['elderHomeName'] as String?;
+        final residentId = (data['residentId'] as num?)?.toInt();
+        final caregiverId = (data['caregiverId'] as num?)?.toInt();
+        final avatarUrl = data['avatarUrl'] as String?;
+
+        final prefs = await SharedPreferences.getInstance();
+        await _resetCollaborativeGameSession(
+          prefs: prefs,
+          cancelBackend: false,
+        );
+        if (rememberMe) {
+          await prefs.setBool('carevora_auth', true);
+          await prefs.setString('carevora_email', email);
+          await prefs.setString('carevora_user_name', name);
+          await prefs.setString('carevora_role', role.name);
+          await prefs.setBool('carevora_face_login_enabled', true);
+          if (token != null) await prefs.setString('carevora_token', token);
+          if (elderHomeId != null) {
+            await prefs.setInt('carevora_elder_home_id', elderHomeId);
+          }
+          if (elderHomeName != null) {
+            await prefs.setString('carevora_elder_home_name', elderHomeName);
+          }
+          if (residentId != null) {
+            await prefs.setInt('carevora_resident_id', residentId);
+          }
+          if (caregiverId != null) {
+            await prefs.setInt('carevora_caregiver_id', caregiverId);
+          }
+          if (avatarUrl != null && avatarUrl.isNotEmpty) {
+            await prefs.setString('carevora_avatar_url', avatarUrl);
+          } else {
+            await prefs.remove('carevora_avatar_url');
+          }
+        }
+
+        _state = _state.copyWith(
+          isAuthenticated: true,
+          email: email,
+          userName: name,
+          role: role,
+          token: token,
+          elderHomeId: elderHomeId,
+          elderHomeName: elderHomeName,
+          residentId: residentId,
+          caregiverId: caregiverId,
+          avatarUrl: avatarUrl,
+          faceLoginEnabled: true,
+          isLoading: false,
+          failedAttempts: 0,
+        );
+        notifyListeners();
+        return (success: true, message: null, userName: name);
+      }
+
+      final errMsg = decoded?['message']?.toString() ??
+          'Face not recognized. Please try again or sign in with email and password.';
+      _state = _state.copyWith(isLoading: false);
+      notifyListeners();
+      return (success: false, message: errMsg, userName: null);
+    } catch (_) {
+      _state = _state.copyWith(isLoading: false);
+      notifyListeners();
+      return (
+        success: false,
+        message:
+            'Could not reach the authentication server. Please ensure the backend is running.',
+        userName: null,
+      );
+    }
+  }
+
+  Future<({bool success, String? message})> enrollFace(String imageBase64) async {
+    final token = _state.token;
+    if (token == null || token.isEmpty) {
+      return (
+        success: false,
+        message: 'Please sign in with a live backend account to save Face Login.',
+      );
+    }
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/auth/face/enroll');
+      final response = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'imageBase64': imageBase64}),
+          )
+          .timeout(const Duration(seconds: 14));
+
+      Map<String, dynamic>? decoded;
+      try {
+        final raw = jsonDecode(response.body);
+        if (raw is Map<String, dynamic>) decoded = raw;
+      } catch (_) {}
+
+      if (response.statusCode == 200) {
+        final data = decoded?['data'] as Map<String, dynamic>?;
+        final newAvatar = data?['avatarUrl'] as String?;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('carevora_face_login_enabled', true);
+        if (newAvatar != null && newAvatar.isNotEmpty) {
+          await prefs.setString('carevora_avatar_url', newAvatar);
+        }
+
+        _state = _state.copyWith(
+          faceLoginEnabled: true,
+          avatarUrl: (newAvatar != null && newAvatar.isNotEmpty)
+              ? newAvatar
+              : _state.avatarUrl,
+        );
+        notifyListeners();
+        return (success: true, message: 'Face Login profile updated successfully.');
+      }
+
+      final errMsg = decoded?['message']?.toString() ??
+          'Could not save face profile. Please ensure your face is clearly visible.';
+      return (success: false, message: errMsg);
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Could not reach the server. Please ensure the backend is running.',
+      );
+    }
+  }
+
   void _startLockoutCountdown(int seconds) {
     _lockoutTimer?.cancel();
     _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -551,6 +736,7 @@ class AuthNotifier extends ChangeNotifier {
     await prefs.remove('carevora_resident_id');
     await prefs.remove('carevora_caregiver_id');
     await prefs.remove('carevora_avatar_url');
+    await prefs.remove('carevora_face_login_enabled');
     _state = const AuthState(isAuthenticated: false);
     notifyListeners();
   }

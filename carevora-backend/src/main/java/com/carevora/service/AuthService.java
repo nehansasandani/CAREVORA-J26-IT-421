@@ -1,6 +1,7 @@
 package com.carevora.service;
 
 import com.carevora.dto.ApiResponse;
+import com.carevora.dto.auth.FaceLoginRequest;
 import com.carevora.dto.auth.FacilityAccessRequest;
 import com.carevora.dto.auth.LoginRequest;
 import com.carevora.dto.auth.LoginResponse;
@@ -30,7 +31,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -46,6 +47,7 @@ public class AuthService {
     private final UserDetailsService userDetailsService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final FaceRecognitionService faceRecognitionService;
 
     @Transactional(readOnly = true)
     public ApiResponse<LoginResponse> login(LoginRequest request) {
@@ -59,51 +61,73 @@ public class AuthService {
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
         String token = jwtService.generateToken(userDetails);
 
-        Long residentId = null;
-        Long caregiverId = null;
-        Long elderHomeId = null;
-        String elderHomeName = null;
-
-        Optional<Resident> resOpt = residentRepository.findByUserId(user.getId());
-        if (resOpt.isPresent()) {
-            Resident r = resOpt.get();
-            residentId = r.getId();
-            if (r.getElderHome() != null) {
-                elderHomeId = r.getElderHome().getId();
-                elderHomeName = r.getElderHome().getName();
-            }
-        }
-
-        Optional<Caregiver> cgOpt = caregiverRepository.findByUserId(user.getId());
-        if (cgOpt.isPresent()) {
-            Caregiver cg = cgOpt.get();
-            caregiverId = cg.getId();
-            if (cg.getElderHome() != null) {
-                elderHomeId = cg.getElderHome().getId();
-                elderHomeName = cg.getElderHome().getName();
-            }
-        }
-
-        LoginResponse response = LoginResponse.builder()
-                .token(token)
-                .id(user.getId())
-                .email(user.getEmail())
-                .name(user.getFullName())
-                .role(user.getRole())
-                .avatarUrl(user.getAvatarUrl())
-                .residentId(residentId)
-                .caregiverId(caregiverId)
-                .elderHomeId(elderHomeId)
-                .elderHomeName(elderHomeName)
-                .build();
-
+        LoginResponse response = buildLoginResponse(user, token);
         return ApiResponse.ok(response, "Login successful");
+    }
+
+    @Transactional(readOnly = true)
+    public ApiResponse<LoginResponse> loginWithFace(FaceLoginRequest request) {
+        FaceRecognitionService.FaceEmbeddingPayload probe =
+                faceRecognitionService.extractEmbedding(request.getImageBase64());
+
+        if (request.getLivenessFrameBase64() != null && !request.getLivenessFrameBase64().isBlank()) {
+            faceRecognitionService.verifyLivenessPair(
+                    request.getImageBase64(),
+                    request.getLivenessFrameBase64(),
+                    probe
+            );
+        }
+
+        List<User> enrolledUsers = userRepository.findByFaceEmbeddingIsNotNullAndActiveTrue();
+        if (enrolledUsers.isEmpty()) {
+            throw new BadRequestException(
+                    "No Face Login profiles are registered yet. Please register with Face ID or sign in with email and password."
+            );
+        }
+
+        FaceRecognitionService.FaceMatchResult match = faceRecognitionService
+                .findBestMatch(probe, enrolledUsers)
+                .orElseThrow(() -> new BadRequestException(
+                        "Face not recognized. Please look directly at the camera in good lighting or sign in with email and password."
+                ));
+
+        User matchedUser = match.getUser();
+        UserDetails userDetails = userDetailsService.loadUserByUsername(matchedUser.getEmail());
+        String token = jwtService.generateToken(userDetails);
+
+        LoginResponse response = buildLoginResponse(matchedUser, token);
+        return ApiResponse.ok(response, "Face login successful");
+    }
+
+    @Transactional
+    public ApiResponse<LoginResponse> enrollFaceForCurrentUser(FaceLoginRequest request) {
+        User user = SecurityUtils.getCurrentUser(userRepository)
+                .orElseThrow(() -> new BadRequestException("User session expired or not authenticated"));
+
+        String embeddingJson = faceRecognitionService.extractAndSerializeEmbedding(request.getImageBase64());
+        user.setFaceEmbedding(embeddingJson);
+        if (user.getAvatarUrl() == null || user.getAvatarUrl().isBlank()) {
+            user.setAvatarUrl(request.getImageBase64());
+        }
+        userRepository.save(user);
+
+        LoginResponse response = buildLoginResponse(user, null);
+        return ApiResponse.ok(response, "Face profile saved successfully");
     }
 
     @Transactional
     public ApiResponse<LoginResponse> register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail().trim().toLowerCase())) {
             throw new BadRequestException("Email is already registered: " + request.getEmail());
+        }
+
+        String faceEmbeddingJson = null;
+        String avatarUrlToSave = request.getAvatarUrl();
+        if (request.getFaceImageBase64() != null && !request.getFaceImageBase64().isBlank()) {
+            faceEmbeddingJson = faceRecognitionService.extractAndSerializeEmbedding(request.getFaceImageBase64());
+            if (avatarUrlToSave == null || avatarUrlToSave.isBlank()) {
+                avatarUrlToSave = request.getFaceImageBase64();
+            }
         }
 
         String[] names = splitFullName(request.getFullName().trim());
@@ -116,7 +140,8 @@ public class AuthService {
                 .firstName(firstName)
                 .lastName(lastName)
                 .role(request.getRole())
-                .avatarUrl(request.getAvatarUrl())
+                .avatarUrl(avatarUrlToSave)
+                .faceEmbedding(faceEmbeddingJson)
                 .active(true)
                 .build();
         userRepository.save(user);
@@ -172,9 +197,51 @@ public class AuthService {
                 .caregiverId(caregiverId)
                 .elderHomeId(elderHome != null ? elderHome.getId() : null)
                 .elderHomeName(elderHome != null ? elderHome.getName() : null)
+                .faceLoginEnabled(user.getFaceEmbedding() != null && !user.getFaceEmbedding().isBlank())
                 .build();
 
         return ApiResponse.ok(response, "Account registered and assigned successfully");
+    }
+
+    private LoginResponse buildLoginResponse(User user, String token) {
+        Long residentId = null;
+        Long caregiverId = null;
+        Long elderHomeId = null;
+        String elderHomeName = null;
+
+        Optional<Resident> resOpt = residentRepository.findByUserId(user.getId());
+        if (resOpt.isPresent()) {
+            Resident r = resOpt.get();
+            residentId = r.getId();
+            if (r.getElderHome() != null) {
+                elderHomeId = r.getElderHome().getId();
+                elderHomeName = r.getElderHome().getName();
+            }
+        }
+
+        Optional<Caregiver> cgOpt = caregiverRepository.findByUserId(user.getId());
+        if (cgOpt.isPresent()) {
+            Caregiver cg = cgOpt.get();
+            caregiverId = cg.getId();
+            if (cg.getElderHome() != null) {
+                elderHomeId = cg.getElderHome().getId();
+                elderHomeName = cg.getElderHome().getName();
+            }
+        }
+
+        return LoginResponse.builder()
+                .token(token)
+                .id(user.getId())
+                .email(user.getEmail())
+                .name(user.getFullName())
+                .role(user.getRole())
+                .avatarUrl(user.getAvatarUrl())
+                .residentId(residentId)
+                .caregiverId(caregiverId)
+                .elderHomeId(elderHomeId)
+                .elderHomeName(elderHomeName)
+                .faceLoginEnabled(user.getFaceEmbedding() != null && !user.getFaceEmbedding().isBlank())
+                .build();
     }
 
     @Transactional
@@ -217,6 +284,7 @@ public class AuthService {
                 .caregiverId(caregiverId)
                 .elderHomeId(elderHomeId)
                 .elderHomeName(elderHomeName)
+                .faceLoginEnabled(user.getFaceEmbedding() != null && !user.getFaceEmbedding().isBlank())
                 .build();
 
         return ApiResponse.ok(response);

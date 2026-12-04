@@ -1,6 +1,7 @@
 package com.carevora.controller;
 
 import com.carevora.dto.ApiResponse;
+import com.carevora.dto.auth.FaceLoginRequest;
 import com.carevora.dto.auth.FacilityAccessRequest;
 import com.carevora.dto.auth.LoginRequest;
 import com.carevora.dto.auth.LoginResponse;
@@ -26,6 +27,18 @@ public class AuthController {
     @Operation(summary = "Login with email and password")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/face/login")
+    @Operation(summary = "Passwordless login using live facial recognition (elder-friendly)")
+    public ResponseEntity<ApiResponse<LoginResponse>> loginWithFace(@Valid @RequestBody FaceLoginRequest request) {
+        return ResponseEntity.ok(authService.loginWithFace(request));
+    }
+
+    @PostMapping("/face/enroll")
+    @Operation(summary = "Register or update face profile for the currently authenticated user")
+    public ResponseEntity<ApiResponse<LoginResponse>> enrollFace(@Valid @RequestBody FaceLoginRequest request) {
+        return ResponseEntity.ok(authService.enrollFaceForCurrentUser(request));
     }
 
     @PostMapping("/register")

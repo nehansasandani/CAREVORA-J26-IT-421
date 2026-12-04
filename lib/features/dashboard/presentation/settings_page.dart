@@ -13,6 +13,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../shared/widgets/carevora_avatar.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../auth/presentation/widgets/face_capture_dialog.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -28,6 +29,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   String? _realFacilityName;
   String? _realAvatarUrl;
   bool _profileLoaded = false;
+  bool _isUpdatingFace = false;
 
   @override
   void initState() {
@@ -112,6 +114,58 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  void _showErrorToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.white, size: 19),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFFDC2626),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        margin: const EdgeInsets.all(18),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<void> _handleUpdateFaceLogin(bool isSi) async {
+    if (_isUpdatingFace) return;
+    final capture = await FaceCaptureDialog.openForEnrollment(context);
+    if (capture == null || !mounted) return;
+
+    setState(() => _isUpdatingFace = true);
+    final res = await ref.read(authProvider).enrollFace(capture.base64DataUrl);
+    if (!mounted) return;
+    setState(() => _isUpdatingFace = false);
+
+    if (res.success) {
+      _showSavedToast(
+        isSi
+            ? 'මුහුණ හඳුනාගැනීමේ පිවිසුම සාර්ථකව සුරකින ලදී!'
+            : 'Face Login profile saved successfully!',
+      );
+    } else {
+      _showErrorToast(
+        res.message ??
+            (isSi
+                ? 'මුහුණ සුරැකීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.'
+                : 'Could not save Face Login profile. Please try again.'),
+      );
+    }
+  }
+
   Future<void> _confirmLogout(bool isSi) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -182,6 +236,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
                   // 2. Real User / Resident Profile Card (Zero Dummy Data!)
                   _buildRealProfileCard(authState, isSi, isElder),
+                  const SizedBox(height: 18),
+
+                  // 2b. Face Recognition Login Setup / Update Card
+                  _buildSectionHeading(
+                    icon: LucideIcons.scanFace,
+                    color: const Color(0xFF0D9488),
+                    title: isSi
+                        ? 'මුහුණ හඳුනාගැනීමේ පිවිසුම (Face Login)'
+                        : 'Face Recognition Login',
+                    subtitle: isSi
+                        ? 'මුරපදයක් නොමැතිව පහසුවෙන් පිවිසීමට ඔබේ මුහුණ සකසන්න හෝ යාවත්කාලීන කරන්න'
+                        : 'Set up or update your live face profile for passwordless sign-in',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildFaceLoginSettingsCard(authState, isSi),
                   const SizedBox(height: 20),
 
                   // 3. Language Preference (Live sync with languageProvider)
@@ -250,6 +319,163 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildFaceLoginSettingsCard(AuthState authState, bool isSi) {
+    final enabled = authState.faceLoginEnabled;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: enabled
+              ? const Color(0xFF0D9488).withValues(alpha: 0.45)
+              : AppColors.border,
+          width: 1.3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 14,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: enabled
+                        ? const Color(0xFFCCFBF1)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    LucideIcons.scanFace,
+                    color: enabled
+                        ? const Color(0xFF0D9488)
+                        : AppColors.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            isSi
+                                ? 'ස්වයංක්‍රීය මුහුණු පිවිසුම'
+                                : 'Hands-Free Face Login',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: enabled
+                                  ? AppColors.riskLowBg
+                                  : AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              enabled
+                                  ? (isSi ? 'සක්‍රියයි' : 'Enabled')
+                                  : (isSi ? 'සකසා නැත' : 'Not Set Up'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: enabled
+                                    ? AppColors.riskLow
+                                    : AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isSi
+                            ? 'කණ්නාඩි හෝ පෙනුම වෙනස් වුවහොත් මෙතැනින් ඔබේ මුහුණ නැවත යාවත්කාලීන කළ හැකිය.'
+                            : 'Protected with live motion liveness verification. Update anytime if your glasses or appearance change.',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.body,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton.icon(
+            onPressed: _isUpdatingFace
+                ? null
+                : () => _handleUpdateFaceLogin(isSi),
+            icon: _isUpdatingFace
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    enabled ? LucideIcons.refreshCw : LucideIcons.camera,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+            label: Text(
+              _isUpdatingFace
+                  ? (isSi ? 'සුරකිමින්...' : 'Saving...')
+                  : (enabled
+                      ? (isSi ? 'මුහුණ යාවත්කාලීන කරන්න' : 'Update Face')
+                      : (isSi ? 'මුහුණ සකසන්න' : 'Setup Face Login')),
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9488),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
