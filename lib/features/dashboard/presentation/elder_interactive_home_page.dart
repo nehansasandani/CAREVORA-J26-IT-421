@@ -2089,7 +2089,15 @@ class _ElderInteractiveHomePageState
         buttonText: isSinhala ? 'නිර්මාණය කරන්න' : 'Explore Ideas',
         accent: const Color(0xFF059669),
         bgTint: const Color(0xFFF0FDF4),
-        onTap: () => _showCreativeActivitiesModal(context, isSinhala),
+        onTap: () {
+          _speak(
+            isSinhala
+                ? 'නිර්මාණාත්මක විනෝදාංශ මැදිරිය ඔබ වෙනුවෙන් විවෘත කළා.'
+                : 'Opening Creative Art & Garden Joy Studio.',
+            isSinhala: isSinhala,
+          );
+          context.go('/dashboard/elder-creative');
+        },
       ),
       _buildLeisureCard(
         icon: LucideIcons.headphones,
@@ -2580,107 +2588,6 @@ class _ElderInteractiveHomePageState
           ),
         );
       },
-    );
-  }
-
-  void _showCreativeActivitiesModal(BuildContext context, bool isSinhala) {
-    _speak(
-      isSinhala
-          ? 'නිර්මාණාත්මක ක්‍රියාකාරකම් තෝරාගන්න.'
-          : 'Choose a relaxing creative activity.',
-      isSinhala: isSinhala,
-    );
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Text('🎨', style: TextStyle(fontSize: 24)),
-                const SizedBox(width: 10),
-                Text(
-                  isSinhala
-                      ? 'නිර්මාණාත්මක ක්‍රියාකාරකම්'
-                      : 'Creative & Garden Activities',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            ListTile(
-              leading:
-                  const Icon(LucideIcons.palette, color: Color(0xFFD97706)),
-              title: Text(
-                isSinhala
-                    ? 'චිත්‍ර ඇඳීම සහ වර්ණ ගැන්වීම'
-                    : 'Relaxing Art & Coloring',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing:
-                  const Icon(LucideIcons.volume2, color: Color(0xFFD97706)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'මනස සතුටු කරන චිත්‍ර වර්ණ ගැන්වීම මඟින් සිතට සන්සුන් බවක් ලැබේ.'
-                      : 'Coloring and painting calm your thoughts and lift creativity.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.flower2, color: Color(0xFF16A34A)),
-              title: Text(
-                isSinhala
-                    ? 'මල් වගාව සහ ගෙවතු වගා උපදෙස්'
-                    : 'Flower Gardening & Nature Joy',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing:
-                  const Icon(LucideIcons.volume2, color: Color(0xFF16A34A)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'මල් වගාව: උදෑසන මල් පැලවලට ජලය යෙදීම සහ මල් පිබිදීම නැරඹීම මහත් සතුටක් ගෙනදෙයි.'
-                      : 'Gardening tip: Watering morning blooms and enjoying greenery restores peace.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(LucideIcons.scissors, color: AppColors.primary),
-              title: Text(
-                isSinhala
-                    ? 'සරල අත්කම් නිර්මාණ සහ විනෝදාංශ'
-                    : 'Simple Crafts & Hobbies',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing: const Icon(LucideIcons.volume2, color: AppColors.primary),
-              onTap: () {
-                Navigator.pop(ctx);
-                _speak(
-                  isSinhala
-                      ? 'සරල අත්කම් නිර්මාණ මඟින් ඇඟිලි හා දෑත්වල ක්‍රියාකාරිත්වය ප්‍රබෝධමත් වේ.'
-                      : 'Simple crafts keep hands active and bring joy.',
-                  isSinhala: isSinhala,
-                );
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

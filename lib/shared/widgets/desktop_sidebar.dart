@@ -471,7 +471,8 @@ class DesktopSidebar extends ConsumerWidget {
         (route == '/dashboard/elder-home' &&
             (currentRoute == '/dashboard/elder-meal' ||
                 currentRoute == '/dashboard/elder-reading' ||
-                currentRoute == '/dashboard/elder-music'));
+                currentRoute == '/dashboard/elder-music' ||
+                currentRoute == '/dashboard/elder-creative'));
 
     final effectiveIconColor = _resolveIconColor(icon);
 
