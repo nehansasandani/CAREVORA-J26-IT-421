@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/sinhala_name_transliterator.dart';
+import '../../../core/services/caregiver_greeting_voice.dart';
 import '../../../shared/widgets/carevora_avatar.dart';
 import '../../assessment/application/emotional_assessment_service.dart';
 import '../../auth/application/auth_controller.dart';
@@ -712,6 +713,38 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             spacing: 10,
             runSpacing: 10,
             children: [
+              if (ref.read(authProvider).state.isCaregiver)
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final auth = ref.read(authProvider).state;
+                    CaregiverGreetingVoice.speakWelcome(
+                      userName: auth.userName,
+                      isSinhala: isSi,
+                    );
+                  },
+                  icon: const Icon(LucideIcons.volume2, size: 15),
+                  label: Text(
+                    CaregiverGreetingVoice.shortGreetingLabel(isSinhala: isSi),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.35),
+                    ),
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ElevatedButton.icon(
                 onPressed: _residents.isEmpty
                     ? null

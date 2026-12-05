@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../../core/localization/app_language.dart';
+import '../../../../core/services/caregiver_greeting_voice.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../application/auth_controller.dart';
 import 'common/app_text_field.dart';
@@ -134,6 +136,12 @@ class _LoginFormCardState extends ConsumerState<LoginFormCard> {
           context.go('/admin/dashboard');
         } else if (authState.isElder) {
           context.go('/dashboard/elder-home');
+        } else if (authState.isCaregiver) {
+          CaregiverGreetingVoice.speakWelcome(
+            userName: authState.userName,
+            isSinhala: ref.read(languageProvider).isSinhala,
+          );
+          context.go('/dashboard/reports');
         } else {
           context.go('/dashboard/residents');
         }
@@ -180,6 +188,12 @@ class _LoginFormCardState extends ConsumerState<LoginFormCard> {
         context.go('/admin/dashboard');
       } else if (authState.isElder) {
         context.go('/dashboard/elder-home');
+      } else if (authState.isCaregiver) {
+        CaregiverGreetingVoice.speakWelcome(
+          userName: authState.userName,
+          isSinhala: ref.read(languageProvider).isSinhala,
+        );
+        context.go('/dashboard/reports');
       } else {
         context.go('/dashboard/residents');
       }
