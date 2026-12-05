@@ -54,6 +54,10 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
 }
 
+tasks.named('bootRun') {
+    jvmArgs = ['-Xms128m', '-Xmx512m', '-XX:+UseSerialGC']
+}
+
 tasks.named('test') {
     useJUnitPlatform()
     // Tests run against an in-memory H2 database (src/test/resources/application-test.properties)
