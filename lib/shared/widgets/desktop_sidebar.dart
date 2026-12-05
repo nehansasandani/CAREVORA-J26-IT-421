@@ -137,7 +137,9 @@ class DesktopSidebar extends ConsumerWidget {
                   _buildNavItem(
                     context,
                     icon: LucideIcons.brain,
-                    label: strings.isSinhala ? 'මතක පරීක්ෂාව' : strings.cognitiveAssessment,
+                    label: authState.isCaregiver
+                        ? (strings.isSinhala ? 'මතක සුවතාවය' : 'Cognitive Wellness')
+                        : (strings.isSinhala ? 'මතක පරීක්ෂාව' : strings.cognitiveAssessment),
                     route: '/dashboard/cognitive/session',
                   ),
                   _buildNavItem(
