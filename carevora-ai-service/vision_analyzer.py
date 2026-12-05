@@ -63,6 +63,8 @@ _calibrator_bundle = None
 _calibrator_checked = False
 _synth_resnet_instance = None
 _synth_resnet_checked = False
+_clean_seed_instance = None
+_clean_seed_checked = False
 
 _RESNET_MEAN = torch.tensor([0.485, 0.456, 0.406], dtype=torch.float32).view(3, 1, 1)
 _RESNET_STD = torch.tensor([0.229, 0.224, 0.225], dtype=torch.float32).view(3, 1, 1)
@@ -163,6 +165,34 @@ def _to_resnet_tensor(pil_img: Image.Image) -> torch.Tensor:
     """Normalizes face crops into domain-aligned 80x80 autocontrasted grayscale RGB tensors."""
     g = ImageOps.autocontrast(pil_img.convert("L").resize((80, 80), Image.Resampling.BILINEAR), cutoff=1)
     rgb = np.asarray(g.convert("RGB"), dtype=np.float32) / 255.0
+    t = torch.from_numpy(rgb).permute(2, 0, 1)
+    return (t - _RESNET_MEAN) / _RESNET_STD
+
+
+def get_clean_seed_model():
+    """Loads multi-domain RGB ResNet18 model trained on clean webcam/portrait seeds + replay."""
+    global _clean_seed_instance, _clean_seed_checked
+    if not _clean_seed_checked:
+        _clean_seed_checked = True
+        import os
+        seed_path = os.path.join(os.path.dirname(__file__), "clean_seed_emotion.pth")
+        if os.path.exists(seed_path):
+            try:
+                import torchvision.models as tv_models
+                net = tv_models.resnet18(weights=None)
+                net.fc = nn.Sequential(nn.Dropout(0.30), nn.Linear(512, 5))
+                net.load_state_dict(torch.load(seed_path, map_location=torch.device("cpu")))
+                net.eval()
+                _clean_seed_instance = net
+            except Exception as e:
+                print(f"Clean seed ResNet18 checkpoint unavailable ({e}); skipping branch.")
+                _clean_seed_instance = None
+    return _clean_seed_instance
+
+
+def _to_rgb_resnet_tensor(pil_img: Image.Image) -> torch.Tensor:
+    """Normalizes face crops into 96x96 full-RGB tensors for multi-domain webcam inference."""
+    rgb = np.asarray(pil_img.convert("RGB").resize((96, 96), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
     t = torch.from_numpy(rgb).permute(2, 0, 1)
     return (t - _RESNET_MEAN) / _RESNET_STD
 
@@ -650,8 +680,18 @@ def analyze_facial_affect(image_bytes: bytes = None, simulated_cues: dict = None
         else:
             p5_res = None
 
+        clean_model = get_clean_seed_model()
+        if clean_model is not None:
+            clean_batch = torch.stack([_to_rgb_resnet_tensor(face_crop), _to_rgb_resnet_tensor(c_flip)], dim=0)
+            with torch.no_grad():
+                p5_clean = torch.softmax(clean_model(clean_batch), dim=1).mean(dim=0).numpy()
+        else:
+            p5_clean = None
+
         probabilities = (0.35 * pb7 + 0.65 * ps7).copy()
-        if p5_res is not None and p5_cal is not None:
+        if p5_clean is not None and p5_res is not None and p5_cal is not None:
+            ens5 = 0.10 * p5_base + 0.20 * p5_synth + 0.10 * p5_cal + 0.30 * p5_res + 0.30 * p5_clean
+        elif p5_res is not None and p5_cal is not None:
             ens5 = 0.15 * p5_base + 0.30 * p5_synth + 0.15 * p5_cal + 0.40 * p5_res
         elif p5_res is not None:
             ens5 = 0.20 * p5_base + 0.35 * p5_synth + 0.45 * p5_res
@@ -660,13 +700,15 @@ def analyze_facial_affect(image_bytes: bytes = None, simulated_cues: dict = None
         else:
             ens5 = 0.35 * p5_base + 0.65 * p5_synth
 
-        # Balanced class calibration lifting angry (+6%), fear (+12%), and calm (+4%)
-        ens5 = ens5 * np.array([1.0, 1.0, 1.06, 1.12, 1.04], dtype=np.float32)
+        # Balanced class calibration lifting angry (+5%), fear (+8%) and preventing calm tie-over on sad
+        ens5 = ens5 * np.array([1.0, 1.0, 1.05, 1.08, 0.95], dtype=np.float32)
         ens5 = ens5 / (float(np.sum(ens5)) or 1.0)
 
-        # Exposure-normalized anatomical AU calibration for camera/portrait crops (>=96px)
-        ens5 = _apply_highres_au_calibration(ens5, face_crop)
-        ens5 = ens5 / (float(np.sum(ens5)) or 1.0)
+        # Preserve pure neural ensemble predictions when clean_seed_emotion is active
+        # (avoids brittle luminance/edge heuristics overfitting skin tone or hair highlights)
+        if p5_clean is None:
+            ens5 = _apply_highres_au_calibration(ens5, face_crop)
+            ens5 = ens5 / (float(np.sum(ens5)) or 1.0)
 
         dominant_emotion = FIVE_EMOTION_CLASSES[int(np.argmax(ens5))]
         confidence = float(np.max(ens5))
