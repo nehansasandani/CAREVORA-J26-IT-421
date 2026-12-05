@@ -3010,7 +3010,15 @@ class _CaregiverWeeklyCognitiveWellnessViewState
             )
           else
             for (int i = 0; i < sessionsToDisplay.length; i++) ...[
-              _buildDetailedSessionCard(sessionsToDisplay[i]),
+              _buildDetailedSessionCard(
+                sessionsToDisplay[i],
+                seqNumber: () {
+                  final pos = allHistory.indexOf(sessionsToDisplay[i]);
+                  return pos >= 0
+                      ? allHistory.length - pos
+                      : sessionsToDisplay.length - i;
+                }(),
+              ),
               if (i < sessionsToDisplay.length - 1)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -3039,7 +3047,10 @@ class _CaregiverWeeklyCognitiveWellnessViewState
     );
   }
 
-  Widget _buildDetailedSessionCard(CognitiveSubmissionResult s) {
+  Widget _buildDetailedSessionCard(
+    CognitiveSubmissionResult s, {
+    required int seqNumber,
+  }) {
     final isSinhala = widget.isSinhala;
     final score = _sessionScore(s);
     final risk = _riskBadgeFor(s.riskLevel, score);
@@ -3126,8 +3137,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                         children: [
                           Text(
                             isSinhala
-                                ? 'මතක ඇගයීම් සැසිය #${s.id}'
-                                : 'Cognitive Session #${s.id}',
+                                ? 'මතක ඇගයීම් සැසිය #$seqNumber'
+                                : 'Cognitive Session #$seqNumber',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,

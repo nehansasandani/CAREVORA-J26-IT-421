@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:html' as html;
 import 'package:flutter/foundation.dart';
+import 'caregiver_sinhala_audio_data.dart';
 import 'cognitive_sinhala_audio_data.dart';
 import 'tts_service.dart';
 
@@ -82,6 +83,11 @@ class WebTtsService implements TtsService {
     'සුබ දහවලක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_afternoon.mp3',
     'සුබ සන්ධ්‍යාවක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_evening.mp3',
     'සුබ රාත්‍රියක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_night.mp3',
+    // Caregiver Analytics Dashboard Native Sinhala Welcome Clips
+    'සුබ උදෑසනක්! කෙයාවෝරා ප්‍රගති පුවරුව වෙත සාදරයෙන් පිළිගනිමු. ඔබගේ නේවාසිකයින්ගේ සත්කාර කටයුතු සාර්ථකව සිදු කිරීමට සුබ පතමු.': 'caregiver_greet_morning.mp3',
+    'සුබ දහවලක්! කෙයාවෝරා ප්‍රගති පුවරුව වෙත සාදරයෙන් පිළිගනිමු. ඔබගේ නේවාසිකයින්ගේ සුවතා තොරතුරු මෙහිදී බලාගන්න.': 'caregiver_greet_afternoon.mp3',
+    'සුබ සන්ධ්‍යාවක්! කෙයාවෝරා ප්‍රගති පුවරුව වෙත සාදරයෙන් පිළිගනිමු. ඔබගේ නේවාසිකයින්ගේ සුවතා තොරතුරු මෙහිදී බලාගන්න.': 'caregiver_greet_evening.mp3',
+    'සුබ රාත්‍රියක්! කෙයාවෝරා ප්‍රගති පුවරුව වෙත සාදරයෙන් පිළිගනිමු. සන්සුන් හා සාර්ථක රාත්‍රී සේවා මුරයකට සුබ පතමු.': 'caregiver_greet_night.mp3',
     'ඔබේ දෛනික පුරුදු හොඳින් සිදුවෙනවාද? අද ඔබ සුවෙන් සිටිනවාද?': 'home_mascot.mp3',
     'ඔබ අද තේ බිව්වද?': 'home_tea_q.mp3',
     'ඔබ තේ පානය කර තිබීම හරිම සතුටක්!': 'home_tea_yes.mp3',
@@ -146,6 +152,12 @@ class WebTtsService implements TtsService {
       if (text.contains('සුබ දහවලක්')) return 'home_greet_afternoon.mp3';
       if (text.contains('සුබ සන්ධ්‍යාවක්')) return 'home_greet_evening.mp3';
       if (text.contains('සුබ රාත්‍රියක්')) return 'home_greet_night.mp3';
+    }
+    if (text.contains('කෙයාවෝරා ප්‍රගති පුවරුව වෙත සාදරයෙන් පිළිගනිමු')) {
+      if (text.contains('සුබ උදෑසනක්')) return 'caregiver_greet_morning.mp3';
+      if (text.contains('සුබ දහවලක්')) return 'caregiver_greet_afternoon.mp3';
+      if (text.contains('සුබ සන්ධ්‍යාවක්')) return 'caregiver_greet_evening.mp3';
+      if (text.contains('සුබ රාත්‍රියක්')) return 'caregiver_greet_night.mp3';
     }
     if (text.contains('ඔබේ දෛනික පුරුදු හොඳින් සිදුවෙනවාද')) return 'home_mascot.mp3';
     if (text.contains('ඔබ අද තේ බිව්වද')) return 'home_tea_q.mp3';
@@ -301,6 +313,16 @@ class WebTtsService implements TtsService {
     'ඊළඟ ප්‍රශ්නය': 'Eelanga prashnaya',
 
     // --- High-Fidelity Conversational Sinhala Phonetics for Natural Human Speech ---
+    // Caregiver Analytics Dashboard welcome phrases
+    'කෙයාවෝරා ප්‍රගති පුවරුව වෙත සාදරයෙන් පිළිගනිමු.':
+        'Carevora pragathi puwaruwa wetha saadarayen piliganimu.',
+    'ඔබගේ නේවාසිකයින්ගේ සත්කාර කටයුතු සාර්ථකව සිදු කිරීමට සුබ පතමු.':
+        'Obage newaasikayinge sathkaara katayuthu saarthakawa sidu kireemata suba pathamu.',
+    'ඔබගේ නේවාසිකයින්ගේ සුවතා තොරතුරු මෙහිදී බලාගන්න.':
+        'Obage newaasikayinge suwathaa thorathuru mehidee balaaganna.',
+    'සන්සුන් හා සාර්ථක රාත්‍රී සේවා මුරයකට සුබ පතමු.':
+        'Sansun haa saarthaka raathree sewaa murayakata suba pathamu.',
+
     // Greetings with elder resident names
     'සුබ උදෑසනක්, කුමාර මහත්මයා! ඔබ ගැන අදත් හොඳින් සලකමු!':
         'Suba udaesanak, Kumara mahathmaya! Oba gena adath hondin salakamu!',
@@ -703,7 +725,8 @@ class WebTtsService implements TtsService {
     _isSpeaking = true;
 
     // Flutter web may serve audio from embedded data URI, root 'audio/...' or 'assets/...'
-    final embeddedDataUri = cognitiveSinhalaAudioDataUris[fileName];
+    final embeddedDataUri = cognitiveSinhalaAudioDataUris[fileName] ??
+        caregiverSinhalaAudioDataUris[fileName];
     final candidatePaths = [
       if (embeddedDataUri != null) embeddedDataUri,
       'audio/sinhala/$fileName',
