@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -103,6 +104,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   bool _isManualCamActive = false;
   bool _hasRecordedVoice = false;
   bool _hasFacialAnalysisResult = false;
+  FacialSessionAggregate? _finalCameraSessionResult;
+  FacialEmotionResult? _latestFrameResult;
+  FacialEmotionResult? _lastValidFrameResult;
+  int _consecutiveNoFaceFrames = 0;
+  Timer? _camTimer;
+  int _camElapsedSeconds = 0;
 
   // Speech and Voice engines
   late FlutterTts _flutterTts;
@@ -1934,9 +1941,22 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   void _handleAutomaticCaptureResult(FacialEmotionResult result) {
     if (!mounted) return;
+    setState(() {
+      _latestFrameResult = result;
+      if (result.status == FacialInferenceStatus.success) {
+        _lastValidFrameResult = result;
+        _consecutiveNoFaceFrames = 0;
+      } else if (result.isNoFace) {
+        _consecutiveNoFaceFrames++;
+      }
+    });
     if (result.status == FacialInferenceStatus.success) {
       _hasFacialAnalysisResult = true;
-      _updateEmotionFromResult(result);
+      final runningAgg = _facialCaptureService.aggregate;
+      setState(() {
+        _finalCameraSessionResult = runningAgg;
+      });
+      _applyCameraSessionResult(runningAgg, latestFrame: result);
     } else {
       debugPrint('Automatic facial capture status: ${result.status} (${result.clinicalObservation})');
     }
@@ -2026,6 +2046,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   @override
   void dispose() {
     _summarySyncTimer?.cancel();
+    _camTimer?.cancel();
     _facialCaptureService.dispose();
     _recordTimer?.cancel();
     _enrollTimer?.cancel();
@@ -2518,8 +2539,18 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       final consentGranted = await _ensureFacialObservationConsent();
       if (!mounted || !_isRecording) return;
       if (consentGranted) {
+        _camTimer?.cancel();
         setState(() {
           _isElderCamActive = true;
+          _finalCameraSessionResult = null;
+          _latestFrameResult = null;
+          _lastValidFrameResult = null;
+          _consecutiveNoFaceFrames = 0;
+          _camElapsedSeconds = 0;
+        });
+        _camTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (!mounted || !_isElderCamActive) return;
+          setState(() => _camElapsedSeconds++);
         });
         await _facialCaptureService.startCaptureForVoiceRecording();
       }
@@ -2542,7 +2573,19 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       _stopContinuousListening();
       LiveVoiceCaptureService.instance.stop();
       if (!_isManualCamActive) {
-        _facialCaptureService.stopCapture();
+        _camTimer?.cancel();
+        final finalCamAgg = await _facialCaptureService.stopCameraSession(disposeCamera: true);
+        if (mounted) {
+          setState(() {
+            _finalCameraSessionResult = finalCamAgg;
+            if (finalCamAgg.successfulInferences > 0) {
+              _hasFacialAnalysisResult = true;
+            }
+          });
+          if (finalCamAgg.successfulInferences > 0) {
+            _applyCameraSessionResult(finalCamAgg);
+          }
+        }
       }
 
       final finalRes = await VocalEmotionAiService.analyzeRecordedAudio(
@@ -2614,24 +2657,61 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       final consentGranted = await _ensureFacialObservationConsent();
       if (!consentGranted || !mounted) return;
 
+      _camTimer?.cancel();
       setState(() {
         _isElderCamActive = true;
         _isManualCamActive = true;
+        _finalCameraSessionResult = null;
+        _latestFrameResult = null;
+        _lastValidFrameResult = null;
+        _consecutiveNoFaceFrames = 0;
+        _capturedImageBytes = null;
+        _hasFacialAnalysisResult = false;
+        _camElapsedSeconds = 0;
       });
 
-      final ready = await _facialCaptureService.initializeCamera();
+      _camTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || !_isElderCamActive) return;
+        setState(() => _camElapsedSeconds++);
+      });
+
+      final started = await _facialCaptureService.startCameraSession();
       if (!mounted) return;
-      if (ready) {
-        setState(() {});
-        await _facialCaptureService.startCaptureForVoiceRecording();
-      }
-    } else {
-      _facialCaptureService.stopCapture();
-      if (mounted) {
+      if (!started) {
+        _camTimer?.cancel();
         setState(() {
           _isElderCamActive = false;
           _isManualCamActive = false;
         });
+        final isSi = ref.read(languageProvider).isSinhala;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isSi
+                  ? 'කැමරාව ආරම්භ කිරීමට නොහැකි විය. කරුණාකර browser කැමරා අවසරය (Permission) ලබා දෙන්න.'
+                  : 'Could not start webcam. Please allow camera permission in your browser.',
+            ),
+            backgroundColor: AppColors.riskHigh,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        setState(() {});
+      }
+    } else {
+      _camTimer?.cancel();
+      final finalAgg = await _facialCaptureService.stopCameraSession(disposeCamera: true);
+      if (!mounted) return;
+      setState(() {
+        _isElderCamActive = false;
+        _isManualCamActive = false;
+        _finalCameraSessionResult = finalAgg;
+        if (finalAgg.successfulInferences > 0) {
+          _hasFacialAnalysisResult = true;
+        }
+      });
+      if (finalAgg.successfulInferences > 0) {
+        _applyCameraSessionResult(finalAgg);
       }
     }
   }
@@ -2688,6 +2768,59 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
   }
 
+  void _applyCameraSessionResult(
+    FacialSessionAggregate agg, {
+    FacialEmotionResult? latestFrame,
+  }) {
+    final EmotionCategory? cat = agg.dominantSessionEmotion ?? latestFrame?.primaryEmotion;
+    if (cat == null) return;
+
+    final String key = switch (cat) {
+      EmotionCategory.happy => 'happy',
+      EmotionCategory.sadDepressed => 'sad',
+      EmotionCategory.confusedAgitated => 'angry',
+      EmotionCategory.anxious => 'fear',
+      EmotionCategory.calmNeutral => 'calm',
+    };
+    final double conf = (agg.fiveClassPercentages[key] != null && agg.fiveClassPercentages[key]! > 0)
+        ? (agg.fiveClassPercentages[key]! / 100.0).clamp(0.0, 1.0)
+        : (agg.averageConfidence > 0 ? agg.averageConfidence : (latestFrame?.confidence ?? 0.0));
+
+    _applyEmotionCategorySelection(cat, conf);
+  }
+
+  void _applyEmotionCategorySelection(EmotionCategory cat, double confidence) {
+    setState(() {
+      _facialConfidence = confidence.clamp(0.0, 1.0);
+      if (cat == EmotionCategory.happy) {
+        _selectedEmotion = 'Happy';
+        _currentFaceAsset = 'assets/images/landing/senior_happy_face.jpg';
+        _lonelinessScore = 52;
+        _isolationScore = 48;
+      } else if (cat == EmotionCategory.sadDepressed) {
+        _selectedEmotion = 'Sad';
+        _currentFaceAsset = 'assets/images/landing/senior_sad_face.jpg';
+        _lonelinessScore = 79;
+        _isolationScore = 75;
+      } else if (cat == EmotionCategory.confusedAgitated) {
+        _selectedEmotion = 'Angry';
+        _currentFaceAsset = 'assets/images/landing/senior_confused_face.jpg';
+        _lonelinessScore = 65;
+        _isolationScore = 62;
+      } else if (cat == EmotionCategory.calmNeutral) {
+        _selectedEmotion = 'Calm';
+        _currentFaceAsset = 'assets/images/landing/senior_neutral_calm_face.jpg';
+        _lonelinessScore = 54;
+        _isolationScore = 50;
+      } else {
+        _selectedEmotion = 'Fear';
+        _currentFaceAsset = 'assets/images/landing/senior_fear_face.jpg';
+        _lonelinessScore = 70;
+        _isolationScore = 68;
+      }
+    });
+  }
+
   void _updateEmotionFromResult(FacialEmotionResult result) {
     if (result.status != FacialInferenceStatus.success) {
       if (mounted) {
@@ -2706,34 +2839,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
 
     setState(() {
-      _facialConfidence = result.confidence;
-      if (result.primaryEmotion == EmotionCategory.happy) {
-        _selectedEmotion = 'Happy';
-        _currentFaceAsset = 'assets/images/landing/senior_happy_face.jpg';
-        _lonelinessScore = 52;
-        _isolationScore = 48;
-      } else if (result.primaryEmotion == EmotionCategory.sadDepressed) {
-        _selectedEmotion = 'Sad';
-        _currentFaceAsset = 'assets/images/landing/senior_sad_face.jpg';
-        _lonelinessScore = 79;
-        _isolationScore = 75;
-      } else if (result.primaryEmotion == EmotionCategory.confusedAgitated) {
-        _selectedEmotion = 'Confused';
-        _currentFaceAsset = 'assets/images/landing/senior_confused_face.jpg';
-        _lonelinessScore = 65;
-        _isolationScore = 62;
-      } else if (result.primaryEmotion == EmotionCategory.calmNeutral) {
-        _selectedEmotion = 'Neutral';
-        _currentFaceAsset = 'assets/images/landing/senior_neutral_calm_face.jpg';
-        _lonelinessScore = 54;
-        _isolationScore = 50;
-      } else {
-        _selectedEmotion = 'Fear';
-        _currentFaceAsset = 'assets/images/landing/senior_fear_face.jpg';
-        _lonelinessScore = 70;
-        _isolationScore = 68;
-      }
+      _latestFrameResult = result;
+      _finalCameraSessionResult = FacialSessionAggregate.fromResults(
+        totalAttempts: 1,
+        results: [result],
+        isSessionFinalized: true,
+      );
     });
+    _applyEmotionCategorySelection(result.primaryEmotion, result.confidence);
   }
 
   void _previousQuestion() {
@@ -10314,12 +10427,42 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   // --- CAMERA BOX (FACIAL EXPRESSION) ---
   Widget _buildCameraCard({bool isElderMode = false}) {
+    final bool isSinhala = ref.watch(languageProvider).isSinhala;
+    final bool isCameraActive = _isElderCamActive ||
+        (_facialCaptureService.cameraController != null &&
+            _facialCaptureService.cameraController!.value.isInitialized &&
+            _facialCaptureService.isAutoCapturing);
+    final controller = _facialCaptureService.cameraController;
+    final bool isLivePreviewReady =
+        controller != null && controller.value.isInitialized && isCameraActive;
+    final runningAgg = _facialCaptureService.aggregate;
+    final int validFrames = isCameraActive
+        ? runningAgg.successfulInferences
+        : (_finalCameraSessionResult?.successfulInferences ?? 0);
+    final int totalAttempts = isCameraActive
+        ? runningAgg.totalCapturesAttempted
+        : (_finalCameraSessionResult?.totalCapturesAttempted ?? 0);
+    final FacialEmotionResult? activeDisplayResult =
+        (_latestFrameResult?.isSuccess ?? false)
+            ? _latestFrameResult
+            : (_consecutiveNoFaceFrames < 2 ? _lastValidFrameResult : null);
+    final bool faceLocked = isCameraActive && activeDisplayResult != null;
+    final bool isSearchingFace = isCameraActive && !faceLocked;
+
+    final String timerLabel =
+        '${(_camElapsedSeconds ~/ 60).toString().padLeft(2, '0')}:${(_camElapsedSeconds % 60).toString().padLeft(2, '0')}';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isElderMode ? Colors.white : AppColors.surfaceSecondary,
         borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
-        border: Border.all(color: isElderMode ? const Color(0xFFE2E8F0) : AppColors.border),
+        border: Border.all(
+          color: isCameraActive
+              ? AppColors.primary.withValues(alpha: 0.45)
+              : (isElderMode ? const Color(0xFFE2E8F0) : AppColors.border),
+          width: isCameraActive ? 1.6 : 1.0,
+        ),
         boxShadow: isElderMode
             ? [
                 BoxShadow(
@@ -10332,11 +10475,15 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: isElderMode ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
+        mainAxisAlignment:
+            isElderMode ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
         children: [
           // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -10346,266 +10493,442 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                       padding: const EdgeInsets.all(6),
                       margin: const EdgeInsets.only(right: 8),
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF3E8FF),
+                        color: AppColors.primarySoft,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(LucideIcons.camera, size: 16, color: Color(0xFF7C3AED)),
+                      child: const Icon(
+                        LucideIcons.camera,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                     )
                   else
-                    const Icon(LucideIcons.camera, size: 18, color: AppColors.primary),
+                    const Icon(
+                      LucideIcons.camera,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
                   Text(
-                    ref.watch(languageProvider).isSinhala
-                        ? (isElderMode ? 'මුහුණේ හැඟීම් හඳුනාගැනීම' : 'කැමරාව (මුහුණේ හැඟීම්)')
-                        : (isElderMode ? 'Facial Emotion Recognition' : 'Camera (Facial Expression)'),
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.navy),
+                    isSinhala
+                        ? (isElderMode
+                            ? 'මුහුණේ හැඟීම් හඳුනාගැනීම'
+                            : 'කැමරාව (මුහුණේ හැඟීම්)')
+                        : (isElderMode
+                            ? 'Facial Emotion Recognition'
+                            : 'Camera (Facial Expression)'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navy,
+                    ),
                   ),
                 ],
               ),
-              if (isElderMode)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFBBF7D0)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Icon(LucideIcons.check, size: 12, color: Color(0xFF15803D)),
-                      SizedBox(width: 4),
-                      Text(
-                        'Consent Given',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isElderMode && _hasFacialConsent) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
                       ),
-                    ],
-                  ),
-                )
-              else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildElderCamToggleButton(),
-                    const SizedBox(width: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.riskLowBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.riskLow.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(
+                            LucideIcons.check,
+                            size: 11,
+                            color: Color(0xFF15803D),
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Consent',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  _buildElderCamToggleButton(),
+                  if (!isElderMode) ...[
+                    const SizedBox(width: 6),
                     _buildFacialCaptureStatusBadge(),
                   ],
-                ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),
 
-          // Face Stream Video Container with Bounding Box Reticle
+          // Face Stream Video Container with Dynamic Face Reticle
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             child: AspectRatio(
               aspectRatio: 1.35,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Builder(
-                    builder: (context) {
-                      final isCameraActive = _isElderCamActive ||
-                          (_facialCaptureService.cameraController != null &&
-                              _facialCaptureService.cameraController!.value.isInitialized &&
-                              _facialCaptureService.isAutoCapturing);
-
-                      final controller = _facialCaptureService.cameraController;
-                      if (controller != null && controller.value.isInitialized && isCameraActive) {
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: FittedBox(
-                            fit: BoxFit.cover,
-                            child: SizedBox(
-                              width: controller.value.previewSize?.height ?? 480,
-                              height: controller.value.previewSize?.width ?? 360,
-                              child: CameraPreview(controller),
-                            ),
-                          ),
-                        );
-                      }
-
-                      if (_capturedImageBytes != null) {
-                        return Image.memory(
-                          _capturedImageBytes!,
-                          fit: BoxFit.cover,
-                        );
-                      }
-
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.asset(
-                            'assets/images/landing/senior_happy_face.jpg',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) {
-                              return Container(
-                                color: const Color(0xFF1E293B),
-                                child: const Center(
-                                  child: Icon(
-                                    LucideIcons.user,
-                                    size: 56,
-                                    color: Colors.white54,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Container(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black54,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white24),
-                                    ),
-                                    child: const Icon(
-                                      LucideIcons.videoOff,
-                                      color: Colors.white70,
-                                      size: 22,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    ref.watch(languageProvider).isSinhala ? 'කැමරාව සූදානම්ව පවතී' : 'Elder Cam Standby',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                  if (isLivePreviewReady)
+                    FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: kIsWeb
+                            ? (controller.value.previewSize?.width ?? 640)
+                            : (controller.value.previewSize?.height ?? 480),
+                        height: kIsWeb
+                            ? (controller.value.previewSize?.height ?? 480)
+                            : (controller.value.previewSize?.width ?? 640),
+                        child: CameraPreview(controller),
+                      ),
+                    )
+                  else if (isCameraActive)
+                    Container(
+                      color: const Color(0xFF0F172A),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(color: Colors.white),
+                            const SizedBox(height: 10),
+                            Text(
+                              isSinhala
+                                  ? 'කැමරාව ආරම්භ වෙමින් පවතී...'
+                                  : 'Starting live camera...',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-
-                  // Overlay Face Tracking Box with green corners
-                  Center(
-                    child: Container(
-                      width: 140,
-                      height: 140,
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          width: 1.5,
+                          ],
                         ),
-                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: const BoxDecoration(
-                                border: Border(
-                                  top: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                  left: BorderSide(color: Color(0xFF22C55E), width: 3),
+                    )
+                  else if (_capturedImageBytes != null)
+                    Image.memory(
+                      _capturedImageBytes!,
+                      fit: BoxFit.cover,
+                    )
+                  else
+                    Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          _currentFaceAsset,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) {
+                            return Container(
+                              color: const Color(0xFF1E293B),
+                              child: const Center(
+                                child: Icon(
+                                  LucideIcons.user,
+                                  size: 56,
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        Container(
+                          color: Colors.black.withValues(alpha: 0.48),
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(11),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.videoOff,
+                                    color: Colors.white70,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  isSinhala
+                                      ? (_finalCameraSessionResult != null &&
+                                              _finalCameraSessionResult!
+                                                  .isSessionFinalized
+                                          ? 'කැමරාව නැවත ක්‍රියාත්මක කිරීමට පහත බොත්තම ඔබන්න'
+                                          : 'කැමරාව ක්‍රියාත්මක කිරීමට පහත බොත්තම ඔබන්න')
+                                      : 'Press Start Camera below to capture face emotions',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                  // Dynamic Face Tracking Box (Tracks backend face_box around eyes, brows, and mouth)
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final box = faceLocked ? activeDisplayResult.faceBox : null;
+                        double rectW = (constraints.maxWidth * 0.48).clamp(150.0, 210.0);
+                        double rectH = (constraints.maxHeight * 0.68).clamp(150.0, 220.0);
+                        double left = (constraints.maxWidth - rectW) * 0.5;
+                        double top = (constraints.maxHeight - rectH) * 0.45;
+                        if (box != null && box.length == 4) {
+                          final double bx = box[0].clamp(0.0, 0.9);
+                          final double by = box[1].clamp(0.0, 0.9);
+                          final double bw = box[2].clamp(0.18, 1.0);
+                          final double bh = box[3].clamp(0.18, 1.0);
+                          rectW = (bw * constraints.maxWidth).clamp(112.0, constraints.maxWidth * 0.92);
+                          rectH = (bh * constraints.maxHeight).clamp(112.0, constraints.maxHeight * 0.92);
+                          left = (bx * constraints.maxWidth).clamp(0.0, constraints.maxWidth - rectW);
+                          top = (by * constraints.maxHeight).clamp(0.0, constraints.maxHeight - rectH);
+                        }
+                        return Stack(
+                          children: [
+                            AnimatedPositioned(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              left: left,
+                              top: top,
+                              width: rectW,
+                              height: rectH,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: faceLocked
+                                        ? const Color(0xFF22C55E).withValues(alpha: 0.9)
+                                        : (isSearchingFace
+                                            ? const Color(0xFFF59E0B).withValues(alpha: 0.9)
+                                            : Colors.white.withValues(alpha: 0.7)),
+                                    width: isCameraActive ? 2.0 : 1.4,
+                                  ),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: Stack(
+                                  children: [
+                                    for (final pos in const [
+                                      (true, true),
+                                      (true, false),
+                                      (false, true),
+                                      (false, false),
+                                    ])
+                                      Positioned(
+                                        top: pos.$1 ? 0 : null,
+                                        bottom: !pos.$1 ? 0 : null,
+                                        left: pos.$2 ? 0 : null,
+                                        right: !pos.$2 ? 0 : null,
+                                        child: Container(
+                                          width: 20,
+                                          height: 20,
+                                          decoration: BoxDecoration(
+                                            border: Border(
+                                              top: pos.$1
+                                                  ? BorderSide(
+                                                      color: faceLocked
+                                                          ? const Color(0xFF22C55E)
+                                                          : (isSearchingFace
+                                                              ? const Color(0xFFF59E0B)
+                                                              : const Color(0xFF22C55E)),
+                                                      width: 3,
+                                                    )
+                                                  : BorderSide.none,
+                                              bottom: !pos.$1
+                                                  ? BorderSide(
+                                                      color: faceLocked
+                                                          ? const Color(0xFF22C55E)
+                                                          : (isSearchingFace
+                                                              ? const Color(0xFFF59E0B)
+                                                              : const Color(0xFF22C55E)),
+                                                      width: 3,
+                                                    )
+                                                  : BorderSide.none,
+                                              left: pos.$2
+                                                  ? BorderSide(
+                                                      color: faceLocked
+                                                          ? const Color(0xFF22C55E)
+                                                          : (isSearchingFace
+                                                              ? const Color(0xFFF59E0B)
+                                                              : const Color(0xFF22C55E)),
+                                                      width: 3,
+                                                    )
+                                                  : BorderSide.none,
+                                              right: !pos.$2
+                                                  ? BorderSide(
+                                                      color: faceLocked
+                                                          ? const Color(0xFF22C55E)
+                                                          : (isSearchingFace
+                                                              ? const Color(0xFFF59E0B)
+                                                              : const Color(0xFF22C55E)),
+                                                      width: 3,
+                                                    )
+                                                  : BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: const BoxDecoration(
-                                border: Border(
-                                  top: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                  right: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            left: 0,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: const BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                  left: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: const BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                  right: BorderSide(color: Color(0xFF22C55E), width: 3),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        );
+                      },
                     ),
                   ),
 
-                  // Floating Camera On badge
+                  // Honest Live Status Top-Right Badge
                   Positioned(
                     top: 8,
                     right: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
+                        color: isCameraActive
+                            ? const Color(0xFFDC2626).withValues(alpha: 0.88)
+                            : Colors.black.withValues(alpha: 0.65),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(LucideIcons.camera, size: 12, color: Colors.white),
-                          SizedBox(width: 4),
+                        children: [
+                          Icon(
+                            isCameraActive
+                                ? Icons.fiber_manual_record
+                                : LucideIcons.videoOff,
+                            size: 10,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 5),
                           Text(
-                            'Camera On',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white),
+                            isCameraActive
+                                ? 'LIVE $timerLabel • $validFrames/$totalAttempts'
+                                : (isSinhala ? 'කැමරාව ක්‍රියාවිරහිතයි' : 'Camera OFF'),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
+
+                  // Live Frame Emotion Feedback Strip at Bottom of Preview when Camera ON
+                  if (isCameraActive)
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: faceLocked
+                                ? const Color(0xFF22C55E).withValues(alpha: 0.6)
+                                : const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              faceLocked
+                                  ? LucideIcons.scanFace
+                                  : LucideIcons.search,
+                              size: 13,
+                              color: faceLocked
+                                  ? const Color(0xFF4ADE80)
+                                  : const Color(0xFFFBBF24),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                faceLocked
+                                    ? '${activeDisplayResult.emoji} ${_fiveClassDisplay(activeDisplayResult.fiveClassKey, isSinhala)} (${(activeDisplayResult.confidence * 100).toInt()}%)'
+                                    : (_facialCaptureService.status ==
+                                            FacialCaptureStatus.networkError
+                                        ? (isSinhala
+                                            ? 'AI සේවාව (port 8000) සම්බන්ධ නැත'
+                                            : 'AI server (port 8000) offline')
+                                        : (isSinhala
+                                            ? 'මුහුණ කැමරාව ඉදිරිපිට හරි මැද තබන්න...'
+                                            : 'Center face clearly inside the box...')),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
-          if (_facialCaptureService.status == FacialCaptureStatus.modelUnavailable) ...[
+          if (_facialCaptureService.status == FacialCaptureStatus.modelUnavailable ||
+              _facialCaptureService.status == FacialCaptureStatus.networkError) ...[
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: AppColors.riskModerateBg,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.riskModerate.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: AppColors.riskModerate.withValues(alpha: 0.4),
+                ),
               ),
               child: Row(
-                children: const [
-                  Icon(LucideIcons.alertTriangle, size: 14, color: AppColors.riskModerate),
-                  SizedBox(width: 6),
+                children: [
+                  const Icon(
+                    LucideIcons.alertTriangle,
+                    size: 14,
+                    color: AppColors.riskModerate,
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'PyTorch FER Model offline on FastAPI. Frames captured safely without fabricating scores.',
-                      style: TextStyle(fontSize: 10, color: AppColors.navy, fontWeight: FontWeight.w500),
+                      isSinhala
+                          ? 'AI සේවාව (port 8000) ක්‍රියාත්මක දැයි පරීක්ෂා කරන්න.'
+                          : 'Ensure Carevora AI microservice (port 8000) is running for live face inference.',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: AppColors.navy,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -10613,45 +10936,115 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             ),
           ],
           if (isElderMode) ...[
+            const SizedBox(height: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
                   width: double.infinity,
-                  height: 42,
+                  height: 44,
                   child: ElevatedButton.icon(
-                    onPressed: _takeLiveCameraPhoto,
-                    icon: const Icon(LucideIcons.camera, size: 17, color: Colors.white),
+                    onPressed: _toggleElderCam,
+                    icon: Icon(
+                      isCameraActive ? LucideIcons.square : LucideIcons.video,
+                      size: 17,
+                      color: Colors.white,
+                    ),
                     label: Text(
-                      ref.watch(languageProvider).isSinhala ? 'ඡායාරූපය ගන්න' : 'Take Photo',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
+                      isCameraActive
+                          ? (isSinhala
+                              ? 'කැමරාව නවතා අවසන් ප්‍රතිඵලය බලන්න'
+                              : 'Turn Off Camera & View Final Output')
+                          : (isSinhala
+                              ? 'කැමරාව ක්‍රියාත්මක කරන්න (හැඟීම් හඳුනාගන්න)'
+                              : 'Turn On Camera (Track Emotions)'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF7C3AED),
+                      backgroundColor: isCameraActive
+                          ? const Color(0xFFDC2626)
+                          : AppColors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
                       elevation: 0,
                     ),
                   ),
                 ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: isCameraActive ? null : _takeLiveCameraPhoto,
+                        icon: const Icon(LucideIcons.camera, size: 14),
+                        label: Text(
+                          isSinhala ? 'තනි ඡායාරූපයක් ගන්න' : 'Single Photo',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryDeep,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed:
+                            isCameraActive ? null : _pickImageFromGalleryOrFile,
+                        icon: const Icon(LucideIcons.upload, size: 14),
+                        label: Text(
+                          isSinhala ? 'ඡායාරූපයක් තෝරන්න' : 'Upload Photo',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primaryDeep,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _buildFacialSessionOutputCard(isSinhala, isCameraActive),
                 const SizedBox(height: 10),
                 Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: const BoxDecoration(
-                        color: Color(0xFFF3E8FF),
+                        color: AppColors.primarySoft,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(LucideIcons.shieldCheck, size: 14, color: Color(0xFF7C3AED)),
+                      child: const Icon(
+                        LucideIcons.shieldCheck,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        ref.watch(languageProvider).isSinhala
-                            ? 'මෙම ඡායාරූපය හැඟීම් විශ්ලේෂණය සඳහා පමණක් භාවිතා කරන අතර, එය සුරක්ෂිතව තබා ඇත.'
-                            : 'This photo is strictly used for emotion analysis and is kept confidential.',
-                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF475569), height: 1.3),
+                        isSinhala
+                            ? 'මෙම කැමරා රූප හැඟීම් විශ්ලේෂණය සඳහා පමණක් භාවිතා කරන අතර, ස්ථිරව ගබඩා නොවේ.'
+                            : 'Camera frames are processed strictly for emotion analysis and never permanently stored.',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.body,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ],
@@ -10660,12 +11053,266 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             ),
           ] else ...[
             const SizedBox(height: 12),
+            _buildFacialSessionOutputCard(isSinhala, isCameraActive),
+            const SizedBox(height: 10),
             Text(
-              ref.watch(languageProvider).isSinhala ? 'AI හඳුනාගත් මුහුණේ හැඟීම:' : 'AI Detected Facial Emotion:',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.navy),
+              isSinhala
+                  ? 'AI හඳුනාගත් මුහුණේ හැඟීම:'
+                  : 'AI Detected Facial Emotion:',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy,
+              ),
             ),
             const SizedBox(height: 8),
             _buildAiDetectedEmotionDisplay(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _fiveClassDisplay(String key, bool isSinhala) {
+    switch (key.toLowerCase()) {
+      case 'happy':
+        return isSinhala ? 'සතුටින් (Happy)' : 'Happy';
+      case 'sad':
+        return isSinhala ? 'දුකින් (Sad)' : 'Sad';
+      case 'angry':
+      case 'confused':
+        return isSinhala ? 'කෝපයෙන් (Angry)' : 'Angry';
+      case 'fear':
+      case 'anxious':
+        return isSinhala ? 'බියෙන් (Fear)' : 'Fear';
+      case 'calm':
+      case 'neutral':
+      default:
+        return isSinhala ? 'සන්සුන් (Calm)' : 'Calm';
+    }
+  }
+
+  String _fiveClassEmoji(String key) {
+    switch (key.toLowerCase()) {
+      case 'happy':
+        return '😊';
+      case 'sad':
+        return '😔';
+      case 'angry':
+      case 'confused':
+        return '😠';
+      case 'fear':
+      case 'anxious':
+        return '😨';
+      case 'calm':
+      case 'neutral':
+      default:
+        return '😌';
+    }
+  }
+
+  Color _fiveClassColor(String key) {
+    switch (key.toLowerCase()) {
+      case 'happy':
+        return AppColors.riskLow;
+      case 'sad':
+        return AppColors.riskHigh;
+      case 'angry':
+      case 'confused':
+        return AppColors.riskModerate;
+      case 'fear':
+      case 'anxious':
+        return AppColors.primaryDeep;
+      case 'calm':
+      case 'neutral':
+      default:
+        return AppColors.accentTeal;
+    }
+  }
+
+  Widget _buildFacialSessionOutputCard(bool isSinhala, bool isCameraActive) {
+    final FacialSessionAggregate? agg = isCameraActive
+        ? _facialCaptureService.aggregate
+        : _finalCameraSessionResult;
+
+    if (!isCameraActive && agg == null) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceSecondary,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.scanFace, size: 18, color: AppColors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isSinhala
+                    ? 'කැමරාව ක්‍රියාත්මක කළ මොහොතේ සිට නැවත ක්‍රියාවිරහිත කරන තෙක් සම්පූර්ණ හැඟීම් ප්‍රතිඵලය (Happy / Sad / Angry / Fear / Calm) මෙහි පෙන්වයි.'
+                    : 'Tracks facial emotion from Camera ON until Camera OFF and shows the final 5-class result here.',
+                style: const TextStyle(fontSize: 11.5, color: AppColors.body, height: 1.35),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!isCameraActive && agg != null && agg.successfulInferences == 0) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.riskModerateBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.riskModerate.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.alertCircle, size: 18, color: AppColors.riskModerate),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isSinhala
+                    ? 'මුහුණ නිවැරදිව හඳුනාගත නොහැකි විය (උත්සාහ: ${agg.totalCapturesAttempted}). හොඳ ආලෝකයක් ඇතිව කැමරාව ඉදිරිපිට සිට නැවත උත්සාහ කරන්න.'
+                    : 'No clear face captured (${agg.totalCapturesAttempted} frames). Ensure good lighting and center your face.',
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.navy),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final validCount = agg?.successfulInferences ?? 0;
+    final domKey = (validCount > 0 && agg != null)
+        ? agg.dominantFiveClassKey
+        : _selectedEmotion.toLowerCase();
+    final domPct = (agg != null && agg.fiveClassPercentages.isNotEmpty)
+        ? (agg.fiveClassPercentages[domKey] ?? (_facialConfidence * 100.0))
+        : (_facialConfidence * 100.0);
+    final clr = _fiveClassColor(domKey);
+    final breakdown = agg?.fiveClassPercentages ?? const <String, double>{};
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isCameraActive ? AppColors.lavenderBg : AppColors.surfaceSecondary,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isCameraActive ? AppColors.lilac : AppColors.border,
+          width: 1.3,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  isCameraActive
+                      ? (isSinhala ? '🔴 සජීවී මුහුණේ හැඟීම් පරීක්ෂාව' : '🔴 Live Session Tracking')
+                      : (isSinhala ? '✅ අවසන් මුහුණේ හැඟීම් ප්‍රතිඵලය' : '✅ Final Facial Emotion Output'),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Text(
+                  isSinhala ? 'රූප රාමු $validCount' : '$validCount frames',
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDeep,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: clr.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                Text(_fiveClassEmoji(domKey), style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        validCount == 0 && isCameraActive
+                            ? (isSinhala ? 'මුහුණ විශ්ලේෂණය කරමින්...' : 'Analyzing face frames...')
+                            : _fiveClassDisplay(domKey, isSinhala),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          color: clr,
+                        ),
+                      ),
+                      if (validCount > 0)
+                        Text(
+                          isSinhala
+                              ? 'විශ්වාසනීයත්වය: ${domPct.toStringAsFixed(0)}%'
+                              : 'Session Confidence: ${domPct.toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (validCount > 0 && breakdown.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: const ['happy', 'sad', 'angry', 'fear', 'calm'].map((k) {
+                final val = (breakdown[k] ?? 0.0).toStringAsFixed(0);
+                final isWinner = k == domKey;
+                final chipClr = _fiveClassColor(k);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isWinner ? chipClr.withValues(alpha: 0.14) : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isWinner ? chipClr : AppColors.border,
+                    ),
+                  ),
+                  child: Text(
+                    '${_fiveClassEmoji(k)} ${k[0].toUpperCase()}${k.substring(1)} $val%',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: isWinner ? FontWeight.w800 : FontWeight.w600,
+                      color: isWinner ? chipClr : AppColors.body,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
           ],
         ],
       ),
@@ -10841,9 +11488,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           bg = AppColors.riskModerateBg;
           border = AppColors.riskModerate.withValues(alpha: 0.4);
           text = AppColors.riskModerate;
-          emoji = '🤔';
-          title = 'Confused / Agitated';
-          subtitle = 'Corrugator brow furrowing and contraction detected. Informs cognitive-emotional assessment.';
+          emoji = '😠';
+          title = 'Angry / Agitated';
+          subtitle = 'Corrugator brow furrowing and agitation markers detected across captured frames.';
           break;
         case 'fear':
         case 'anxious':
@@ -11849,11 +12496,11 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           ? AppColors.riskLow
                           : (_selectedEmotion == 'Sad'
                               ? AppColors.riskHigh
-                              : (_selectedEmotion == 'Confused'
+                              : ((_selectedEmotion == 'Angry' || _selectedEmotion == 'Confused')
                                   ? AppColors.riskModerate
                                   : (_selectedEmotion == 'Fear'
                                       ? AppColors.primary
-                                      : AppColors.primary))))
+                                      : AppColors.accentTeal))))
                       : AppColors.muted,
                 ),
               ),
@@ -11871,11 +12518,11 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                       ? AppColors.riskLow
                       : (_selectedEmotion == 'Sad'
                           ? AppColors.riskHigh
-                          : (_selectedEmotion == 'Confused'
+                          : ((_selectedEmotion == 'Angry' || _selectedEmotion == 'Confused')
                               ? AppColors.riskModerate
                               : (_selectedEmotion == 'Fear'
                                   ? AppColors.primary
-                                  : AppColors.primary))))
+                                  : AppColors.accentTeal))))
                   : AppColors.border,
             ),
           ),

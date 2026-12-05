@@ -10,7 +10,7 @@ abstract class FacialCameraAdapter {
   Future<void> dispose();
   bool get isInitialized;
   String? get lastError;
-  CameraController? get controller;
+  CameraController? get controller => null;
 }
 
 /// Production implementation using Flutter's official `camera` and `camera_web` plugins.
@@ -115,14 +115,52 @@ class FacialSessionAggregate {
   final Map<EmotionCategory, int> emotionFrequencies;
   final EmotionCategory? dominantSessionEmotion;
 
-  // Grounded RALPA feature probabilities (0.0 to 1.0)
+  // Grounded RALPA + 5-class facial affect probabilities (0.0 to 1.0)
   final double happyProb;
   final double sadProb;
+  final double angryProb;
+  final double fearProb;
+  final double calmProb;
   final double neutralProb;
+  final Map<String, double> fiveClassPercentages;
+  final Duration sessionDuration;
+  final bool isSessionFinalized;
   final bool hasSufficientInferences;
 
   int get validCount => successfulInferences;
-  String get dominantEmotion => dominantSessionEmotion?.name.toUpperCase() ?? 'NONE';
+  String get dominantEmotion {
+    switch (dominantSessionEmotion) {
+      case EmotionCategory.happy:
+        return 'HAPPY';
+      case EmotionCategory.sadDepressed:
+        return 'SAD';
+      case EmotionCategory.confusedAgitated:
+        return 'ANGRY';
+      case EmotionCategory.anxious:
+        return 'FEAR';
+      case EmotionCategory.calmNeutral:
+        return 'CALM';
+      case null:
+        return 'NONE';
+    }
+  }
+
+  String get dominantFiveClassKey {
+    switch (dominantSessionEmotion) {
+      case EmotionCategory.happy:
+        return 'happy';
+      case EmotionCategory.sadDepressed:
+        return 'sad';
+      case EmotionCategory.confusedAgitated:
+        return 'angry';
+      case EmotionCategory.anxious:
+        return 'fear';
+      case EmotionCategory.calmNeutral:
+        return 'calm';
+      case null:
+        return 'calm';
+    }
+  }
 
   const FacialSessionAggregate({
     required this.totalCapturesAttempted,
@@ -135,7 +173,13 @@ class FacialSessionAggregate {
     required this.dominantSessionEmotion,
     required this.happyProb,
     required this.sadProb,
+    this.angryProb = 0.0,
+    this.fearProb = 0.0,
+    this.calmProb = 0.0,
     required this.neutralProb,
+    this.fiveClassPercentages = const {},
+    this.sessionDuration = Duration.zero,
+    this.isSessionFinalized = false,
     required this.hasSufficientInferences,
   });
 
@@ -151,7 +195,13 @@ class FacialSessionAggregate {
       dominantSessionEmotion: null,
       happyProb: 0.0,
       sadProb: 0.0,
+      angryProb: 0.0,
+      fearProb: 0.0,
+      calmProb: 0.0,
       neutralProb: 0.0,
+      fiveClassPercentages: {},
+      sessionDuration: Duration.zero,
+      isSessionFinalized: false,
       hasSufficientInferences: false,
     );
   }
@@ -159,6 +209,8 @@ class FacialSessionAggregate {
   factory FacialSessionAggregate.fromResults({
     required int totalAttempts,
     required List<FacialEmotionResult> results,
+    Duration sessionDuration = Duration.zero,
+    bool isSessionFinalized = false,
   }) {
     final valid = results.where((r) => r.isSuccess).toList();
     final int noFace = results.where((r) => r.isNoFace).length;
@@ -176,7 +228,13 @@ class FacialSessionAggregate {
         dominantSessionEmotion: null,
         happyProb: 0.0,
         sadProb: 0.0,
+        angryProb: 0.0,
+        fearProb: 0.0,
+        calmProb: 0.0,
         neutralProb: 0.0,
+        fiveClassPercentages: const {},
+        sessionDuration: sessionDuration,
+        isSessionFinalized: isSessionFinalized,
         hasSufficientInferences: false,
       );
     }
@@ -184,28 +242,64 @@ class FacialSessionAggregate {
     final double avgConf = valid.map((r) => r.confidence).reduce((a, b) => a + b) / valid.length;
 
     final Map<EmotionCategory, int> freqs = {};
+    double sumHappy = 0.0;
+    double sumSad = 0.0;
+    double sumAngry = 0.0;
+    double sumFear = 0.0;
+    double sumCalm = 0.0;
+
     for (final r in valid) {
       freqs[r.primaryEmotion] = (freqs[r.primaryEmotion] ?? 0) + 1;
+      final double weight = r.confidence > 0.25 ? r.confidence : 0.25;
+      final five = r.fiveClassBreakdown;
+      if (five != null && five.isNotEmpty) {
+        sumHappy += ((five['happy'] ?? 0.0) / 100.0) * weight;
+        sumSad += ((five['sad'] ?? 0.0) / 100.0) * weight;
+        sumAngry += ((five['angry'] ?? 0.0) / 100.0) * weight;
+        sumFear += ((five['fear'] ?? 0.0) / 100.0) * weight;
+        sumCalm += ((five['calm'] ?? 0.0) / 100.0) * weight;
+      } else {
+        sumHappy += (r.emotionProbabilities[EmotionCategory.happy] ?? 0.0) * weight;
+        sumSad += (r.emotionProbabilities[EmotionCategory.sadDepressed] ?? 0.0) * weight;
+        sumAngry += (r.emotionProbabilities[EmotionCategory.confusedAgitated] ?? 0.0) * weight;
+        sumFear += (r.emotionProbabilities[EmotionCategory.anxious] ?? 0.0) * weight;
+        sumCalm += (r.emotionProbabilities[EmotionCategory.calmNeutral] ?? 0.0) * weight;
+      }
     }
 
+    final double totalSoft = sumHappy + sumSad + sumAngry + sumFear + sumCalm;
+    final double happyP = totalSoft > 0 ? sumHappy / totalSoft : 0.0;
+    final double sadOnlyP = totalSoft > 0 ? sumSad / totalSoft : 0.0;
+    final double angryP = totalSoft > 0 ? sumAngry / totalSoft : 0.0;
+    final double fearP = totalSoft > 0 ? sumFear / totalSoft : 0.0;
+    final double calmP = totalSoft > 0 ? sumCalm / totalSoft : 0.0;
+
+    // Combine soft probability signal with frame frequency for rock-solid session prediction
+    final Map<EmotionCategory, double> combinedScore = {
+      EmotionCategory.happy: happyP + ((freqs[EmotionCategory.happy] ?? 0) / valid.length),
+      EmotionCategory.sadDepressed: sadOnlyP + ((freqs[EmotionCategory.sadDepressed] ?? 0) / valid.length),
+      EmotionCategory.confusedAgitated: angryP + ((freqs[EmotionCategory.confusedAgitated] ?? 0) / valid.length),
+      EmotionCategory.anxious: fearP + ((freqs[EmotionCategory.anxious] ?? 0) / valid.length),
+      EmotionCategory.calmNeutral: calmP + ((freqs[EmotionCategory.calmNeutral] ?? 0) / valid.length),
+    };
+
     EmotionCategory? dominant;
-    int maxCount = -1;
-    freqs.forEach((cat, count) {
-      if (count > maxCount) {
-        maxCount = count;
+    double bestScore = -1.0;
+    combinedScore.forEach((cat, score) {
+      if ((freqs[cat] ?? 0) > 0 && score > bestScore) {
+        bestScore = score;
         dominant = cat;
       }
     });
+    dominant ??= valid.last.primaryEmotion;
 
-    final int happyCount = (freqs[EmotionCategory.happy] ?? 0);
-    final int sadCount = (freqs[EmotionCategory.sadDepressed] ?? 0) +
-        (freqs[EmotionCategory.confusedAgitated] ?? 0) +
-        (freqs[EmotionCategory.anxious] ?? 0);
-    final int neutralCount = (freqs[EmotionCategory.calmNeutral] ?? 0);
-
-    final double happyP = valid.isNotEmpty ? (happyCount / valid.length) : 0.0;
-    final double sadP = valid.isNotEmpty ? (sadCount / valid.length) : 0.0;
-    final double neutralP = valid.isNotEmpty ? (neutralCount / valid.length) : 0.0;
+    final Map<String, double> fivePct = {
+      'happy': double.parse((happyP * 100).toStringAsFixed(1)),
+      'sad': double.parse((sadOnlyP * 100).toStringAsFixed(1)),
+      'angry': double.parse((angryP * 100).toStringAsFixed(1)),
+      'fear': double.parse((fearP * 100).toStringAsFixed(1)),
+      'calm': double.parse((calmP * 100).toStringAsFixed(1)),
+    };
 
     return FacialSessionAggregate(
       totalCapturesAttempted: totalAttempts,
@@ -217,8 +311,14 @@ class FacialSessionAggregate {
       emotionFrequencies: freqs,
       dominantSessionEmotion: dominant,
       happyProb: happyP,
-      sadProb: sadP,
-      neutralProb: neutralP,
+      sadProb: sadOnlyP,
+      angryProb: angryP,
+      fearProb: fearP,
+      calmProb: calmP,
+      neutralProb: calmP,
+      fiveClassPercentages: fivePct,
+      sessionDuration: sessionDuration,
+      isSessionFinalized: isSessionFinalized,
       hasSufficientInferences: valid.length >= 2,
     );
   }
@@ -241,6 +341,7 @@ class AutomaticFacialCaptureService {
 
   Timer? _periodicTimer;
   FacialCaptureStatus _status = FacialCaptureStatus.idle;
+  DateTime? _sessionStartedAt;
 
   int _totalCapturesAttempted = 0;
   final List<FacialEmotionResult> _sessionResults = [];
@@ -267,11 +368,16 @@ class AutomaticFacialCaptureService {
   bool get isCameraReady => _cameraAdapter.isInitialized;
   List<FacialEmotionResult> get sessionResults => List.unmodifiable(_sessionResults);
   FacialSessionAggregate get lastAggregate => _lastAggregate;
+  Duration get activeSessionDuration => _sessionStartedAt == null
+      ? Duration.zero
+      : DateTime.now().difference(_sessionStartedAt!);
   FacialSessionAggregate get aggregate {
     if (_sessionResults.isNotEmpty) {
       return FacialSessionAggregate.fromResults(
         totalAttempts: _totalCapturesAttempted,
         results: _sessionResults,
+        sessionDuration: activeSessionDuration,
+        isSessionFinalized: !_isVoiceRecordingActive,
       );
     }
     return _lastAggregate;
@@ -322,7 +428,23 @@ class AutomaticFacialCaptureService {
     }
   }
 
-  /// Starts the automatic capture loop tied to voice recording.
+  /// Starts a standalone continuous Camera ON -> Camera OFF emotion session.
+  Future<bool> startCameraSession() async {
+    await startCaptureForVoiceRecording();
+    return _cameraAdapter.isInitialized && _isVoiceRecordingActive;
+  }
+
+  /// Stops camera capture, computes final 5-emotion output across the entire ON -> OFF session,
+  /// and optionally releases the hardware webcam cleanly so the camera indicator turns OFF.
+  Future<FacialSessionAggregate> stopCameraSession({bool disposeCamera = true}) async {
+    final finalAgg = stopCapture();
+    if (disposeCamera) {
+      await _cameraAdapter.dispose();
+    }
+    return finalAgg;
+  }
+
+  /// Starts the automatic capture loop tied to camera / voice recording.
   /// Strictly requires informed consent.
   Future<void> startCaptureForVoiceRecording() async {
     if (_isDisposed) return;
@@ -333,6 +455,7 @@ class AutomaticFacialCaptureService {
     }
 
     _isVoiceRecordingActive = true;
+    _sessionStartedAt = DateTime.now();
     _totalCapturesAttempted = 0;
     _sessionResults.clear();
     _lastAggregate = FacialSessionAggregate.empty();
@@ -341,6 +464,7 @@ class AutomaticFacialCaptureService {
     if (!_cameraAdapter.isInitialized) {
       final ready = await initializeCamera();
       if (!ready || !_isVoiceRecordingActive || _isDisposed) {
+        _isVoiceRecordingActive = false;
         return;
       }
     }
@@ -355,8 +479,9 @@ class AutomaticFacialCaptureService {
     });
   }
 
-  /// Stops capture immediately when voice recording stops or is cancelled.
+  /// Stops capture immediately when camera or voice recording turns off.
   FacialSessionAggregate stopCapture() {
+    final dur = activeSessionDuration;
     _isVoiceRecordingActive = false;
     _periodicTimer?.cancel();
     _periodicTimer = null;
@@ -365,6 +490,8 @@ class AutomaticFacialCaptureService {
     _lastAggregate = FacialSessionAggregate.fromResults(
       totalAttempts: _totalCapturesAttempted,
       results: _sessionResults,
+      sessionDuration: dur,
+      isSessionFinalized: true,
     );
 
     _setStatus(FacialCaptureStatus.idle);
@@ -419,6 +546,8 @@ class AutomaticFacialCaptureService {
       _lastAggregate = FacialSessionAggregate.fromResults(
         totalAttempts: _totalCapturesAttempted,
         results: _sessionResults,
+        sessionDuration: activeSessionDuration,
+        isSessionFinalized: false,
       );
       onFrameAnalyzed?.call(result);
       if (result.isSuccess) {

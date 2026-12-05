@@ -31,6 +31,8 @@ class FacialEmotionResult {
   final DateTime analyzedAt;
   final String? dominantEmotionRaw;
   final Map<String, double>? rawBreakdown;
+  final Map<String, double>? fiveClassBreakdown;
+  final List<double>? faceBox;
   final String? errorMessage;
 
   const FacialEmotionResult({
@@ -45,6 +47,8 @@ class FacialEmotionResult {
     required this.analyzedAt,
     this.dominantEmotionRaw,
     this.rawBreakdown,
+    this.fiveClassBreakdown,
+    this.faceBox,
     this.errorMessage,
   });
 
@@ -52,6 +56,21 @@ class FacialEmotionResult {
   bool get isModelUnavailable => status == FacialInferenceStatus.modelUnavailable;
   bool get isNoFace => status == FacialInferenceStatus.noFaceDetected;
   bool get hasError => status == FacialInferenceStatus.networkError || status == FacialInferenceStatus.clientError;
+
+  String get fiveClassKey {
+    switch (primaryEmotion) {
+      case EmotionCategory.happy:
+        return 'happy';
+      case EmotionCategory.sadDepressed:
+        return 'sad';
+      case EmotionCategory.confusedAgitated:
+        return 'angry';
+      case EmotionCategory.anxious:
+        return 'fear';
+      case EmotionCategory.calmNeutral:
+        return 'calm';
+    }
+  }
 
   String get emotionLabel {
     if (!isSuccess) {
@@ -63,11 +82,11 @@ class FacialEmotionResult {
       case EmotionCategory.happy:
         return 'Happy / Uplifted';
       case EmotionCategory.calmNeutral:
-        return 'Calm / Neutral Baseline';
+        return 'Calm / Relaxed';
       case EmotionCategory.sadDepressed:
-        return 'Sad / Affect Flattening';
+        return 'Sad / Depressed';
       case EmotionCategory.confusedAgitated:
-        return 'Confused / Agitated';
+        return 'Angry / Agitated';
       case EmotionCategory.anxious:
         return 'Fear / Anxious';
     }
@@ -87,7 +106,7 @@ class FacialEmotionResult {
       case EmotionCategory.sadDepressed:
         return '😔';
       case EmotionCategory.confusedAgitated:
-        return '🤔';
+        return dominantEmotionRaw == 'confused' ? '🤔' : '😠';
       case EmotionCategory.anxious:
         return '😨';
     }
@@ -238,6 +257,22 @@ class FacialEmotionAiService {
               });
             }
 
+            final rawFiveClass = analysis['emotion_5class_percent'] as Map<String, dynamic>?;
+            final Map<String, double> parsedFiveClass = {};
+            if (rawFiveClass != null) {
+              rawFiveClass.forEach((k, v) {
+                if (v is num) parsedFiveClass[k.toLowerCase()] = v.toDouble();
+              });
+            }
+
+            List<double>? parsedFaceBox;
+            final rawBox = analysis['face_box'];
+            if (rawBox is List && rawBox.length == 4) {
+              parsedFaceBox = rawBox
+                  .map((e) => (e is num) ? e.toDouble() : 0.0)
+                  .toList();
+            }
+
             EmotionCategory category;
             double valence;
             double arousal;
@@ -300,13 +335,25 @@ class FacialEmotionAiService {
                   ((parsedRawBreakdown['fear'] ?? parsedRawBreakdown['anxious']) ?? 0.0) / 100.0,
             };
 
-            final String formattedClassification = dominant == 'confused'
-                ? 'CONFUSED / PUZZLED'
-                : (dominant == 'fear'
-                    ? 'FEAR / ANXIOUS'
-                    : (dominant == 'neutral' || dominant == 'calm'
-                        ? 'CALM / NEUTRAL'
-                        : dominant.toUpperCase()));
+            final String formattedClassification = dominant == 'angry'
+                ? 'ANGRY / AGITATED'
+                : (dominant == 'confused'
+                    ? 'ANGRY / AGITATED'
+                    : (dominant == 'fear'
+                        ? 'FEAR / ANXIOUS'
+                        : (dominant == 'neutral' || dominant == 'calm'
+                            ? 'CALM / RELAXED'
+                            : dominant.toUpperCase())));
+
+            final Map<String, double> resolvedFiveClass = parsedFiveClass.isNotEmpty
+                ? parsedFiveClass
+                : {
+                    'happy': (probabilities[EmotionCategory.happy] ?? 0.0) * 100.0,
+                    'sad': (probabilities[EmotionCategory.sadDepressed] ?? 0.0) * 100.0,
+                    'angry': (probabilities[EmotionCategory.confusedAgitated] ?? 0.0) * 100.0,
+                    'fear': (probabilities[EmotionCategory.anxious] ?? 0.0) * 100.0,
+                    'calm': (probabilities[EmotionCategory.calmNeutral] ?? 0.0) * 100.0,
+                  };
 
             return FacialEmotionResult(
               status: FacialInferenceStatus.success,
@@ -321,6 +368,8 @@ class FacialEmotionAiService {
               analyzedAt: DateTime.now(),
               dominantEmotionRaw: dominant,
               rawBreakdown: parsedRawBreakdown,
+              fiveClassBreakdown: resolvedFiveClass,
+              faceBox: parsedFaceBox,
             );
           }
         } else {

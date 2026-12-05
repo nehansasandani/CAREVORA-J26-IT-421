@@ -128,6 +128,14 @@ class DesktopSidebar extends ConsumerWidget {
                   ),
                   _buildNavItem(
                     context,
+                    icon: LucideIcons.utensils,
+                    label: strings.isSinhala
+                        ? 'දාන හා පරිත්‍යාග'
+                        : 'Dana & Alms',
+                    route: '/dashboard/dana-bookings',
+                  ),
+                  _buildNavItem(
+                    context,
                     icon: LucideIcons.brain,
                     label: strings.isSinhala ? 'මතක පරීක්ෂාව' : strings.cognitiveAssessment,
                     route: '/dashboard/cognitive/session',
@@ -566,6 +574,7 @@ class DesktopSidebar extends ConsumerWidget {
     if (icon == LucideIcons.barChart3 || icon == LucideIcons.trendingUp) return const Color(0xFF6366F1); // indigo bar chart
     if (icon == LucideIcons.calendar || icon == LucideIcons.phoneCall) return const Color(0xFF8B5CF6);
     if (icon == LucideIcons.bookOpen || icon == LucideIcons.helpCircle || icon == LucideIcons.stethoscope) return const Color(0xFF3B82F6);
+    if (icon == LucideIcons.utensils) return const Color(0xFFD97706);
     if (icon == LucideIcons.settings) return const Color(0xFF7C3AED);
     return const Color(0xFF7C3AED);
   }

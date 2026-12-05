@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:camera/camera.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,6 +23,9 @@ class MockTestCameraAdapter implements FacialCameraAdapter {
 
   @override
   String? get lastError => failInitReason;
+
+  @override
+  CameraController? get controller => null;
 
   @override
   Future<bool> initialize() async {

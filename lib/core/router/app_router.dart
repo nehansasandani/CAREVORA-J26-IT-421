@@ -29,6 +29,7 @@ import '../../features/dashboard/presentation/elder_meal_experience_page.dart';
 import '../../features/dashboard/presentation/elder_reading_room_page.dart';
 import '../../features/dashboard/presentation/elder_music_lounge_page.dart';
 import '../../features/dashboard/presentation/elder_creative_studio_page.dart';
+import '../../features/dashboard/presentation/dana_management_page.dart';
 
 GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -64,6 +65,9 @@ class AppRouter {
       }
       if (state.uri.toString().contains('elder-creative')) {
         return const DashboardShell(child: ElderCreativeStudioPage());
+      }
+      if (state.uri.toString().contains('dana-bookings')) {
+        return const DashboardShell(child: DanaManagementPage());
       }
       return Scaffold(
         body: Center(
@@ -125,6 +129,10 @@ class AppRouter {
           GoRoute(
             path: '/dashboard/elder-creative',
             builder: (context, state) => const ElderCreativeStudioPage(),
+          ),
+          GoRoute(
+            path: '/dashboard/dana-bookings',
+            builder: (context, state) => const DanaManagementPage(),
           ),
           GoRoute(
             path: '/dashboard/residents',
