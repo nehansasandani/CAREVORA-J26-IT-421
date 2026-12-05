@@ -193,6 +193,24 @@ class DesktopSidebar extends ConsumerWidget {
                         : 'Social Audit Hub',
                     route: '/dashboard/social-audit',
                   ),
+                  if (authState.isCaregiver || authState.isDoctor)
+                    _buildNavItem(
+                      context,
+                      icon: LucideIcons.eye,
+                      label: strings.isSinhala
+                          ? 'හැසිරීම් රටා'
+                          : 'Behaviour Patterns',
+                      route: '/dashboard/behaviour-patterns',
+                    ),
+                  if (authState.isCaregiver || authState.isDoctor)
+                    _buildNavItem(
+                      context,
+                      icon: LucideIcons.scanEye,
+                      label: strings.isSinhala
+                          ? 'AI හැසිරීම් විශ්ලේෂණය'
+                          : 'AI Behaviour Analysis',
+                      route: '/dashboard/ai-behaviour-analysis',
+                    ),
                   if (!authState.isCaregiver)
                     _buildNavItem(
                       context,

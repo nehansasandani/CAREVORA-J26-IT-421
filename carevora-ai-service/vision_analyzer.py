@@ -304,6 +304,39 @@ def _apply_highres_au_calibration(ens: np.ndarray, face_crop: Image.Image) -> np
     s = float(np.sum(out))
     return out / s if s > 0 else ens
 
+
+def _apply_open_mouth_fear_calibration(ens5: np.ndarray, p5_cal, face_crop: Image.Image) -> np.ndarray:
+    """Boosts fear sensitivity when non-smiling jaw-drop cues coincide with high calibrator fear."""
+    cw, ch = face_crop.size
+    if min(cw, ch) < 96 or p5_cal is None:
+        return ens5
+    arr = np.array(face_crop.convert("L"), dtype=np.float32)
+    h, w = arr.shape
+    mouth = arr[int(h * 0.66):int(h * 0.92), int(w * 0.26):int(w * 0.74)]
+    cheek = arr[int(h * 0.48):int(h * 0.65), int(w * 0.22):int(w * 0.78)]
+    if mouth.size == 0 or cheek.size == 0:
+        return ens5
+    cheek_m = float(np.mean(cheek))
+    mouth_m = float(np.mean(mouth))
+    mc = mouth_m / max(20.0, cheek_m)
+    open_dark_px = float(np.mean(mouth < (cheek_m * 0.62)))
+    row_dark = np.mean(mouth < (cheek_m * 0.68), axis=1)
+    open_rows = float(np.mean(row_dark > 0.22))
+
+    out = ens5.copy()
+    if (
+        p5_cal[3] >= 0.46
+        and p5_cal[3] > p5_cal[4] * 1.30
+        and open_dark_px >= 0.14
+        and open_rows >= 0.35
+        and mc < 0.88
+        and out[0] < 0.38
+    ):
+        out[3] += 0.42
+        out[4] *= 0.62
+        out /= (float(out.sum()) or 1.0)
+    return out
+
 transform = transforms.Compose([
     transforms.Resize((48, 48)),
     transforms.ToTensor(),
@@ -709,6 +742,8 @@ def analyze_facial_affect(image_bytes: bytes = None, simulated_cues: dict = None
         if p5_clean is None:
             ens5 = _apply_highres_au_calibration(ens5, face_crop)
             ens5 = ens5 / (float(np.sum(ens5)) or 1.0)
+
+        ens5 = _apply_open_mouth_fear_calibration(ens5, p5_cal, face_crop)
 
         dominant_emotion = FIVE_EMOTION_CLASSES[int(np.argmax(ens5))]
         confidence = float(np.max(ens5))

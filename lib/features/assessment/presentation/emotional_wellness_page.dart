@@ -144,35 +144,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   // Elder All-Day Sanctuary & Wellness State
   int _activitiesCarouselIndex = 0;
-  String? _activeAmbientTrackTitle;
-  bool _isAmbientPlaying = false;
   final Map<String, bool> _elderDailyPlanChecks = {
     'music': true,
     'talk': false,
     'breathe': false,
     'reading': false,
   };
-
-  void _toggleAmbientTrack(String trackTitle, String assetPath) {
-    if (_activeAmbientTrackTitle == trackTitle && _isAmbientPlaying) {
-      AudioPlayerService.instance.stop();
-      setState(() {
-        _isAmbientPlaying = false;
-        _activeAmbientTrackTitle = null;
-      });
-    } else {
-      AudioPlayerService.instance.stop();
-      setState(() {
-        _activeAmbientTrackTitle = trackTitle;
-        _isAmbientPlaying = true;
-      });
-      AudioPlayerService.instance.play(assetPath, onEnded: () {
-        if (mounted && _isAmbientPlaying) {
-          AudioPlayerService.instance.play(assetPath);
-        }
-      });
-    }
-  }
 
   // Negative answer reason tracking & speech input
   final Map<int, String> _elderNegativeReasons = {};
@@ -675,8 +652,10 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       _loadLiveResidentProfile();
       _fetchLatestSocialAuditForCurrentResident();
       _fetchRealRalpaDataForCurrentResident();
-      Future.delayed(const Duration(milliseconds: 1400), () {
-        if (mounted && !_hasSpokenAutoGreeting) {
+      Future.delayed(const Duration(milliseconds: 150), () {
+        if (mounted &&
+            !_hasSpokenAutoGreeting &&
+            ref.read(authProvider).state.isElder) {
           _activeSpeakerKey = 'greeting';
           _speakElderGreetingAndRoutine();
         }
@@ -9421,65 +9400,237 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   }
 
   Widget _buildElderAssessmentHeader() {
+    final isSinhala = ref.watch(languageProvider).isSinhala;
+    final authState = ref.watch(authProvider).state;
+    final rawName = (authState.isElder &&
+                authState.userName != null &&
+                authState.userName!.trim().isNotEmpty
+            ? authState.userName!
+            : _currentResident.name)
+        .trim();
+    final strippedName = rawName
+        .replaceAll(
+            RegExp(r'^(Mr\.?|Mrs\.?|Ms\.?|Miss|Dr\.?)\s+', caseSensitive: false),
+            '')
+        .trim();
+    final baseNameForSi = strippedName.isNotEmpty ? strippedName : rawName;
+    final siName = _toSinhalaResidentName(baseNameForSi);
+    final displayNameEn = rawName.isNotEmpty
+        ? rawName
+            .split(' ')
+            .map((part) => part.isEmpty
+                ? ''
+                : part[0].toUpperCase() + part.substring(1))
+            .join(' ')
+        : 'Resident';
+
+    final genderLower = _currentResident.gender.trim().toLowerCase();
+    final nameLower = rawName.toLowerCase();
+    final isFemale = genderLower == 'female' ||
+        genderLower == 'f' ||
+        genderLower == 'woman' ||
+        genderLower == 'ස්ත්‍රී' ||
+        (genderLower != 'male' &&
+            genderLower != 'm' &&
+            (nameLower.startsWith('mrs.') ||
+                nameLower.startsWith('ms.') ||
+                nameLower.startsWith('miss ') ||
+                nameLower.contains('malini') ||
+                nameLower.contains('sarah') ||
+                nameLower.contains('margaret') ||
+                nameLower.contains('seetha') ||
+                nameLower.contains('nanda') ||
+                nameLower.contains('kumari') ||
+                nameLower.contains('nayani')));
+
+    final honorificSi = isFemale ? 'මහත්මිය' : 'මහත්මයා';
+    final hasEnPrefix = RegExp(r'^(Mr\.?|Mrs\.?|Ms\.?|Miss|Dr\.?)\s+',
+            caseSensitive: false)
+        .hasMatch(displayNameEn);
+    final honorificEnPrefix = hasEnPrefix ? '' : (isFemale ? 'Mrs. ' : 'Mr. ');
+
+    final effectiveAvatar = (_currentResident.avatarUrl != null &&
+                _currentResident.avatarUrl!.trim().isNotEmpty)
+            ? _currentResident.avatarUrl
+            : authState.avatarUrl;
+
+    final initials = strippedName.isNotEmpty
+        ? strippedName
+            .split(' ')
+            .where((w) => w.isNotEmpty)
+            .take(2)
+            .map((w) => w[0].toUpperCase())
+            .join()
+        : 'E';
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF3B0764),
-            Color(0xFF6B21A8),
-            Color(0xFF9333EA),
+            Color(0xFF2E1065),
+            Color(0xFF5B21B6),
+            Color(0xFF7C3AED),
+            Color(0xFF6D28D9),
           ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: const Color(0xFFC4B5FD).withValues(alpha: 0.45),
+          width: 1.4,
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF9333EA).withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF5B21B6).withValues(alpha: 0.22),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Text('💖', style: TextStyle(fontSize: 22)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'මානසික සුවතා කතාබහ (Emotional Wellness)',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -28,
+              top: -36,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.07),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'ඔබගේ සිතේ ඇති දේ ආදරයෙන් බෙදාගන්න, AI මිතුරා ඔබ සමඟයි.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            Positioned(
+              right: 70,
+              bottom: -48,
+              child: Container(
+                width: 110,
+                height: 110,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF5EEAD4).withValues(alpha: 0.08),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 14,
+                runSpacing: 12,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.45),
+                            width: 1.8,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: CarevoraAvatar(
+                          avatarUrl: effectiveAvatar,
+                          radius: 26,
+                          initials: initials,
+                          fallbackIcon: LucideIcons.user,
+                          backgroundColor: Colors.white.withValues(alpha: 0.18),
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: const Color(0xFF5EEAD4).withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.sparkles,
+                                    size: 12,
+                                    color: Color(0xFF5EEAD4),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    isSinhala
+                                        ? 'AI සුවතා මිතුරා • සජීවී පරීක්ෂාව'
+                                        : 'AI WELLNESS COMPANION',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              isSinhala
+                                  ? (siName.isNotEmpty
+                                      ? '$siName $honorificSi, දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු'
+                                      : 'දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු')
+                                  : (displayNameEn.isNotEmpty
+                                      ? '$honorificEnPrefix$displayNameEn, let\'s engage in emotional wellness activities now'
+                                      : 'Let\'s engage in emotional wellness activities now'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              isSinhala
+                                  ? 'ඔබගේ සිතේ ඇති දේ ආදරයෙන් බෙදාගන්න, AI මිතුරා ඔබ සමඟයි.'
+                                  : 'Share what is on your mind comfortably—your AI companion is here with you.',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.90),
+                                fontSize: 12.8,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -10453,30 +10604,32 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         '${(_camElapsedSeconds ~/ 60).toString().padLeft(2, '0')}:${(_camElapsedSeconds % 60).toString().padLeft(2, '0')}';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isElderMode ? 20 : 16),
       decoration: BoxDecoration(
         color: isElderMode ? Colors.white : AppColors.surfaceSecondary,
-        borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
+        borderRadius: BorderRadius.circular(isElderMode ? 22 : 16),
         border: Border.all(
           color: isCameraActive
-              ? AppColors.primary.withValues(alpha: 0.45)
-              : (isElderMode ? const Color(0xFFE2E8F0) : AppColors.border),
-          width: isCameraActive ? 1.6 : 1.0,
+              ? AppColors.primary.withValues(alpha: 0.50)
+              : (isElderMode ? AppColors.border : AppColors.border),
+          width: isCameraActive ? 1.8 : (isElderMode ? 1.4 : 1.0),
         ),
         boxShadow: isElderMode
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+                  color: (isCameraActive
+                          ? AppColors.primary
+                          : const Color(0xFF5B21B6))
+                      .withValues(alpha: isCameraActive ? 0.12 : 0.05),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
                 ),
               ]
             : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment:
-            isElderMode ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.start,
         children: [
           // Header
           Wrap(
@@ -10490,15 +10643,23 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 children: [
                   if (isElderMode)
                     Container(
-                      padding: const EdgeInsets.all(6),
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primarySoft,
-                        shape: BoxShape.circle,
+                      width: 38,
+                      height: 38,
+                      margin: const EdgeInsets.only(right: 10),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFEDE9FE), Color(0xFFF3E8FF)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFDDD6FE),
+                        ),
                       ),
                       child: const Icon(
                         LucideIcons.camera,
-                        size: 16,
+                        size: 18,
                         color: AppColors.primary,
                       ),
                     )
@@ -10516,9 +10677,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         : (isElderMode
                             ? 'Facial Emotion Recognition'
                             : 'Camera (Facial Expression)'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                    style: TextStyle(
+                      fontSize: isElderMode ? 15.5 : 14,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.navy,
                     ),
                   ),
@@ -10530,14 +10691,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   if (isElderMode && _hasFacialConsent) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                        horizontal: 10,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.riskLowBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AppColors.riskLow.withValues(alpha: 0.35),
+                          color: AppColors.riskLow.withValues(alpha: 0.4),
                         ),
                       ),
                       child: Row(
@@ -10545,14 +10706,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         children: const [
                           Icon(
                             LucideIcons.check,
-                            size: 11,
+                            size: 12,
                             color: Color(0xFF15803D),
                           ),
                           SizedBox(width: 4),
                           Text(
                             'Consent',
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF15803D),
                             ),
@@ -10571,13 +10732,32 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
           // Face Stream Video Container with Dynamic Face Reticle
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: AspectRatio(
-              aspectRatio: 1.35,
+          Container(
+            decoration: isElderMode
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isCameraActive
+                          ? AppColors.primary.withValues(alpha: 0.35)
+                          : const Color(0xFFE2E8F0),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  )
+                : null,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(isElderMode ? 17 : 14),
+              child: AspectRatio(
+                aspectRatio: 1.35,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -10643,38 +10823,55 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           },
                         ),
                         Container(
-                          color: Colors.black.withValues(alpha: 0.48),
+                          color: Colors.black.withValues(alpha: 0.42),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(11),
+                                  padding: const EdgeInsets.all(13),
                                   decoration: BoxDecoration(
-                                    color: Colors.black54,
+                                    color: Colors.black.withValues(alpha: 0.62),
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white24),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.35),
+                                      width: 1.4,
+                                    ),
                                   ),
                                   child: const Icon(
                                     LucideIcons.videoOff,
-                                    color: Colors.white70,
-                                    size: 22,
+                                    color: Colors.white,
+                                    size: 24,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  isSinhala
-                                      ? (_finalCameraSessionResult != null &&
-                                              _finalCameraSessionResult!
-                                                  .isSessionFinalized
-                                          ? 'කැමරාව නැවත ක්‍රියාත්මක කිරීමට පහත බොත්තම ඔබන්න'
-                                          : 'කැමරාව ක්‍රියාත්මක කිරීමට පහත බොත්තම ඔබන්න')
-                                      : 'Press Start Camera below to capture face emotions',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                const SizedBox(height: 10),
+                                Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.62),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.22),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    isSinhala
+                                        ? (_finalCameraSessionResult != null &&
+                                                _finalCameraSessionResult!
+                                                    .isSessionFinalized
+                                            ? 'කැමරාව නැවත ක්‍රියාත්මක කිරීමට පහත බොත්තම ඔබන්න'
+                                            : 'කැමරාව ක්‍රියාත්මක කිරීමට පහත බොත්තම ඔබන්න')
+                                        : 'Press Start Camera below to capture face emotions',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -10898,6 +11095,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 ],
               ),
             ),
+            ),
           ),
           if (_facialCaptureService.status == FacialCaptureStatus.modelUnavailable ||
               _facialCaptureService.status == FacialCaptureStatus.networkError) ...[
@@ -10936,18 +11134,37 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             ),
           ],
           if (isElderMode) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
+                Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isCameraActive
+                          ? const [Color(0xFFDC2626), Color(0xFFB91C1C)]
+                          : const [AppColors.primary, AppColors.primaryDeep],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (isCameraActive
+                                ? const Color(0xFFDC2626)
+                                : AppColors.primary)
+                            .withValues(alpha: 0.28),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
                   child: ElevatedButton.icon(
                     onPressed: _toggleElderCam,
                     icon: Icon(
                       isCameraActive ? LucideIcons.square : LucideIcons.video,
-                      size: 17,
+                      size: 18,
                       color: Colors.white,
                     ),
                     label: Text(
@@ -10959,95 +11176,123 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                               ? 'කැමරාව ක්‍රියාත්මක කරන්න (හැඟීම් හඳුනාගන්න)'
                               : 'Turn On Camera (Track Emotions)'),
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                         color: Colors.white,
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isCameraActive
-                          ? const Color(0xFFDC2626)
-                          : AppColors.primary,
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       elevation: 0,
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: isCameraActive ? null : _takeLiveCameraPhoto,
-                        icon: const Icon(LucideIcons.camera, size: 14),
-                        label: Text(
-                          isSinhala ? 'තනි ඡායාරූපයක් ගන්න' : 'Single Photo',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primaryDeep,
-                          side: const BorderSide(color: AppColors.border),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 40,
+                        child: OutlinedButton.icon(
+                          onPressed: isCameraActive ? null : _takeLiveCameraPhoto,
+                          icon: const Icon(LucideIcons.camera, size: 15),
+                          label: Text(
+                            isSinhala ? 'තනි ඡායාරූපයක් ගන්න' : 'Single Photo',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFAF8FF),
+                            foregroundColor: AppColors.primaryDeep,
+                            side: const BorderSide(
+                              color: Color(0xFFDDD6FE),
+                              width: 1.2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed:
-                            isCameraActive ? null : _pickImageFromGalleryOrFile,
-                        icon: const Icon(LucideIcons.upload, size: 14),
-                        label: Text(
-                          isSinhala ? 'ඡායාරූපයක් තෝරන්න' : 'Upload Photo',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primaryDeep,
-                          side: const BorderSide(color: AppColors.border),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 40,
+                        child: OutlinedButton.icon(
+                          onPressed:
+                              isCameraActive ? null : _pickImageFromGalleryOrFile,
+                          icon: const Icon(LucideIcons.upload, size: 15),
+                          label: Text(
+                            isSinhala ? 'ඡායාරූපයක් තෝරන්න' : 'Upload Photo',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFAF8FF),
+                            foregroundColor: AppColors.primaryDeep,
+                            side: const BorderSide(
+                              color: Color(0xFFDDD6FE),
+                              width: 1.2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 _buildFacialSessionOutputCard(isSinhala, isCameraActive),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: const BoxDecoration(
-                        color: AppColors.primarySoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        LucideIcons.shieldCheck,
-                        size: 14,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isSinhala
-                            ? 'මෙම කැමරා රූප හැඟීම් විශ්ලේෂණය සඳහා පමණක් භාවිතා කරන අතර, ස්ථිරව ගබඩා නොවේ.'
-                            : 'Camera frames are processed strictly for emotion analysis and never permanently stored.',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          color: AppColors.body,
-                          height: 1.3,
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: const BoxDecoration(
+                          color: AppColors.primarySoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          LucideIcons.shieldCheck,
+                          size: 14,
+                          color: AppColors.primary,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isSinhala
+                              ? 'මෙම කැමරා රූප හැඟීම් විශ්ලේෂණය සඳහා පමණක් භාවිතා කරන අතර, ස්ථිරව ගබඩා නොවේ.'
+                              : 'Camera frames are processed strictly for emotion analysis and never permanently stored.',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.body,
+                            fontWeight: FontWeight.w500,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -11582,18 +11827,27 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
   // --- VOICE RECORDING BOX ---
   Widget _buildVoiceRecordingCard({bool isElderMode = false}) {
+    final bool isSinhala = ref.watch(languageProvider).isSinhala;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isElderMode ? 20 : 16),
       decoration: BoxDecoration(
         color: isElderMode ? Colors.white : AppColors.surfaceSecondary,
-        borderRadius: BorderRadius.circular(isElderMode ? 20 : 16),
-        border: Border.all(color: isElderMode ? const Color(0xFFE2E8F0) : AppColors.border),
+        borderRadius: BorderRadius.circular(isElderMode ? 22 : 16),
+        border: Border.all(
+          color: _isRecording && isElderMode
+              ? AppColors.riskHigh.withValues(alpha: 0.45)
+              : (isElderMode ? AppColors.border : AppColors.border),
+          width: _isRecording && isElderMode ? 1.8 : (isElderMode ? 1.4 : 1.0),
+        ),
         boxShadow: isElderMode
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.02),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+                  color: (_isRecording
+                          ? AppColors.riskHigh
+                          : const Color(0xFF5B21B6))
+                      .withValues(alpha: _isRecording ? 0.12 : 0.05),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
                 ),
               ]
             : null,
@@ -11601,75 +11855,117 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       child: isElderMode
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.start,
               children: [
                 // 1. Header (Icon, Title, Subtitle, Duration Badge)
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          margin: const EdgeInsets.only(right: 8),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF3E8FF),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(LucideIcons.mic, size: 16, color: Color(0xFF7C3AED)),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ref.watch(languageProvider).isSinhala
-                                  ? 'හඬ පරීක්ෂණ තත්වය (Voice Emotional Analysis)'
-                                  : 'Voice Emotional Analysis',
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.navy),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              ref.watch(languageProvider).isSinhala
-                                  ? 'ඔබේ හැඟීම් තත්වය අවබෝධ කර ගැනීමට කෙටිව දැනුම් දෙන්න.'
-                                  : 'Briefly share how you feel so we can understand your emotional state.',
-                              style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      width: 38,
+                      height: 38,
+                      margin: const EdgeInsets.only(right: 10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3E8FF),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE9D5FF)),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFEDE9FE), Color(0xFFF3E8FF)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFDDD6FE)),
+                      ),
+                      child: const Icon(
+                        LucideIcons.mic,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSinhala
+                                ? 'හඬ පරීක්ෂණ තත්වය (Voice Emotional Analysis)'
+                                : 'Voice Emotional Analysis',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isSinhala
+                                ? 'ඔබේ හැඟීම් තත්වය අවබෝධ කර ගැනීමට කෙටියෙන් කතා කරන්න.'
+                                : 'Briefly share how you feel so we can understand your emotional state.',
+                            style: const TextStyle(
+                              fontSize: 11.8,
+                              color: AppColors.body,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _isRecording
+                            ? AppColors.riskHighBg
+                            : AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _isRecording
+                              ? AppColors.riskHigh.withValues(alpha: 0.45)
+                              : const Color(0xFFDDD6FE),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(LucideIcons.clock, size: 12, color: Color(0xFF7C3AED)),
-                          const SizedBox(width: 4),
+                          Icon(
+                            _isRecording
+                                ? Icons.fiber_manual_record
+                                : LucideIcons.clock,
+                            size: 12,
+                            color: _isRecording
+                                ? AppColors.riskHigh
+                                : AppColors.primary,
+                          ),
+                          const SizedBox(width: 5),
                           Text(
                             'Duration : ${_formatTimer(_recordSeconds)}',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _isRecording
+                                  ? AppColors.riskHigh
+                                  : AppColors.primaryDeep,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
 
                 // 1b. Elder Voice Lock (3s Baseline Enrollment to isolate elder voice)
                 Container(
-                  margin: const EdgeInsets.only(top: 6, bottom: 2),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8.5,
+                  ),
                   decoration: BoxDecoration(
                     color: _enrolledSpeakerProfile != null
                         ? const Color(0xFFECFDF5)
                         : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: _enrolledSpeakerProfile != null
                           ? const Color(0xFFA7F3D0)
@@ -11678,56 +11974,70 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        _enrolledSpeakerProfile != null
-                            ? LucideIcons.shieldCheck
-                            : LucideIcons.userCheck,
-                        size: 14,
-                        color: _enrolledSpeakerProfile != null
-                            ? const Color(0xFF059669)
-                            : const Color(0xFF6366F1),
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: _enrolledSpeakerProfile != null
+                              ? const Color(0xFFD1FAE5)
+                              : const Color(0xFFEEF2FF),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _enrolledSpeakerProfile != null
+                              ? LucideIcons.shieldCheck
+                              : LucideIcons.userCheck,
+                          size: 14,
+                          color: _enrolledSpeakerProfile != null
+                              ? const Color(0xFF059669)
+                              : const Color(0xFF4F46E5),
+                        ),
                       ),
-                      const SizedBox(width: 7),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           (_isEnrollingSpeaker == true)
-                              ? (ref.watch(languageProvider).isSinhala
+                              ? (isSinhala
                                   ? 'වැඩිහිටියා කතා කරන්න... (${_enrollSecondsLeft ?? 0}s)'
                                   : 'Elder speaking... (${_enrollSecondsLeft ?? 0}s)')
                               : _enrolledSpeakerProfile != null
-                                  ? (ref.watch(languageProvider).isSinhala
+                                  ? (isSinhala
                                       ? 'වැඩිහිටියාගේ හඬ Lock කර ඇත (වටපිටාවේ හඬ මඟහැරේ)'
                                       : 'Elder voice locked (other voices ignored)')
                                   : ((_speakerGuardStatus ?? '').isNotEmpty
                                       ? (_speakerGuardStatus ?? '')
-                                      : (ref.watch(languageProvider).isSinhala
+                                      : (isSinhala
                                           ? 'වටපිටාවේ හඬ ඉවත් කිරීමට තත්. 3ක් හඬ Lock කරන්න'
                                           : 'Lock the elder voice (3s) to ignore surrounding voices')),
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: _enrolledSpeakerProfile != null
                                 ? const Color(0xFF047857)
-                                : const Color(0xFF475569),
+                                : AppColors.body,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       if (_enrolledSpeakerProfile != null)
                         InkWell(
                           onTap: _clearSpeakerEnrollment,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFA7F3D0)),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFA7F3D0),
+                              ),
                             ),
                             child: Text(
-                              ref.watch(languageProvider).isSinhala ? 'ඉවත් කරන්න' : 'Reset',
+                              isSinhala ? 'ඉවත් කරන්න' : 'Reset',
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF047857),
                               ),
@@ -11736,24 +12046,29 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         )
                       else
                         InkWell(
-                          onTap: (_isRecording || (_isEnrollingSpeaker == true)) ? null : _startSpeakerEnrollment,
-                          borderRadius: BorderRadius.circular(8),
+                          onTap: (_isRecording || (_isEnrollingSpeaker == true))
+                              ? null
+                              : _startSpeakerEnrollment,
+                          borderRadius: BorderRadius.circular(10),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: (_isEnrollingSpeaker == true)
                                   ? const Color(0xFFDC2626)
-                                  : const Color(0xFF6366F1),
-                              borderRadius: BorderRadius.circular(8),
+                                  : const Color(0xFF4F46E5),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
                               (_isEnrollingSpeaker == true)
                                   ? '${_enrollSecondsLeft ?? 0}s'
-                                  : (ref.watch(languageProvider).isSinhala
+                                  : (isSinhala
                                       ? 'හඬ Lock (3s)'
                                       : 'Lock Voice (3s)'),
                               style: const TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white,
                               ),
@@ -11763,10 +12078,25 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     ],
                   ),
                 ),
+                const SizedBox(height: 14),
 
-                // 2. Dynamic Animated Audio Waveform & Center Mic Button
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                // 2. Dynamic Animated Audio Waveform & Inviting Center Mic Button
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _isRecording
+                        ? const Color(0xFFFEF2F2)
+                        : const Color(0xFFFAF8FF),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: _isRecording
+                          ? AppColors.riskHigh.withValues(alpha: 0.35)
+                          : const Color(0xFFEDE9FE),
+                    ),
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -11777,47 +12107,83 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           child: _buildWaveformBars(isLeft: true),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 14),
 
-                      // Center Mic Action Button
+                      // Center Mic Action Button with Tactile Halo
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           InkWell(
                             onTap: _toggleRecording,
-                            borderRadius: BorderRadius.circular(40),
+                            borderRadius: BorderRadius.circular(44),
                             child: Container(
-                              width: 44,
-                              height: 44,
+                              padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: _isRecording ? AppColors.riskHigh : const Color(0xFF7C3AED),
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: (_isRecording ? AppColors.riskHigh : const Color(0xFF7C3AED))
-                                        .withValues(alpha: 0.35),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
+                                color: (_isRecording
+                                        ? AppColors.riskHigh
+                                        : AppColors.primary)
+                                    .withValues(alpha: 0.14),
                               ),
-                              child: Icon(
-                                _isRecording ? LucideIcons.square : LucideIcons.mic,
-                                color: Colors.white,
-                                size: 20,
+                              child: Container(
+                                width: 54,
+                                height: 54,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: _isRecording
+                                        ? const [
+                                            Color(0xFFEF4444),
+                                            Color(0xFFDC2626),
+                                          ]
+                                        : const [
+                                            AppColors.primary,
+                                            AppColors.primaryDeep,
+                                          ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (_isRecording
+                                              ? AppColors.riskHigh
+                                              : AppColors.primary)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  _isRecording
+                                      ? LucideIcons.square
+                                      : LucideIcons.mic,
+                                  color: Colors.white,
+                                  size: 24,
+                                ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 6),
                           Text(
                             _isRecording
-                                ? (ref.watch(languageProvider).isSinhala ? 'නැවැත්වීමට ඔබන්න' : 'Tap to Stop')
-                                : 'Tap to Start Recording',
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                                ? (isSinhala
+                                    ? 'නැවැත්වීමට ඔබන්න'
+                                    : 'Tap to Stop')
+                                : (isSinhala
+                                    ? 'කතා කිරීමට ඔබන්න'
+                                    : 'Tap to Start Recording'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _isRecording
+                                  ? AppColors.riskHigh
+                                  : AppColors.primaryDeep,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 14),
 
                       // Right Waveform Bars
                       Expanded(
@@ -11829,6 +12195,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
 
                 // 3. Spoken Transcript & Voice Emotion Detection Result
                 Column(
@@ -11836,23 +12203,34 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   children: [
                     if (_spokenText.isNotEmpty) ...[
                       Container(
-                        padding: const EdgeInsets.all(8),
-                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
+                          color: const Color(0xFFFAF9FD),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppColors.border),
                         ),
                         child: Row(
                           children: [
-                            const Icon(LucideIcons.messageSquare, size: 14, color: AppColors.primary),
+                            const Icon(
+                              LucideIcons.messageSquare,
+                              size: 15,
+                              color: AppColors.primary,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _spokenText,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.navy),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontStyle: FontStyle.italic,
+                                  color: AppColors.navy,
+                                ),
                               ),
                             ),
                             GestureDetector(
@@ -11861,37 +12239,48 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                   _spokenText = '';
                                 });
                               },
-                              child: const Icon(LucideIcons.x, size: 14, color: AppColors.muted),
+                              child: const Icon(
+                                LucideIcons.x,
+                                size: 15,
+                                color: AppColors.muted,
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ],
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: const Color(0xFFBFDBFE)),
                       ),
                       child: Row(
                         children: [
                           const Icon(
                             LucideIcons.circleCheck,
-                            size: 15,
+                            size: 16,
                             color: Color(0xFF2563EB),
                           ),
                           const SizedBox(width: 8),
                           const Text(
                             'Elder Voice Emotion: ',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E3A8A)),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1E3A8A),
+                            ),
                           ),
                           Expanded(
                             child: Text(
                               '$_voiceEmotion (${(_voiceConfidence * 100).toInt()}%)',
                               style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
                                 color: Color(0xFF2563EB),
                               ),
                             ),
@@ -11899,26 +12288,35 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         ],
                       ),
                     ),
-                    if ((_backgroundVoiceBlocked == true) || ((_speakerGuardStatus ?? '').isNotEmpty && _isRecording)) ...[
-                      const SizedBox(height: 6),
+                    if ((_backgroundVoiceBlocked == true) ||
+                        ((_speakerGuardStatus ?? '').isNotEmpty &&
+                            _isRecording)) ...[
+                      const SizedBox(height: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFFBEB),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFFDE68A)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(LucideIcons.shieldAlert, size: 14, color: Color(0xFFD97706)),
-                            const SizedBox(width: 7),
+                            const Icon(
+                              LucideIcons.shieldAlert,
+                              size: 15,
+                              color: Color(0xFFD97706),
+                            ),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 (_speakerGuardStatus ?? '').isNotEmpty
                                     ? (_speakerGuardStatus ?? '')
                                     : 'Background voice detected / Ignored',
                                 style: const TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFFB45309),
                                 ),
@@ -11930,11 +12328,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     ],
                   ],
                 ),
+                const SizedBox(height: 12),
 
-                // 4. Emotion Chips (Anchored at the bottom)
+                // 4. Quick Emotion Preset Chips
                 Wrap(
                   spacing: 8,
-                  runSpacing: 6,
+                  runSpacing: 8,
                   children: [
                     _buildQuickSpeechChip('😊 Feeling Happy & Fine', 'I feel very happy and fine today.', isYellow: true),
                     _buildQuickSpeechChip('😢 Feeling Sad & Lonely', 'I feel sad and alone today.', isYellow: true),
@@ -12210,7 +12609,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   }
 
   Widget _buildQuickSpeechChip(String label, String sampleText, {bool isYellow = true}) {
-    final bgColor = isYellow ? const Color(0xFFFEF9C3) : const Color(0xFFEDE9FE);
+    final bgColor = isYellow ? const Color(0xFFFEFCE8) : const Color(0xFFF5F3FF);
     final borderColor = isYellow ? const Color(0xFFFDE047) : const Color(0xFFDDD6FE);
     final textColor = isYellow ? const Color(0xFF854D0E) : const Color(0xFF5B21B6);
 
@@ -12223,17 +12622,17 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         });
         _analyzeSpokenVoice(sampleText, fromPresetChip: true);
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: borderColor),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: borderColor, width: 1.2),
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: textColor),
+          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor),
         ),
       ),
     );
@@ -12245,30 +12644,30 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     required bool isYes,
     required VoidCallback onTap,
   }) {
-    final activeColor = isYes ? AppColors.riskLow : const Color(0xFFF97316);
-    final activeBg = isYes ? AppColors.riskLowBg : const Color(0xFFFFF7ED);
+    final activeColor = isYes ? const Color(0xFF16A34A) : const Color(0xFFEA580C);
+    final activeBg = isYes ? const Color(0xFFDCFCE7) : const Color(0xFFFFEDD5);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? activeBg : Colors.white,
-            borderRadius: BorderRadius.circular(10),
+            color: isSelected ? activeBg : const Color(0xFFFAF9FD),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isSelected ? activeColor : AppColors.border,
-              width: isSelected ? 2.0 : 1.2,
+              color: isSelected ? activeColor : const Color(0xFFE2E8F0),
+              width: isSelected ? 2.0 : 1.3,
             ),
             boxShadow: isSelected
                 ? [
                     BoxShadow(
                       color: activeColor.withValues(alpha: 0.18),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
                     ),
                   ]
                 : [],
@@ -12280,15 +12679,15 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 isSelected
                     ? (isYes ? LucideIcons.circleCheck : LucideIcons.circleX)
                     : LucideIcons.circle,
-                size: 18,
+                size: 19,
                 color: isSelected ? activeColor : AppColors.muted,
               ),
               const SizedBox(width: 8),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: 15,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: isSelected ? activeColor : AppColors.navy,
                 ),
               ),
@@ -12413,15 +12812,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
     return InkWell(
       onTap: _toggleElderCam,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
         decoration: BoxDecoration(
-          color: isCameraActive ? AppColors.riskLowBg : AppColors.surfaceSecondary,
-          borderRadius: BorderRadius.circular(16),
+          color: isCameraActive ? AppColors.riskLowBg : const Color(0xFFFAF8FF),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isCameraActive ? AppColors.riskLow : AppColors.border,
-            width: 1.2,
+            color: isCameraActive ? AppColors.riskLow : const Color(0xFFDDD6FE),
+            width: 1.3,
           ),
         ),
         child: Row(
@@ -12429,18 +12829,18 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           children: [
             Icon(
               isCameraActive ? LucideIcons.video : LucideIcons.videoOff,
-              size: 12,
-              color: isCameraActive ? AppColors.riskLow : AppColors.muted,
+              size: 13,
+              color: isCameraActive ? const Color(0xFF15803D) : AppColors.primary,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
             Text(
               isCameraActive
                   ? (ref.watch(languageProvider).isSinhala ? 'කැමරාව ක්‍රියාත්මකයි' : 'Elder Cam ON')
                   : (ref.watch(languageProvider).isSinhala ? 'කැමරාව ක්‍රියාත්මක කරන්න' : 'Turn On Elder Cam'),
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.bold,
-                color: isCameraActive ? AppColors.riskLow : AppColors.navy,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: isCameraActive ? const Color(0xFF15803D) : AppColors.primaryDeep,
               ),
             ),
           ],
@@ -17321,15 +17721,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
     String speech = '';
     if (isSinhala) {
-      if (dayPeriod == DayPeriod.morning) {
-        speech = 'සුබ උදෑසනක්, $displayName මහත්මයා! ඔබ ගැන අදත් හොඳින් සලකමු!';
-      } else if (dayPeriod == DayPeriod.afternoon) {
-        speech = 'සුබ දහවල් කාලයක්, $displayName මහත්මයා! ඔබ ගැන අදත් හොඳින් සලකමු!';
-      } else if (dayPeriod == DayPeriod.evening) {
-        speech = 'සුබ සන්ධ්‍යාවක්, $displayName මහත්මයා! ඔබ ගැන අදත් හොඳින් සලකමු!';
-      } else {
-        speech = 'සුබ රාත්‍රියක්, $displayName මහත්මයා! ඔබ ගැන අදත් හොඳින් සලකමු!';
-      }
+      speech = 'ආයුබෝවන්. දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු.';
     } else {
       if (dayPeriod == DayPeriod.morning) {
         speech = 'Good morning, Mr. $displayName! Caring for you warmly today!';
@@ -18576,71 +18968,67 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     );
   }
 
-  // --- ELDER RESIDENT VIEW (ZERO-SCROLL MULTIMODAL CAPTURE) ---
+  // --- ELDER RESIDENT VIEW (MODERN SENIOR-FRIENDLY MULTIMODAL SANCTUARY) ---
   Widget _buildElderAssessmentLayout(AssessmentQuestion currentQ) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Calming Emotional Assessment Header
-          _buildElderAssessmentHeader(),
-          const SizedBox(height: 10),
+    return Container(
+      decoration: const BoxDecoration(gradient: AppColors.pageGradient),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1220),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. Calming Emotional Assessment Hero Banner
+                _buildElderAssessmentHeader(),
+                const SizedBox(height: 14),
 
-
-          // 3. All-Day Soothing Ambient Soundscape Bar (Pirith, Flute, Nature, Songs)
-          _buildElderDailyAmbientSoundscapeBar(),
-          const SizedBox(height: 10),
-
-          // 4. Interactive Multimodal Workspace (Question & Voice on Left, Real-time Camera on Right)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 850) {
-                return Column(
-                  children: [
-                    _buildElderQuestionCard(currentQ),
-                    const SizedBox(height: 10),
-                    _buildCameraCard(isElderMode: true),
-                    const SizedBox(height: 10),
-                    _buildVoiceRecordingCard(isElderMode: true),
-                  ],
-                );
-              }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Left Column: Question Card & Voice Recording Response
-                    Expanded(
-                      flex: 54,
-                      child: Column(
+                // 3. Interactive Multimodal Workspace (Question & Voice on Left, Real-time Camera on Right)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth < 900) {
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _buildElderQuestionCard(currentQ),
-                          const SizedBox(height: 10),
-                          Expanded(
-                            child: _buildVoiceRecordingCard(isElderMode: true),
-                          ),
+                          const SizedBox(height: 14),
+                          _buildCameraCard(isElderMode: true),
+                          const SizedBox(height: 14),
+                          _buildVoiceRecordingCard(isElderMode: true),
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Left Column: Question Card & Voice Recording Response
+                        Expanded(
+                          flex: 54,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildElderQuestionCard(currentQ),
+                              const SizedBox(height: 14),
+                              _buildVoiceRecordingCard(isElderMode: true),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 16),
 
-                    // Right Column: Continuous Live Camera Face Tracking Preview
-                    Expanded(
-                      flex: 46,
-                      child: _buildCameraCard(isElderMode: true),
-                    ),
-                  ],
+                        // Right Column: Continuous Live Camera Face Tracking Preview
+                        Expanded(
+                          flex: 46,
+                          child: _buildCameraCard(isElderMode: true),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-              );
-            },
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-
-          // 7. Bottom Section: Personalized Activities Carousel (Left) & Today's Wellness Plan (Right)
-          _buildElderBottomPersonalizedSection(),
-        ],
+        ),
       ),
     );
   }
@@ -19422,144 +19810,6 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     );
   }
 
-  Widget _buildElderDailyAmbientSoundscapeBar() {
-    final isSinhala = ref.watch(languageProvider).isSinhala;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFAF5FF),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE9D5FF), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: const BoxDecoration(
-              color: Color(0xFFEDE9FE),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(LucideIcons.music, size: 14, color: Color(0xFF7C3AED)),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            isSinhala ? 'සිත සනසන සුවතා නාද:' : 'Soothing Soundscapes:',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF5B21B6),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildAmbientSoundPill('🕉️ සෙත් පිරිත්', 'audio/pirith.mp3'),
-                  const SizedBox(width: 6),
-                  _buildAmbientSoundPill('🪈 වස්දඬු රාවය', 'audio/bamboo_flute.mp3'),
-                  const SizedBox(width: 6),
-                  _buildAmbientSoundPill('🍃 සොබාදහම', 'audio/nature_stream.mp3'),
-                  const SizedBox(width: 6),
-                  _buildAmbientSoundPill('🎵 අමරදේව ගීත', 'audio/amaradeva.mp3'),
-                  const SizedBox(width: 6),
-                  _buildAmbientSoundPill('🎶 නන්දා මාලිනී', 'audio/nanda_malini.mp3'),
-                  if (_isAmbientPlaying) ...[
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () {
-                        AudioPlayerService.instance.stop();
-                        setState(() {
-                          _isAmbientPlaying = false;
-                          _activeAmbientTrackTitle = null;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFCA5A5)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(LucideIcons.square, size: 10, color: Color(0xFFDC2626)),
-                            SizedBox(width: 4),
-                            Text(
-                              'නවත්වන්න (Stop)',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAmbientSoundPill(String title, String assetPath) {
-    final isPlayingThis = _isAmbientPlaying && _activeAmbientTrackTitle == title;
-    return InkWell(
-      onTap: () => _toggleAmbientTrack(title, assetPath),
-      borderRadius: BorderRadius.circular(14),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: isPlayingThis ? const Color(0xFF7C3AED) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isPlayingThis ? const Color(0xFF7C3AED) : const Color(0xFFDDD6FE),
-            width: 1.2,
-          ),
-          boxShadow: isPlayingThis
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.3),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isPlayingThis ? FontWeight.bold : FontWeight.w600,
-                color: isPlayingThis ? Colors.white : const Color(0xFF4C1D95),
-              ),
-            ),
-            if (isPlayingThis) ...[
-              const SizedBox(width: 5),
-              const Icon(LucideIcons.volume2, size: 12, color: Colors.white),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildElderQuestionCard(AssessmentQuestion currentQ) {
     final isSinhala = ref.watch(languageProvider).isSinhala;
     final isReversePolarityQ = currentQ.id == 4 || currentQ.id == 5;
@@ -19572,183 +19822,228 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border, width: 1.4),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF5B21B6).withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Row(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF3E8FF),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(LucideIcons.user, size: 20, color: Color(0xFF7C3AED)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isSinhala ? (currentQ.promptSi ?? currentQ.prompt) : currentQ.prompt,
-                      style: TextStyle(
-                        fontSize: isSinhala ? 18.5 : 17.0,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isSinhala ? 'ඔබට හැඟෙන ආකාරය තෝරන්න' : 'Choose how you feel',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        _buildYesNoChoiceButton(
-                          label: isSinhala ? 'ඔව්, සතුටුයි' : 'Yes',
-                          isSelected: _answers[currentQ.id] == true,
-                          isYes: true,
-                          onTap: () => _selectYesNoAnswer(currentQ.id, true),
+              // Top header strip: Question badge + Accessible Read Aloud CTA
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFEDE9FE), Color(0xFFF3E8FF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFDDD6FE)),
                         ),
-                        const SizedBox(width: 12),
-                        _buildYesNoChoiceButton(
-                          label: isSinhala ? 'නැත' : 'No',
-                          isSelected: _answers[currentQ.id] == false,
-                          isYes: false,
-                          onTap: () => _selectYesNoAnswer(currentQ.id, false),
+                        child: const Icon(
+                          LucideIcons.messageSquareHeart,
+                          size: 18,
+                          color: AppColors.primary,
                         ),
-                        const SizedBox(width: 12),
-                        InkWell(
-                          onTap: _readQuestionAloud,
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3E8FF),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFE9D5FF)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.volume2, size: 14, color: Color(0xFF7C3AED)),
-                                const SizedBox(width: 5),
-                                Text(
-                                  isSinhala ? 'හඬ අසන්න' : 'Listen',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF7C3AED),
-                                  ),
-                                ),
-                              ],
-                            ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFDDD6FE)),
+                        ),
+                        child: Text(
+                          isSinhala
+                              ? 'සුවතා ප්‍රශ්නය ${_currentIndex + 1} / ${_questions.length}'
+                              : 'Check-in Question ${_currentIndex + 1} of ${_questions.length}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDeep,
                           ),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  InkWell(
+                    onTap: _readQuestionAloud,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAF8FF),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFDDD6FE), width: 1.3),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(LucideIcons.volume2, size: 15, color: AppColors.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            isSinhala ? 'හඬ අසන්න' : 'Listen',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primaryDeep,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
 
-                    // Celebratory AI feedback box (matching mockup)
-                    if (isCelebrationState) ...[
-                      const SizedBox(height: 10),
+              // Main Elder-Readable Question Prompt
+              Text(
+                isSinhala ? (currentQ.promptSi ?? currentQ.prompt) : currentQ.prompt,
+                style: TextStyle(
+                  fontSize: isSinhala ? 20.0 : 18.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                isSinhala ? 'ඔබට හැඟෙන ආකාරය පහතින් තෝරන්න' : 'Please choose how you feel today',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.body,
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Tactile Yes / No Buttons
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  _buildYesNoChoiceButton(
+                    label: isSinhala ? 'ඔව්, සතුටුයි' : 'Yes',
+                    isSelected: _answers[currentQ.id] == true,
+                    isYes: true,
+                    onTap: () => _selectYesNoAnswer(currentQ.id, true),
+                  ),
+                  _buildYesNoChoiceButton(
+                    label: isSinhala ? 'නැත' : 'No',
+                    isSelected: _answers[currentQ.id] == false,
+                    isYes: false,
+                    onTap: () => _selectYesNoAnswer(currentQ.id, false),
+                  ),
+                ],
+              ),
+
+              // Celebratory AI feedback box
+              if (isCelebrationState) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFECFDF5), Color(0xFFF0FDF4)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF86EFAC), width: 1.3),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF86EFAC)),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: const Color(0xFFA7F3D0)),
                         ),
-                        child: Row(
+                        child: const Icon(
+                          LucideIcons.sparkles,
+                          size: 18,
+                          color: Color(0xFF15803D),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF3E8FF),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Text('🤖', style: TextStyle(fontSize: 16)),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isSinhala
-                                        ? 'AI සහායකයා ✨'
-                                        : 'AI Assistant ✨',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF15803D),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    isSinhala
-                                        ? 'ඔබ අද දවසේ සැනසීමෙන් බවක් දැනෙන බවට අප සතුටුයි!\nඔබේ සතුට තවත් වැඩි කරගැනීමට කැමති නම් පහත ක්‍රියාකාරකම් දැක්ම කරන්න.'
-                                        : 'We are delighted that you feel peaceful and comfortable today!\nExplore the activities below to keep your spirits bright.',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF166534),
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              isSinhala ? 'AI සහායකයා ✨' : 'AI Assistant ✨',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF15803D),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            ElevatedButton.icon(
-                              onPressed: _nextQuestion,
-                              icon: const Icon(LucideIcons.arrowRight, size: 13),
-                              label: Text(
-                                isSinhala ? 'තවදුරටත් පරීක්ෂා' : 'Continue',
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF7C3AED),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                                elevation: 0,
+                            const SizedBox(height: 3),
+                            Text(
+                              isSinhala
+                                  ? 'ඔබ අද දවසේ සැනසීමෙන් බවක් දැනෙන බවට අප සතුටුයි!\nඔබේ සතුට තවත් වැඩි කරගැනීමට කැමති නම් පහත ක්‍රියාකාරකම් දැක්ම කරන්න.'
+                                  : 'We are delighted that you feel peaceful and comfortable today!\nExplore the activities below to keep your spirits bright.',
+                              style: const TextStyle(
+                                fontSize: 12.2,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF166534),
+                                height: 1.4,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: _nextQuestion,
+                        icon: const Icon(LucideIcons.arrowRight, size: 14),
+                        label: Text(
+                          isSinhala ? 'තවදුරටත් පරීක්ෂා' : 'Continue',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
+                      ),
                     ],
-
-                    // Conversational Support Card if negative answer
-                    if (isInterventionState) ...[
-                      const SizedBox(height: 10),
-                      _buildConversationalSupportCard(currentQ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
+
+              // Conversational Support Card if negative answer
+              if (isInterventionState) ...[
+                const SizedBox(height: 14),
+                _buildConversationalSupportCard(currentQ),
+              ],
             ],
           ),
           if (_showClapAnimation)
@@ -19762,38 +20057,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     );
   }
 
-  // --- SECTION 3: PERSONALIZED ACTIVITIES & TODAY'S WELLNESS PLAN ---
+  // --- SECTION 3: TODAY'S WELLNESS PLAN ---
   Widget _buildElderBottomPersonalizedSection() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 950) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildElderPersonalizedActivitiesCard(),
-              const SizedBox(height: 14),
-              _buildElderTodayWellnessPlanCard(),
-            ],
-          );
-        }
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: 68,
-                child: _buildElderPersonalizedActivitiesCard(),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 32,
-                child: _buildElderTodayWellnessPlanCard(),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    return _buildElderTodayWellnessPlanCard();
   }
 
   Widget _buildActivityVisualBanner({

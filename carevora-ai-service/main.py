@@ -19,6 +19,7 @@ from ralpa_engine import RALPAEngine
 from cognitive_engine import CognitiveEngine, CognitiveValidationError
 from carevora_risk.predictor import RiskPredictor
 from face_auth import extract_face_embedding, decode_base64_image
+from behaviour_analyzer import behaviour_router
 
 app = FastAPI(
     title="CAREVORA AI/ML Microservice",
@@ -579,6 +580,10 @@ def extract_face_embedding_base64(req: FaceEmbeddingBase64Request):
         "success": res.get("status") == "success",
         **res,
     }
+
+
+# Mount independent MediaPipe + OpenCV AI Behaviour Analysis module
+app.include_router(behaviour_router)
 
 
 if __name__ == "__main__":
