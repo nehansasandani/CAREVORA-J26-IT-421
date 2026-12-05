@@ -18,6 +18,8 @@ import '../../features/medicine/presentation/pages/live_medicine_board_page.dart
 import '../../features/medicine/presentation/pages/medicine_history_page.dart';
 import '../../features/assessment/presentation/assessment_session_page.dart';
 import '../../features/assessment/presentation/emotional_wellness_page.dart';
+import '../../features/assessment/presentation/behaviour_patterns_page.dart';
+import '../../features/assessment/presentation/ai_behaviour_analysis_page.dart';
 import '../../features/assessment/presentation/caregiver_social_audit_dashboard_page.dart';
 import '../../features/assessment/presentation/resident_social_audit_detail_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
@@ -204,6 +206,20 @@ class AppRouter {
           GoRoute(
             path: '/dashboard/social-audit',
             builder: (context, state) => const CaregiverSocialAuditDashboardPage(),
+          ),
+          GoRoute(
+            path: '/dashboard/behaviour-patterns',
+            builder: (context, state) {
+              final resId = state.uri.queryParameters['residentId'];
+              return BehaviourPatternsPage(initialResidentId: resId);
+            },
+          ),
+          GoRoute(
+            path: '/dashboard/ai-behaviour-analysis',
+            builder: (context, state) {
+              final resId = state.uri.queryParameters['residentId'];
+              return AiBehaviourAnalysisPage(initialResidentId: resId);
+            },
           ),
           GoRoute(
             path: '/dashboard/social-audit/resident/:id',

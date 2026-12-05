@@ -11,6 +11,8 @@ class WebTtsService implements TtsService {
   html.AudioElement? _audio;
   html.SpeechSynthesisUtterance? _currentUtterance;
   Timer? _pendingSpeakTimer;
+  StreamSubscription<html.Event>? _autoplayPointerSub;
+  StreamSubscription<html.Event>? _autoplayKeySub;
   int? _speakToken;
   bool _isSpeaking = false;
 
@@ -77,6 +79,8 @@ class WebTtsService implements TtsService {
     'හොඳ උත්සාහයක්! අපි දැන් සතුටින් සැහැල්ලු මතක ක්‍රීඩාවක් කරමු.': 'cog_result_games.mp3',
     'විනෝද චාරිකා මතක ක්‍රීඩාව ක්‍රීඩා කරන ආකාරය. පළමුව, මිතුරෙකු තෝරා එකට හෝ ආරාධනා ඔබා කණ්ඩායම සාදන්න. දෙවනුව, ඔබේ වාරයේදී කූඩයේ කලින් දැමූ භාණ්ඩ පිළිවෙලට තෝරා අලුත් භාණ්ඩයක් එක් කරන්න. අමතක වුණොත් ඉඟියක් ඔබන්න. භාණ්ඩ පහම එකට අසුරා ජය ගන්න!': 'collab_howto.mp3',
     'අපි මතක ක්‍රීඩා කරමු! ඔබට තනිවම සෙල්ලම් කිරීමට තනි ක්‍රීඩාවක් හෝ මිතුරෙකු සමඟ එක්ව සෙල්ලම් කිරීමට සාමූහික ක්‍රීඩාව තෝරාගන්න.': 'memory_hub_welcome.mp3',
+    // Emotional Wellness Page Entry Greeting
+    'ආයුබෝවන්. දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු.': 'emotional_welcome.ogg',
     // Elder Home Page Native Sinhala Clips
     'සුබ උදෑසනක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_morning.mp3',
     'සුබ දහවලක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_afternoon.mp3',
@@ -176,6 +180,7 @@ class WebTtsService implements TtsService {
     if (text.contains('ඔබ කලින් දුටු භාණ්ඩ හතර තෝරා')) return 'items_select.mp3';
     if (text.contains('ඔබ භාණ්ඩ හතරම නිවැරදිව මතක තබා ගත්තා')) return 'items_perfect.mp3';
     if (text.contains('ඉතා හොඳ මතක පුහුණුවක්')) return 'items_goodtry.mp3';
+    if (text.contains('දැන් අපි මානසික සුවතා ක්‍රියාකාරකම්')) return 'emotional_welcome.ogg';
 
     for (final entry in _sinhalaAudioFiles.entries) {
       if (text.contains(entry.key)) {
@@ -612,9 +617,17 @@ class WebTtsService implements TtsService {
   @override
   bool get isSpeaking => _isSpeaking;
 
+  void _clearAutoplayListeners() {
+    _autoplayPointerSub?.cancel();
+    _autoplayPointerSub = null;
+    _autoplayKeySub?.cancel();
+    _autoplayKeySub = null;
+  }
+
   @override
   void stop() {
     try {
+      _clearAutoplayListeners();
       _pendingSpeakTimer?.cancel();
       _pendingSpeakTimer = null;
       _speakToken = (_speakToken ?? 0) + 1;
@@ -742,6 +755,25 @@ class WebTtsService implements TtsService {
         });
 
         audio.play().catchError((e) {
+          final errStr = e.toString().toLowerCase();
+          if ((errStr.contains('notallowed') ||
+                  errStr.contains('user didn\'t interact') ||
+                  errStr.contains('autoplay')) &&
+              _audio == audio) {
+            debugPrint('Autoplay blocked for $fileName; waiting for first user interaction.');
+            _clearAutoplayListeners();
+            void resumeOnInteraction(html.Event _) {
+              _clearAutoplayListeners();
+              if (_audio == audio) {
+                audio.play().catchError((_) {});
+              }
+            }
+
+            _autoplayPointerSub =
+                html.window.onMouseDown.listen(resumeOnInteraction);
+            _autoplayKeySub = html.window.onKeyDown.listen(resumeOnInteraction);
+            return;
+          }
           debugPrint('Playback error on $path: $e');
           if (_audio == audio) {
             _audio = null;
