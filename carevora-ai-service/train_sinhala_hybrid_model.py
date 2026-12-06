@@ -95,8 +95,10 @@ def _phase_free_pitch_rate_shift(samples: np.ndarray, factor: float) -> np.ndarr
 
 
 def _augment_elderly_and_mic(samples: np.ndarray, sr: int, rng: np.random.Generator):
-    """Creates 2 realistic training-only augmentations (elder lower/tremor + mic noise)."""
-    # 1. Elder voice variant: slower/lower pitch warp (0.86-0.93) + mild amplitude tremor + lower mic gain
+    """Creates 3 realistic training-only augmentations (elder lower/tremor + WebRTC Chrome laptop mic)."""
+    from scipy.signal import butter, sosfilt
+
+    # 1. Elder voice variant: slower/lower pitch warp (0.85-0.93) + mild amplitude tremor + lower mic gain
     factor = float(rng.uniform(0.85, 0.93))
     elder = _phase_free_pitch_rate_shift(samples, factor)
     t = np.arange(len(elder), dtype=np.float64) / float(max(sr, 1))
@@ -106,10 +108,16 @@ def _augment_elderly_and_mic(samples: np.ndarray, sr: int, rng: np.random.Genera
     elder = elder * float(rng.uniform(0.65, 1.15)) + rng.normal(0.0, 0.0005, size=len(elder))
     elder = np.clip(elder, -1.0, 1.0)
 
-    # 2. Browser mic gain & subtle room noise variant (slight upward pitch/gain diversity)
-    gain = float(rng.uniform(0.45, 1.35))
-    noise_std = float(rng.uniform(0.0004, 0.0018))
-    mic = np.clip(samples * gain + rng.normal(0.0, noise_std, size=len(samples)), -1.0, 1.0)
+    # 2. Browser Chrome WebRTC laptop-mic variant: bandpass (150-220 Hz to 3500-4600 Hz) + mild preamp comp + noise
+    low_hz = float(rng.uniform(140.0, 220.0))
+    high_hz = float(rng.uniform(3500.0, 4600.0))
+    eff_sr = float(max(sr, 12000))
+    sos = butter(2, [low_hz, min(high_hz, eff_sr * 0.45)], btype="bandpass", fs=eff_sr, output="sos")
+    mic = sosfilt(sos, samples.astype(np.float64))
+    drive = float(rng.uniform(1.05, 1.35))
+    mic = np.tanh(mic * drive) * float(rng.uniform(0.45, 0.95))
+    mic = np.clip(mic + rng.normal(0.0, float(rng.uniform(0.0006, 0.0022)), size=len(mic)), -1.0, 1.0)
+
     return [elder, mic]
 
 

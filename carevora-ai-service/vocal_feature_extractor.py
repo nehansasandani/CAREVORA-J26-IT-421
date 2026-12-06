@@ -523,7 +523,7 @@ def verify_speaker_against_profile(
     feature_vector: np.ndarray,
     summary: Dict[str, float],
     enrolled_profile: Dict[str, Any],
-    threshold: float = 0.68,
+    threshold: float = 0.62,
 ) -> Dict[str, Any]:
     """
     Compares current speech against an enrolled elder speaker profile.
@@ -565,13 +565,13 @@ def verify_speaker_against_profile(
             "reason": "Background voice detected / Ignored (distant low-energy sound compared to enrolled elder baseline).",
         }
 
-    # Pitch proximity guard (emotional speech shifts stay near elder pitch; distinct gender/age shifts diverge)
+    # Pitch proximity guard (emotional speech shifts stay within +/- 10.5 semitones; distinct gender/age shifts diverge)
     base_f0 = float(enrolled_profile.get("f0_median_hz", 0.0) or 0.0)
     cur_f0 = float(cur_prof.get("f0_median_hz", 0.0) or 0.0)
     if base_f0 > 40.0 and cur_f0 > 40.0:
         semitones = abs(12.0 * math.log2(cur_f0 / base_f0))
-        if semitones > 6.5:
-            sim *= max(0.65, 1.0 - 0.045 * (semitones - 6.5))
+        if semitones > 10.5:
+            sim *= max(0.65, 1.0 - 0.045 * (semitones - 10.5))
 
     verified = sim >= threshold
     return {
