@@ -234,11 +234,20 @@ def extract_features_from_waveform(samples: np.ndarray, sample_rate: int) -> Opt
         y = padded
 
     n_frames = 1 + (len(y) - win_len) // hop_len
-    frames_mat = np.lib.stride_tricks.sliding_window_view(y, win_len)[::hop_len][:n_frames]
-
-    rms_arr = np.sqrt(np.mean(frames_mat * frames_mat, axis=1))
-    if float(np.max(rms_arr)) <= 0.0012:
+    raw_frames_mat = np.lib.stride_tricks.sliding_window_view(y, win_len)[::hop_len][:n_frames]
+    raw_rms_arr = np.sqrt(np.mean(raw_frames_mat * raw_frames_mat, axis=1))
+    if float(np.max(raw_rms_arr)) <= 0.0012:
         return None
+
+    # Loudness-invariant active speech normalization so close-mic vs far-mic gain
+    # does not skew vocal emotion predictions toward ANG or SAD
+    raw_peak = float(np.percentile(raw_rms_arr, 95))
+    raw_active = raw_rms_arr[raw_rms_arr >= max(0.0025, raw_peak * 0.18)]
+    raw_active_rms = float(np.mean(raw_active)) if len(raw_active) > 0 else float(np.mean(raw_rms_arr))
+    norm_gain = float(np.clip(0.08 / max(raw_active_rms, 1e-4), 0.15, 25.0))
+    y = np.clip(y * norm_gain, -1.0, 1.0)
+    frames_mat = np.lib.stride_tricks.sliding_window_view(y, win_len)[::hop_len][:n_frames]
+    rms_arr = np.sqrt(np.mean(frames_mat * frames_mat, axis=1))
 
     signs = frames_mat >= 0.0
     zcr_arr = np.sum(signs[:, 1:] != signs[:, :-1], axis=1) / float(win_len - 1)
@@ -459,7 +468,7 @@ def extract_features_from_waveform(samples: np.ndarray, sample_rate: int) -> Opt
         "duration_sec": round(total_dur, 3),
         "voiced_duration_sec": round(len(voiced_indices) * hop_sec, 3),
         "voiced_ratio": round(voiced_ratio, 3),
-        "rms_mean": round(rms_mean, 5),
+        "rms_mean": round(raw_active_rms, 5),
         "rms_cv": round(rms_cv, 3),
         "harmonicity_mean": round(harm_mean, 3),
         "spectral_flatness_mean": round(flatness_mean, 3),
@@ -514,7 +523,7 @@ def verify_speaker_against_profile(
     feature_vector: np.ndarray,
     summary: Dict[str, float],
     enrolled_profile: Dict[str, Any],
-    threshold: float = 0.81,
+    threshold: float = 0.68,
 ) -> Dict[str, Any]:
     """
     Compares current speech against an enrolled elder speaker profile.
@@ -548,7 +557,7 @@ def verify_speaker_against_profile(
     # Strict close-mic vs far-field background speech loudness ratio guard
     base_rms = float(enrolled_profile.get("rms_mean", 0.0) or 0.0)
     cur_rms = float(summary.get("rms_mean", cur_prof.get("rms_mean", 0.0)) or 0.0)
-    if base_rms >= 0.015 and cur_rms < (base_rms * 0.30):
+    if base_rms >= 0.020 and cur_rms < (base_rms * 0.20):
         return {
             "verified": False,
             "similarity": round(float(sim * 0.70), 3),

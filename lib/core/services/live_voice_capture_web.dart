@@ -190,10 +190,16 @@ class WebLiveVoiceCaptureService implements LiveVoiceCaptureService {
               final list = channelData.toDart;
               _capturedViaScriptProcessor = true;
               while (sampleCursor < list.length) {
-                final idx = sampleCursor.floor();
-                final s = list[idx].clamp(-1.0, 1.0);
+                final int startIdx = sampleCursor.floor();
+                final double nextCursor = sampleCursor + resampleRatio;
+                final int endIdx = math.min(list.length, math.max(startIdx + 1, nextCursor.floor()));
+                double sum = 0.0;
+                for (int i = startIdx; i < endIdx; i++) {
+                  sum += list[i];
+                }
+                final double s = (sum / (endIdx - startIdx)).clamp(-1.0, 1.0);
                 _recordedPcm16.add((s * 32767.0).round().clamp(-32768, 32767));
-                sampleCursor += resampleRatio;
+                sampleCursor = nextCursor;
               }
               _trimRollingPcmBuffer();
               sampleCursor -= list.length;

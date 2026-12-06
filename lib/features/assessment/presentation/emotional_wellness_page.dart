@@ -183,6 +183,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   bool? _washedFace;
   bool _routineCaregiverNotified = false;
   bool _hasSpokenAutoGreeting = false;
+  bool _hasSpokenStepGuidance = false;
+  Timer? _guidanceFollowUpTimer;
   String? _activeSpeakerKey;
 
   final List<Map<String, dynamic>> _elderCommunityPosts = [
@@ -611,7 +613,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   void initState() {
     super.initState();
     TtsService.instance.onComplete = () {
-      if (!mounted || _activeSpeakerKey == null) return;
+      if (!mounted) return;
+      final completedKey = _activeSpeakerKey;
+      if (completedKey == 'greeting' && !_hasSpokenStepGuidance) {
+        _schedulePostGreetingGuidance(delay: const Duration(minutes: 1));
+      }
+      if (completedKey == null) return;
       Timer.run(() {
         if (mounted && _activeSpeakerKey != null) {
           setState(() {
@@ -2031,6 +2038,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     _enrollTimer?.cancel();
     _songTimer?.cancel();
     _conversationTimer?.cancel();
+    _guidanceFollowUpTimer?.cancel();
     _waveController.dispose();
     _scannerController.dispose();
     _clapController.dispose();
@@ -2408,8 +2416,12 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             _voiceAiInFlightStartedAt = null;
           }
 
+          final double voicedSec =
+              (frame.acousticFeatures['voiced_duration_sec'] as num?)?.toDouble() ??
+                  frame.voicedDurationSec;
           final bool canAttemptBackendSync =
-              frame.isReliable && frame.status != 'no_usable_audio' && frame.volume >= 0.04;
+              frame.status != 'no_usable_audio' &&
+                  (frame.isReliable || frame.volume >= 0.012 || voicedSec >= 0.35);
 
           if (canAttemptBackendSync &&
               !_isVoiceAiInFlight &&
@@ -2422,11 +2434,15 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
             _lastBackendVoiceSyncAt = now;
             _isVoiceAiInFlight = true;
             _voiceAiInFlightStartedAt = now;
+            final recentText = _spokenText.trim().length > 180
+                ? _spokenText.trim().substring(_spokenText.trim().length - 180)
+                : _spokenText.trim();
             final Future<VocalEmotionResult> reqFuture =
                 VocalEmotionAiService.analyzeRecordedAudio(
               wavBytes: recentWav,
               acousticFeatures: frame.acousticFeatures,
               speakerProfile: _enrolledSpeakerProfile,
+              spokenText: recentText,
             );
             reqFuture.then((res) {
               if (!mounted || !_isRecording) return;
@@ -2571,6 +2587,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         wavBytes: wavBytes,
         acousticFeatures: sessionFeatures,
         speakerProfile: _enrolledSpeakerProfile,
+        spokenText: _spokenText.trim(),
       );
       if (!mounted) return;
 
@@ -5364,6 +5381,225 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     _setReasonLines(currentQ.id, lines);
   }
 
+  static const Map<int, List<({String si, String en})>> _quickReasonPresets = {
+    5: [
+      (
+        si: '🥱 කාමරේ ඉඳලා මට කම්මැලියි, අලස ගතියක් තියෙනවා (Feeling Bored & Sluggish)',
+        en: '🥱 Feeling bored and sluggish staying in the room',
+      ),
+      (
+        si: '🌿 ගෙවත්තට ගිහින් නැවුම් වාතය විඳින්න ආසයි (Want Garden Stroll & Fresh Air)',
+        en: '🌿 Want a garden stroll and some fresh air',
+      ),
+      (
+        si: '📚 කියවන්න රසවත් පොතක් හෝ පත්තරයක් ඕනෙ (Need a Book/Magazine to Read)',
+        en: '📚 Would like an interesting book or magazine to read',
+      ),
+      (
+        si: '☕ සවස තේ බොන වෙලාවට මිතුරන් හමුවෙන්න කැමතියි (Join Afternoon Tea Circle)',
+        en: '☕ Would like to meet friends at afternoon tea',
+      ),
+      (
+        si: '🎨 මනස සැහැල්ලු කරන විනෝදාංශයක් හෝ ක්‍රීඩාවක් කරන්න ආසයි (Want Fun Hobbies/Games)',
+        en: '🎨 Want a relaxing hobby or fun game to enjoy',
+      ),
+      (
+        si: '💆‍♂️ එකම තැන ඉඳලා ඇති වූ මානසික පීඩනය නැති කරන්න (Relieve Room Stress & Heaviness)',
+        en: '💆‍♂️ Want to relieve stress from sitting in one place',
+      ),
+    ],
+    4: [
+      (
+        si: '💔 අන් අය මාව කතාබහට එක් කර නොගන්නා බව දැනෙනවා (Feel Left Out)',
+        en: '💔 I feel left out from conversations',
+      ),
+      (
+        si: '🕊️ පිරිස මැදට ගොස් කතා කිරීමට මට පැකිලීමක් දැනෙනවා (Hesitant to Join)',
+        en: '🕊️ I feel hesitant to join and speak in groups',
+      ),
+      (
+        si: '👂 කතා කරන දේ පැහැදිලිව නොඇසෙන නිසා පැත්තකට වෙනවා (Hard to Hear)',
+        en: '👂 It is hard to hear clearly, so I step back',
+      ),
+      (
+        si: '👥 මගේ අදහස්වලට අවධානය නොලැබෙන බව දැනෙනවා (Feel Unheard)',
+        en: '👥 I feel my thoughts are not being heard',
+      ),
+      (
+        si: '😔 පිරිස අතර සිටියත් සිතට පාළුවක් හා නුහුරු බවක් දැනෙනවා (Lonely in Crowd)',
+        en: '😔 I feel lonely even when surrounded by people',
+      ),
+      (
+        si: '🩺 ඇඟට වෙහෙස නිසා පිරිස සමඟ රැඳෙන්න අමාරුයි (Tired in Groups)',
+        en: '🩺 Feeling too physically tired to stay in groups',
+      ),
+    ],
+    2: [
+      (
+        si: '🌅 ඉදිරිය ගැන බයක් සහ අවිනිශ්චිත බවක් තියෙනවා (Uncertain Future)',
+        en: '🌅 Feeling worried and uncertain about the future',
+      ),
+      (
+        si: '🕊️ මට තව කරන්න දෙයක් නෑ වගේ දැනෙනවා (Feeling Aimless)',
+        en: '🕊️ Feeling like I do not have much to look forward to',
+      ),
+      (
+        si: '☀️ නැවත සතුටින් හිනාවෙලා ඉන්න ආසයි (Want to Feel Joy Again)',
+        en: '☀️ I wish to smile and feel cheerful again',
+      ),
+      (
+        si: '🏆 ජීවිතය ජයගන්න හිත ශක්තිමත් කරගන්න ඕනෙ (Need Strength to Win)',
+        en: '🏆 Need emotional strength and encouragement',
+      ),
+      (
+        si: '🌸 ඉදිරියට අලුත් බලාපොරොත්තුවක් අවශ්‍යයි (Need Fresh Hope)',
+        en: '🌸 Hoping for fresh hope and brighter days ahead',
+      ),
+      (
+        si: '🤝 මගේ අනාගතයට ආදරණීය සහයෝගය ඕනෙ (Need Caring Support)',
+        en: '🤝 Need caring support and reassurance',
+      ),
+    ],
+    3: [
+      (
+        si: '🏡 මෙහි මට සමීපව කතාබහ කරන්න කවුරුත් නැති බව දැනෙනවා (No One Close to Talk To)',
+        en: '🏡 Feel there is no one close to talk to here',
+      ),
+      (
+        si: '🕊️ මගේ සිතේ ඇති දේවල් පැවසීමට මට පැකිලීමක් හෝ ලැජ්ජාවක් දැනෙනවා (Hesitant to Open Up)',
+        en: '🕊️ Feel shy or hesitant to open up about my feelings',
+      ),
+      (
+        si: '👥 මගේ වයසේ හෝ මට ගැළපෙන මිතුරෙක් තවම හමු වුණේ නැහැ (Haven\'t Found a Close Friend Yet)',
+        en: '👥 Have not found a close friend yet',
+      ),
+      (
+        si: '⏳ අනෙක් අය ඔවුන්ගේ වැඩ කටයුතු නිසා කාර්යබහුලයි වගේ දැනෙනවා (Others Seem Busy)',
+        en: '⏳ Others seem busy with their own routines',
+      ),
+      (
+        si: '💬 සවන් දීමට කෙනෙක් නැති නිසා හිතේ දේවල් තනිවම තියාගන්නවා (Keep Thoughts to Myself)',
+        en: '💬 Keep my thoughts to myself without someone to listen',
+      ),
+      (
+        si: '🏡 පවුලේ අය හා පැරණි මිතුරන් ළඟ නැති නිසා තනිකම දැනෙනවා (Miss Family & Old Friends)',
+        en: '🏡 Miss my family and old friends nearby',
+      ),
+    ],
+    6: [
+      (
+        si: '👨‍👩‍👧‍👦 දරුවන් සහ පවුලේ අය රැකියා නිසා කාර්යබහුලයි (Family Too Busy)',
+        en: '👨‍👩‍👧‍👦 Family members and children are busy with work',
+      ),
+      (
+        si: '✈️ පවුලේ අය දුර පළාත්වල හෝ විදේශගතව සිටිනවා (Family Lives Far Away)',
+        en: '✈️ Family lives far away or overseas',
+      ),
+      (
+        si: '📞 දිගු කලකින් දුරකථන ඇමතුමක් හෝ පණිවිඩයක් ලැබුණේ නැහැ (No Calls Recently)',
+        en: '📞 Have not received a phone call or message recently',
+      ),
+      (
+        si: '🚪 මෑතකදී මාව බැලීමට කවුරුත් පැමිණියේ නැහැ (No Recent Visitors)',
+        en: '🚪 No visitors have come to see me recently',
+      ),
+      (
+        si: '📱 දුරකථනයෙන් ඇමතුමක් ගැනීමට මට පහසුකම් හෝ උදව් නැහැ (Hard to Make Calls)',
+        en: '📱 Need help making a phone call to my loved ones',
+      ),
+      (
+        si: '💔 පවුලේ අය සහ පැරණි හිතවතුන් මතක් වී සිතට දුකක් දැනෙනවා (Miss Family & Friends)',
+        en: '💔 Missing family and loved ones makes me feel sad',
+      ),
+    ],
+    7: [
+      (
+        si: '🩺 ඇඟට වෙහෙස හෝ අමාරු නිසා සහභාගී වීමට අපහසුයි (Too Tired / Unwell)',
+        en: '🩺 Feeling too tired or unwell to participate',
+      ),
+      (
+        si: '🕒 උදෑසන කාලයේ නැගිට සූදානම් වීමට අපහසුයි (Hard to Join in Morning)',
+        en: '🕒 Hard to wake up and get ready in the morning',
+      ),
+      (
+        si: '🔇 ශබ්දය සහ සෙනඟ වැඩි තැන්වල ඉන්න කැමති නැහැ (Prefer Quiet Over Crowds)',
+        en: '🔇 Prefer calm, quiet spaces over noisy crowds',
+      ),
+      (
+        si: '🚶‍♂️ ඇවිදීමේ අපහසුතා නිසා වැඩසටහන්වලට යාම අමාරුයි (Mobility Difficulty)',
+        en: '🚶‍♂️ Difficulty walking makes attending events hard',
+      ),
+      (
+        si: '🕊️ මට කැමති විදිහට නිදහසේ විවේකයෙන් ඉන්න කැමතියි (Prefer Quiet Rest)',
+        en: '🕊️ Prefer resting peacefully at my own pace',
+      ),
+      (
+        si: '🤝 මට පුරුදු මිතුරන් නොමැති නිසා සහභාගී වෙන්න පැකිලෙනවා (Hesitant Without Friends)',
+        en: '🤝 Feel hesitant to join without familiar friends',
+      ),
+    ],
+    8: [
+      (
+        si: '🕊️ මට තනිවම නිදහසේ විවේක ගැනීමට කැමතියි (Prefer Resting Alone)',
+        en: '🕊️ Prefer resting quietly on my own',
+      ),
+      (
+        si: '🩺 ඇඟට වෙහෙස නිසා අමතර ක්‍රියාකාරකම් කිරීමට අපහසුයි (Too Tired for More)',
+        en: '🩺 Too tired for additional activities right now',
+      ),
+      (
+        si: '🎯 දැනටමත් මට ප්‍රමාණවත් තරම් ක්‍රියාකාරකම් තිබෙනවා (Current Activities Enough)',
+        en: '🎯 My current daily activities feel enough for now',
+      ),
+      (
+        si: '🤔 නව ක්‍රියාකාරකම්වලට එක්වීමට එතරම් උනන්දුවක් නැහැ (Not Interested Now)',
+        en: '🤔 Not very interested in new activities at the moment',
+      ),
+      (
+        si: '🚶‍♂️ ඇවිදීමේ හෝ ශාරීරික අපහසුතා නිසා එක්වීම අමාරුයි (Physical Difficulty)',
+        en: '🚶‍♂️ Physical or walking difficulty makes joining hard',
+      ),
+      (
+        si: '📖 පොත් කියවීම හෝ භාවනා වැනි නිහඬ දේවල්වලට කැමතියි (Prefer Quiet Activities)',
+        en: '📖 Prefer quiet hobbies like reading or meditation',
+      ),
+    ],
+  };
+
+  static const List<({String si, String en})> _defaultQuickReasonPresets = [
+    (
+      si: '👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)',
+      en: '👨‍👩‍👧‍👦 Missing my children and family',
+    ),
+    (
+      si: '🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)',
+      en: '🏡 Feeling lonely and isolated',
+    ),
+    (
+      si: '🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)',
+      en: '🌧️ Feeling sad or heavy-hearted',
+    ),
+    (
+      si: '🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)',
+      en: '🕊️ Feeling anxious or worried',
+    ),
+    (
+      si: '🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)',
+      en: '🩺 Feeling restless due to physical discomfort',
+    ),
+    (
+      si: '🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)',
+      en: '🌸 Wishing for comfort and peace of mind',
+    ),
+  ];
+
+  List<Widget> _buildQuickReasonChipList(int questionId, bool isSinhala) {
+    final presets = _quickReasonPresets[questionId] ?? _defaultQuickReasonPresets;
+    return presets
+        .map((item) => _buildElderQuickChip(isSinhala ? item.si : item.en))
+        .toList();
+  }
+
   Widget _buildElderQuickChip(String label) {
     final isSelected = _isElderQuickChipSelected(label);
     return ActionChip(
@@ -6410,6 +6646,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         );
 
       case 8:
+        final isChatSinhala = ref.watch(languageProvider).isSinhala;
         final progress = (_conversationSeconds / _conversationTotalSeconds).clamp(0.0, 1.0);
         final elapsedMinutes = (_conversationSeconds ~/ 60).toString().padLeft(2, '0');
         final elapsedSeconds = (_conversationSeconds % 60).toString().padLeft(2, '0');
@@ -6738,85 +6975,17 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'ඔබට දැනෙන දේ පහසුවෙන් තෝරන්න (Tap how you feel):',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
+              Text(
+                isChatSinhala
+                    ? 'ඔබට දැනෙන දේ පහසුවෙන් තෝරන්න (Tap how you feel):'
+                    : 'Tap how you feel:',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
               ),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: currentQ.id == 5
-                    ? [
-                        _buildElderQuickChip('🥱 කාමරේ ඉඳලා මට කම්මැලියි, අලස ගතියක් තියෙනවා (Feeling Bored & Sluggish)'),
-                        _buildElderQuickChip('🌿 ගෙවත්තට ගිහින් නැවුම් වාතය විඳින්න ආසයි (Want Garden Stroll & Fresh Air)'),
-                        _buildElderQuickChip('📚 කියවන්න රසවත් පොතක් හෝ පත්තරයක් ඕනෙ (Need a Book/Magazine to Read)'),
-                        _buildElderQuickChip('☕ සවස තේ බොන වෙලාවට මිතුරන් හමුවෙන්න කැමතියි (Join Afternoon Tea Circle)'),
-                        _buildElderQuickChip('🎨 මනස සැහැල්ලු කරන විනෝදාංශයක් හෝ ක්‍රීඩාවක් කරන්න ආසයි (Want Fun Hobbies/Games)'),
-                        _buildElderQuickChip('💆‍♂️ එකම තැන ඉඳලා ඇති වූ මානසික පීඩනය නැති කරන්න (Relieve Room Stress & Heaviness)'),
-                      ]
-                    : (currentQ.id == 4
-                        ? [
-                            _buildElderQuickChip('💔 අන් අය මාව කතාබහට එක් කර නොගන්නා බව දැනෙනවා (Feel Left Out)'),
-                            _buildElderQuickChip('🕊️ පිරිස මැදට ගොස් කතා කිරීමට මට පැකිලීමක් දැනෙනවා (Hesitant to Join)'),
-                            _buildElderQuickChip('👂 කතා කරන දේ පැහැදිලිව නොඇසෙන නිසා පැත්තකට වෙනවා (Hard to Hear)'),
-                            _buildElderQuickChip('👥 මගේ අදහස්වලට අවධානය නොලැබෙන බව දැනෙනවා (Feel Unheard)'),
-                            _buildElderQuickChip('😔 පිරිස අතර සිටියත් සිතට පාළුවක් හා නුහුරු බවක් දැනෙනවා (Lonely in Crowd)'),
-                            _buildElderQuickChip('🩺 ඇඟට වෙහෙස නිසා පිරිස සමඟ රැඳෙන්න අමාරුයි (Tired in Groups)'),
-                          ]
-                        : (currentQ.id == 2
-                            ? [
-                                _buildElderQuickChip('🌅 ඉදිරිය ගැන බයක් සහ අවිනිශ්චිත බවක් තියෙනවා (Uncertain Future)'),
-                                _buildElderQuickChip('🕊️ මට තව කරන්න දෙයක් නෑ වගේ දැනෙනවා (Feeling Aimless)'),
-                                _buildElderQuickChip('☀️ නැවත සතුටින් හිනාවෙලා ඉන්න ආසයි (Want to Feel Joy Again)'),
-                                _buildElderQuickChip('🏆 ජීවිතය ජයගන්න හිත ශක්තිමත් කරගන්න ඕනෙ (Need Strength to Win)'),
-                                _buildElderQuickChip('🌸 ඉදිරියට අලුත් බලාපොරොත්තුවක් අවශ්‍යයි (Need Fresh Hope)'),
-                                _buildElderQuickChip('🤝 මගේ අනාගතයට ආදරණීය සහයෝගය ඕනෙ (Need Caring Support)'),
-                              ]
-                            : (currentQ.id == 3
-                                ? [
-                                    _buildElderQuickChip('🏡 මෙහි මට සමීපව කතාබහ කරන්න කවුරුත් නැති බව දැනෙනවා (No One Close to Talk To)'),
-                                    _buildElderQuickChip('🕊️ මගේ සිතේ ඇති දේවල් පැවසීමට මට පැකිලීමක් හෝ ලැජ්ජාවක් දැනෙනවා (Hesitant to Open Up)'),
-                                    _buildElderQuickChip('👥 මගේ වයසේ හෝ මට ගැළපෙන මිතුරෙක් තවම හමු වුණේ නැහැ (Haven\'t Found a Close Friend Yet)'),
-                                    _buildElderQuickChip('⏳ අනෙක් අය ඔවුන්ගේ වැඩ කටයුතු නිසා කාර්යබහුලයි වගේ දැනෙනවා (Others Seem Busy)'),
-                                    _buildElderQuickChip('💬 සවන් දීමට කෙනෙක් නැති නිසා හිතේ දේවල් තනිවම තියාගන්නවා (Keep Thoughts to Myself)'),
-                                    _buildElderQuickChip('🏡 පවුලේ අය හා පැරණි මිතුරන් ළඟ නැති නිසා තනිකම දැනෙනවා (Miss Family & Old Friends)'),
-                                  ]
-                                : (currentQ.id == 6
-                                    ? [
-                                        _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුලේ අය රැකියා නිසා කාර්යබහුලයි (Family Too Busy)'),
-                                        _buildElderQuickChip('✈️ පවුලේ අය දුර පළාත්වල හෝ විදේශගතව සිටිනවා (Family Lives Far Away)'),
-                                        _buildElderQuickChip('📞 දිගු කලකින් දුරකථන ඇමතුමක් හෝ පණිවිඩයක් ලැබුණේ නැහැ (No Calls Recently)'),
-                                        _buildElderQuickChip('🚪 මෑතකදී මාව බැලීමට කවුරුත් පැමිණියේ නැහැ (No Recent Visitors)'),
-                                        _buildElderQuickChip('📱 දුරකථනයෙන් ඇමතුමක් ගැනීමට මට පහසුකම් හෝ උදව් නැහැ (Hard to Make Calls)'),
-                                        _buildElderQuickChip('💔 පවුලේ අය සහ පැරණි හිතවතුන් මතක් වී සිතට දුකක් දැනෙනවා (Miss Family & Friends)'),
-                                      ]
-                                    : (currentQ.id == 7
-                                        ? [
-                                            _buildElderQuickChip('🩺 ඇඟට වෙහෙස හෝ අමාරු නිසා සහභාගී වීමට අපහසුයි (Too Tired / Unwell)'),
-                                            _buildElderQuickChip('🕒 උදෑසන කාලයේ නැගිට සූදානම් වීමට අපහසුයි (Hard to Join in Morning)'),
-                                            _buildElderQuickChip('🔇 ශබ්දය සහ සෙනඟ වැඩි තැන්වල ඉන්න කැමති නැහැ (Prefer Quiet Over Crowds)'),
-                                            _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ අපහසුතා නිසා වැඩසටහන්වලට යාම අමාරුයි (Mobility Difficulty)'),
-                                            _buildElderQuickChip('🕊️ මට කැමති විදිහට නිදහසේ විවේකයෙන් ඉන්න කැමතියි (Prefer Quiet Rest)'),
-                                            _buildElderQuickChip('🤝 මට පුරුදු මිතුරන් නොමැති නිසා සහභාගී වෙන්න පැකිලෙනවා (Hesitant Without Friends)'),
-                                          ]
-                                        : (currentQ.id == 8
-                                            ? [
-                                                _buildElderQuickChip('🕊️ මට තනිවම නිදහසේ විවේක ගැනීමට කැමතියි (Prefer Resting Alone)'),
-                                                _buildElderQuickChip('🩺 ඇඟට වෙහෙස නිසා අමතර ක්‍රියාකාරකම් කිරීමට අපහසුයි (Too Tired for More)'),
-                                                _buildElderQuickChip('🎯 දැනටමත් මට ප්‍රමාණවත් තරම් ක්‍රියාකාරකම් තිබෙනවා (Current Activities Enough)'),
-                                                _buildElderQuickChip('🤔 නව ක්‍රියාකාරකම්වලට එක්වීමට එතරම් උනන්දුවක් නැහැ (Not Interested Now)'),
-                                                _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ හෝ ශාරීරික අපහසුතා නිසා එක්වීම අමාරුයි (Physical Difficulty)'),
-                                                _buildElderQuickChip('📖 පොත් කියවීම හෝ භාවනා වැනි නිහඬ දේවල්වලට කැමතියි (Prefer Quiet Activities)'),
-                                              ]
-                                            : [
-                                                _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)'),
-                                                _buildElderQuickChip('🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)'),
-                                                _buildElderQuickChip('🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)'),
-                                                _buildElderQuickChip('🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)'),
-                                                _buildElderQuickChip('🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)'),
-                                                _buildElderQuickChip('🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
-                                              ])))))),
+                children: _buildQuickReasonChipList(currentQ.id, isChatSinhala),
               ),
               const SizedBox(height: 10),
               // Typing and Speech input bar
@@ -6926,77 +7095,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
-                children: currentQ.id == 5
-                    ? [
-                        _buildElderQuickChip('🥱 කාමරේ ඉඳලා මට කම්මැලියි, අලස ගතියක් තියෙනවා (Feeling Bored & Sluggish)'),
-                        _buildElderQuickChip('🌿 ගෙවත්තට ගිහින් නැවුම් වාතය විඳින්න ආසයි (Want Garden Stroll & Fresh Air)'),
-                        _buildElderQuickChip('📚 කියවන්න රසවත් පොතක් හෝ පත්තරයක් ඕනෙ (Need a Book/Magazine to Read)'),
-                        _buildElderQuickChip('☕ සවස තේ බොන වෙලාවට මිතුරන් හමුවෙන්න කැමතියි (Join Afternoon Tea Circle)'),
-                        _buildElderQuickChip('🎨 මනස සැහැල්ලු කරන විනෝදාංශයක් හෝ ක්‍රීඩාවක් කරන්න ආසයි (Want Fun Hobbies/Games)'),
-                        _buildElderQuickChip('💆‍♂️ එකම තැන ඉඳලා ඇති වූ මානසික පීඩනය නැති කරන්න (Relieve Room Stress & Heaviness)'),
-                      ]
-                    : (currentQ.id == 4
-                        ? [
-                            _buildElderQuickChip('💔 අන් අය මාව කතාබහට එක් කර නොගන්නා බව දැනෙනවා (Feel Left Out)'),
-                            _buildElderQuickChip('🕊️ පිරිස මැදට ගොස් කතා කිරීමට මට පැකිලීමක් දැනෙනවා (Hesitant to Join)'),
-                            _buildElderQuickChip('👂 කතා කරන දේ පැහැදිලිව නොඇසෙන නිසා පැත්තකට වෙනවා (Hard to Hear)'),
-                            _buildElderQuickChip('👥 මගේ අදහස්වලට අවධානය නොලැබෙන බව දැනෙනවා (Feel Unheard)'),
-                            _buildElderQuickChip('😔 පිරිස අතර සිටියත් සිතට පාළුවක් හා නුහුරු බවක් දැනෙනවා (Lonely in Crowd)'),
-                            _buildElderQuickChip('🩺 ඇඟට වෙහෙස නිසා පිරිස සමඟ රැඳෙන්න අමාරුයි (Tired in Groups)'),
-                          ]
-                        : (currentQ.id == 2
-                            ? [
-                                _buildElderQuickChip('🌅 ඉදිරිය ගැන බයක් සහ අවිනිශ්චිත බවක් තියෙනවා (Uncertain Future)'),
-                                _buildElderQuickChip('🕊️ මට තව කරන්න දෙයක් නෑ වගේ දැනෙනවා (Feeling Aimless)'),
-                                _buildElderQuickChip('☀️ නැවත සතුටින් හිනාවෙලා ඉන්න ආසයි (Want to Feel Joy Again)'),
-                                _buildElderQuickChip('🏆 ජීවිතය ජයගන්න හිත ශක්තිමත් කරගන්න ඕනෙ (Need Strength to Win)'),
-                                _buildElderQuickChip('🌸 ඉදිරියට අලුත් බලාපොරොත්තුවක් අවශ්‍යයි (Need Fresh Hope)'),
-                                _buildElderQuickChip('🤝 මගේ අනාගතයට ආදරණීය සහයෝගය ඕනෙ (Need Caring Support)'),
-                              ]
-                            : (currentQ.id == 3
-                                ? [
-                                    _buildElderQuickChip('🏡 මෙහි මට සමීපව කතාබහ කරන්න කවුරුත් නැති බව දැනෙනවා (No One Close to Talk To)'),
-                                    _buildElderQuickChip('🕊️ මගේ සිතේ ඇති දේවල් පැවසීමට මට පැකිලීමක් හෝ ලැජ්ජාවක් දැනෙනවා (Hesitant to Open Up)'),
-                                    _buildElderQuickChip('👥 මගේ වයසේ හෝ මට ගැළපෙන මිතුරෙක් තවම හමු වුණේ නැහැ (Haven\'t Found a Close Friend Yet)'),
-                                    _buildElderQuickChip('⏳ අනෙක් අය ඔවුන්ගේ වැඩ කටයුතු නිසා කාර්යබහුලයි වගේ දැනෙනවා (Others Seem Busy)'),
-                                    _buildElderQuickChip('💬 සවන් දීමට කෙනෙක් නැති නිසා හිතේ දේවල් තනිවම තියාගන්නවා (Keep Thoughts to Myself)'),
-                                    _buildElderQuickChip('🏡 පවුලේ අය හා පැරණි මිතුරන් ළඟ නැති නිසා තනිකම දැනෙනවා (Miss Family & Old Friends)'),
-                                  ]
-                                : (currentQ.id == 6
-                                    ? [
-                                        _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුලේ අය රැකියා නිසා කාර්යබහුලයි (Family Too Busy)'),
-                                        _buildElderQuickChip('✈️ පවුලේ අය දුර පළාත්වල හෝ විදේශගතව සිටිනවා (Family Lives Far Away)'),
-                                        _buildElderQuickChip('📞 දිගු කලකින් දුරකථන ඇමතුමක් හෝ පණිවිඩයක් ලැබුණේ නැහැ (No Calls Recently)'),
-                                        _buildElderQuickChip('🚪 මෑතකදී මාව බැලීමට කවුරුත් පැමිණියේ නැහැ (No Recent Visitors)'),
-                                        _buildElderQuickChip('📱 දුරකථනයෙන් ඇමතුමක් ගැනීමට මට පහසුකම් හෝ උදව් නැහැ (Hard to Make Calls)'),
-                                        _buildElderQuickChip('💔 පවුලේ අය සහ පැරණි හිතවතුන් මතක් වී සිතට දුකක් දැනෙනවා (Miss Family & Friends)'),
-                                      ]
-                                    : (currentQ.id == 7
-                                        ? [
-                                            _buildElderQuickChip('🩺 ඇඟට වෙහෙස හෝ අමාරු නිසා සහභාගී වීමට අපහසුයි (Too Tired / Unwell)'),
-                                            _buildElderQuickChip('🕒 උදෑසන කාලයේ නැගිට සූදානම් වීමට අපහසුයි (Hard to Join in Morning)'),
-                                            _buildElderQuickChip('🔇 ශබ්දය සහ සෙනඟ වැඩි තැන්වල ඉන්න කැමති නැහැ (Prefer Quiet Over Crowds)'),
-                                            _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ අපහසුතා නිසා වැඩසටහන්වලට යාම අමාරුයි (Mobility Difficulty)'),
-                                            _buildElderQuickChip('🕊️ මට කැමති විදිහට නිදහසේ විවේකයෙන් ඉන්න කැමතියි (Prefer Quiet Rest)'),
-                                            _buildElderQuickChip('🤝 මට පුරුදු මිතුරන් නොමැති නිසා සහභාගී වෙන්න පැකිලෙනවා (Hesitant Without Friends)'),
-                                          ]
-                                        : (currentQ.id == 8
-                                            ? [
-                                                _buildElderQuickChip('🕊️ මට තනිවම නිදහසේ විවේක ගැනීමට කැමතියි (Prefer Resting Alone)'),
-                                                _buildElderQuickChip('🩺 ඇඟට වෙහෙස නිසා අමතර ක්‍රියාකාරකම් කිරීමට අපහසුයි (Too Tired for More)'),
-                                                _buildElderQuickChip('🎯 දැනටමත් මට ප්‍රමාණවත් තරම් ක්‍රියාකාරකම් තිබෙනවා (Current Activities Enough)'),
-                                                _buildElderQuickChip('🤔 නව ක්‍රියාකාරකම්වලට එක්වීමට එතරම් උනන්දුවක් නැහැ (Not Interested Now)'),
-                                                _buildElderQuickChip('🚶‍♂️ ඇවිදීමේ හෝ ශාරීරික අපහසුතා නිසා එක්වීම අමාරුයි (Physical Difficulty)'),
-                                                _buildElderQuickChip('📖 පොත් කියවීම හෝ භාවනා වැනි නිහඬ දේවල්වලට කැමතියි (Prefer Quiet Activities)'),
-                                              ]
-                                            : [
-                                                _buildElderQuickChip('👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)'),
-                                                _buildElderQuickChip('🏡 තනිකම සහ පාළුව දැනෙනවා (Feel Lonely)'),
-                                                _buildElderQuickChip('🌧️ සිතට දුකක් සහ බරක් තියෙනවා (Feeling Sad)'),
-                                                _buildElderQuickChip('🕊️ සිතට බයක් සහ චකිතයක් තියෙනවා (Anxious)'),
-                                                _buildElderQuickChip('🩺 ඇඟට අමාරු නිසා නොසන්සුන් (Physical Discomfort)'),
-                                                _buildElderQuickChip('🌸 සිතට සතුටක් සහ සැනසීමක් අවශ්‍යයි (Need Peace)'),
-                                              ])))))),
+                children: _buildQuickReasonChipList(currentQ.id, isSinhala),
               ),
               const SizedBox(height: 12),
 
@@ -7596,6 +7695,528 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               });
             });
           }
+
+          Future<void> handleSubmitAssessment() async {
+            setDialogState(() {
+              _isSubmittingAssessment = true;
+              _submissionError = null;
+            });
+
+            final token = ref.read(authProvider).state.token;
+            final residentId = _resolveBackendResidentId();
+            final answersPayload =
+                EmotionalAssessmentService.buildAnswersPayload(_answers);
+
+            final messenger = ScaffoldMessenger.of(context);
+            final navigator = Navigator.of(dialogCtx);
+            final router = GoRouter.of(context);
+            final isSiNow = ref.read(languageProvider).isSinhala;
+
+            try {
+              final result = await EmotionalAssessmentService.submitAssessment(
+                residentId: residentId,
+                answers: answersPayload,
+                includeFacialCheck: hasFacialActivity,
+                includeVoiceCheck: hasVoiceSession,
+                facialScore: hasFacialActivity ? facialScore : null,
+                vocalScore: hasVoiceSession ? voiceScore : null,
+                dominantEmotion: hasFacialInference
+                    ? facialAggregate.dominantEmotion
+                    : (hasFacialActivity ? _selectedEmotion : null),
+                facialConfidence: hasFacialActivity ? facialConf : null,
+                negativeReasons: Map<int, String>.from(_elderNegativeReasons),
+                token: token,
+              );
+
+              if (!mounted) return;
+
+              await EmotionalAssessmentService.recordLiveElderAssessmentSummary(
+                buildLiveSummarySnapshot(
+                  submitted: true,
+                  backendAssessmentId: result.id,
+                ),
+              );
+
+              setState(() {
+                _lonelinessScore = calculatedRisk.round();
+                if (_latestSocialAudit != null &&
+                    _latestSocialAudit!.socialScore != null) {
+                  _isolationScore =
+                      (100.0 - _latestSocialAudit!.socialScore!).round();
+                }
+                _isSubmittingAssessment = false;
+              });
+
+              caregiverCountdownTimer?.cancel();
+              navigator.pop();
+
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    authSnapshot.isElder && isSiNow
+                        ? '🎉 ඔබගේ තොරතුරු සාර්ථකව සුරැකුණා! ගොඩක් ස්තූතියි! 🌸💜'
+                        : 'Assessment #${result.id} saved successfully! Wellness score: ${result.overallScore.toStringAsFixed(1)}%.',
+                  ),
+                  backgroundColor: AppColors.riskLow,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+
+              router.go('/dashboard');
+            } catch (e) {
+              if (mounted) {
+                setDialogState(() {
+                  _isSubmittingAssessment = false;
+                  _submissionError = e.toString();
+                });
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text('Submission failed: $e'),
+                    backgroundColor: AppColors.riskHigh,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            }
+          }
+
+          if (authSnapshot.isElder) {
+            final isSi = ref.read(languageProvider).isSinhala;
+            final stripped = elderDisplayName
+                .replaceAll(
+                    RegExp(r'^(Mr\.?|Mrs\.?|Ms\.?|Miss|Dr\.?)\s+',
+                        caseSensitive: false),
+                    '')
+                .trim();
+            final siDisplayName = _toSinhalaResidentName(
+                stripped.isNotEmpty ? stripped : elderDisplayName);
+            final gLower = _currentResident.gender.trim().toLowerCase();
+            final nLower = elderDisplayName.toLowerCase();
+            final isFem = gLower == 'female' ||
+                gLower == 'f' ||
+                gLower == 'woman' ||
+                gLower == 'ස්ත්‍රී' ||
+                (gLower != 'male' &&
+                    gLower != 'm' &&
+                    (nLower.startsWith('mrs.') ||
+                        nLower.startsWith('ms.') ||
+                        nLower.startsWith('miss ') ||
+                        nLower.contains('malini') ||
+                        nLower.contains('sarah') ||
+                        nLower.contains('margaret') ||
+                        nLower.contains('seetha') ||
+                        nLower.contains('nanda') ||
+                        nLower.contains('kumari') ||
+                        nLower.contains('nayani')));
+            final honorificSi = isFem ? 'මහත්මිය' : 'මහත්මයා';
+            final effectiveAvatar = (_currentResident.avatarUrl != null &&
+                    _currentResident.avatarUrl!.trim().isNotEmpty)
+                ? _currentResident.avatarUrl
+                : authSnapshot.avatarUrl;
+            final initials = stripped.isNotEmpty
+                ? stripped
+                    .split(' ')
+                    .where((w) => w.isNotEmpty)
+                    .take(2)
+                    .map((w) => w[0].toUpperCase())
+                    .join()
+                : 'E';
+
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 520),
+                curve: Curves.easeOutBack,
+                builder: (context, animVal, _) {
+                  final scaleVal = 0.90 + (0.10 * animVal);
+                  final clampedOpacity = animVal.clamp(0.0, 1.0);
+                  return Transform.scale(
+                    scale: scaleVal,
+                    child: Opacity(
+                      opacity: clampedOpacity,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(
+                                color: AppColors.lilac, width: 1.6),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryDeep
+                                    .withValues(alpha: 0.25),
+                                blurRadius: 32,
+                                offset: const Offset(0, 14),
+                              ),
+                            ],
+                          ),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                // Warm Purple Gradient Celebration Banner + Falling/Floating Emojis
+                                Stack(
+                                  children: [
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.fromLTRB(
+                                          22, 20, 22, 18),
+                                      decoration: const BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            Color(0xFF3B1785),
+                                            Color(0xFF6C3FC5),
+                                            Color(0xFF7C3AED),
+                                          ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(26),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.6),
+                                                width: 2.2,
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.16),
+                                                  blurRadius: 10,
+                                                  offset: const Offset(0, 4),
+                                                ),
+                                              ],
+                                            ),
+                                            child: CarevoraAvatar(
+                                              avatarUrl: effectiveAvatar,
+                                              radius: 30,
+                                              initials: initials,
+                                              fallbackIcon:
+                                                  LucideIcons.heartHandshake,
+                                              backgroundColor: Colors.white
+                                                  .withValues(alpha: 0.18),
+                                              foregroundColor: Colors.white,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.18),
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                              border: Border.all(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.30),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              isSi
+                                                  ? '🎉 මානසික සුවතා වැඩසටහන සාර්ථකව අවසන්! ✨'
+                                                  : '🎉 Wellness Programme Successfully Completed! ✨',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            isSi
+                                                ? (siDisplayName.isNotEmpty
+                                                    ? '$siDisplayName $honorificSi, ගොඩක් ස්තූතියි! 🌸🎉'
+                                                    : 'ගොඩක් ස්තූතියි! 🌸🎉')
+                                                : 'Thank you, ${stripped.isNotEmpty ? stripped : elderDisplayName}! 🌸🎉',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    // Celebratory corner emojis animating in smoothly
+                                    Positioned(
+                                      left: 18,
+                                      top: 14 + (1.0 - clampedOpacity) * -12,
+                                      child: const Text('🎊',
+                                          style: TextStyle(fontSize: 22)),
+                                    ),
+                                    Positioned(
+                                      right: 18,
+                                      top: 14 + (1.0 - clampedOpacity) * -12,
+                                      child: const Text('🎉',
+                                          style: TextStyle(fontSize: 22)),
+                                    ),
+                                    Positioned(
+                                      left: 34,
+                                      bottom: 14,
+                                      child: const Text('✨',
+                                          style: TextStyle(fontSize: 18)),
+                                    ),
+                                    Positioned(
+                                      right: 34,
+                                      bottom: 14,
+                                      child: const Text('💜',
+                                          style: TextStyle(fontSize: 18)),
+                                    ),
+                                  ],
+                                ),
+
+                                // Custom Matching Illustration + Joyful Emojis + Reassurance Message Body
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(22, 16, 22, 18),
+                                  child: Column(
+                                    children: [
+                                      // Matching Elder + Caregiver Illustration Card
+                                      Container(
+                                        width: double.infinity,
+                                        height: 158,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.lavenderBg,
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          border: Border.all(
+                                            color: AppColors.lilac,
+                                            width: 1.3,
+                                          ),
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(17),
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              Image.asset(
+                                                'assets/images/emotional_completion_hero.jpg',
+                                                fit: BoxFit.contain,
+                                              ),
+                                              const Positioned(
+                                                top: 8,
+                                                left: 12,
+                                                child: Text('🌸',
+                                                    style: TextStyle(
+                                                        fontSize: 20)),
+                                              ),
+                                              const Positioned(
+                                                top: 8,
+                                                right: 12,
+                                                child: Text('🥳',
+                                                    style: TextStyle(
+                                                        fontSize: 20)),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.lavenderBg,
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          border: Border.all(
+                                            color: AppColors.lilac,
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              isSi
+                                                  ? 'ඔයා මේ මානසික සුවතා වැඩසටහන අපි එක්ක කරන්න කාලය වෙන් කළාට අපිට ගොඩක් සතුටුයි! 😊🎉 අපි ආයෙත් මුණගැසෙමු! 🌸'
+                                                  : 'We are so happy that you spent time doing this emotional wellness programme with us! 😊🎉 Let us meet again soon! 🌸',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: AppColors.navy,
+                                                height: 1.5,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Text(
+                                              isSi
+                                                  ? 'ඔයා අපිට ලබාදුන් තොරතුරු අනුව අපි ඔබට හොඳින් උදව් කරන්නම්. 💜✨'
+                                                  : 'Based on the information you shared with us, we will warmly support and help you. 💜✨',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primaryDeep,
+                                                height: 1.45,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFECFDF5),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: const Color(0xFFA7F3D0),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Text('✅🎉',
+                                                style:
+                                                    TextStyle(fontSize: 14)),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Text(
+                                                isSi
+                                                    ? 'ප්‍රශ්න ${_answers.length}/${_questions.length} සාර්ථකව සම්පූර්ණයි! • පහත බොත්තම ඔබා සුරකින්න'
+                                                    : 'All ${_answers.length}/${_questions.length} completed successfully! • Press below to save',
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF065F46),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (_submissionError != null) ...[
+                                        const SizedBox(height: 12),
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.riskHighBg,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            border: Border.all(
+                                                color: AppColors.riskHigh),
+                                          ),
+                                          child: Text(
+                                            _submissionError!,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.riskHigh,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 18),
+                                      Wrap(
+                                        alignment: WrapAlignment.end,
+                                        spacing: 10,
+                                        runSpacing: 10,
+                                        children: [
+                                          TextButton(
+                                            onPressed: _isSubmittingAssessment
+                                                ? null
+                                                : () {
+                                                    caregiverCountdownTimer
+                                                        ?.cancel();
+                                                    Navigator.pop(context);
+                                                  },
+                                            child: Text(
+                                              isSi
+                                                  ? 'පිළිතුරු නැවත බලන්න'
+                                                  : 'Review Answers',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.primaryDeep,
+                                              ),
+                                            ),
+                                          ),
+                                          ElevatedButton.icon(
+                                            onPressed: ((_answers.isEmpty &&
+                                                        _skippedQuestions
+                                                            .isEmpty) ||
+                                                    _isSubmittingAssessment)
+                                                ? null
+                                                : handleSubmitAssessment,
+                                            icon: _isSubmittingAssessment
+                                                ? const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
+                                                  )
+                                                : const Icon(LucideIcons.check,
+                                                    size: 17),
+                                            label: Text(
+                                              isSi
+                                                  ? 'සුරකින්න සහ අවසන් කරන්න'
+                                                  : 'Save & Finish',
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  AppColors.primary,
+                                              foregroundColor: Colors.white,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 20,
+                                                vertical: 13,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+          }
+
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Row(
@@ -8596,83 +9217,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               ElevatedButton(
                 onPressed: ((_answers.isEmpty && _skippedQuestions.isEmpty) || _isSubmittingAssessment)
                     ? null
-                    : () async {
-                        setDialogState(() {
-                          _isSubmittingAssessment = true;
-                          _submissionError = null;
-                        });
-
-                        final token = ref.read(authProvider).state.token;
-                        final residentId = _resolveBackendResidentId();
-                        final answersPayload = EmotionalAssessmentService.buildAnswersPayload(_answers);
-
-                        final messenger = ScaffoldMessenger.of(context);
-                        final navigator = Navigator.of(dialogCtx);
-                        final router = GoRouter.of(context);
-
-                        try {
-                          final result = await EmotionalAssessmentService.submitAssessment(
-                            residentId: residentId,
-                            answers: answersPayload,
-                            includeFacialCheck: hasFacialActivity,
-                            includeVoiceCheck: hasVoiceSession,
-                            facialScore: hasFacialActivity ? facialScore : null,
-                            vocalScore: hasVoiceSession ? voiceScore : null,
-                            dominantEmotion: hasFacialInference
-                                ? facialAggregate.dominantEmotion
-                                : (hasFacialActivity ? _selectedEmotion : null),
-                            facialConfidence: hasFacialActivity ? facialConf : null,
-                            negativeReasons: Map<int, String>.from(_elderNegativeReasons),
-                            token: token,
-                          );
-
-                          if (!mounted) return;
-
-                          await EmotionalAssessmentService.recordLiveElderAssessmentSummary(
-                            buildLiveSummarySnapshot(
-                              submitted: true,
-                              backendAssessmentId: result.id,
-                            ),
-                          );
-
-                          setState(() {
-                            _lonelinessScore = calculatedRisk.round();
-                            if (_latestSocialAudit != null && _latestSocialAudit!.socialScore != null) {
-                              _isolationScore = (100.0 - _latestSocialAudit!.socialScore!).round();
-                            }
-                            _isSubmittingAssessment = false;
-                          });
-
-                          caregiverCountdownTimer?.cancel();
-                          navigator.pop();
-
-                          messenger.showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Assessment #${result.id} saved successfully! Wellness score: ${result.overallScore.toStringAsFixed(1)}%.',
-                              ),
-                              backgroundColor: AppColors.riskLow,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-
-                          router.go('/dashboard');
-                        } catch (e) {
-                          if (mounted) {
-                            setDialogState(() {
-                              _isSubmittingAssessment = false;
-                              _submissionError = e.toString();
-                            });
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text('Submission failed: $e'),
-                                backgroundColor: AppColors.riskHigh,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        }
-                      },
+                    : handleSubmitAssessment,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -17735,10 +18280,70 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
 
     try {
+      _activeSpeakerKey = null;
       _flutterTts.stop();
       await TtsService.instance.speak(speech, isSinhala: isSinhala);
+      if (!mounted) return;
+      _activeSpeakerKey = 'greeting';
+      // Safety fallback in case TTS onComplete doesn't fire automatically
+      if (_guidanceFollowUpTimer == null) {
+        _schedulePostGreetingGuidance(delay: const Duration(seconds: 65));
+      }
     } catch (e) {
       debugPrint('[ElderGreeting] TTS speak error: $e');
+    }
+  }
+
+  void _schedulePostGreetingGuidance({
+    Duration delay = const Duration(minutes: 1),
+  }) {
+    if (!mounted || _hasSpokenStepGuidance) return;
+    _guidanceFollowUpTimer?.cancel();
+    _guidanceFollowUpTimer = Timer(delay, () {
+      _speakElderStepByStepGuidance();
+    });
+  }
+
+  Future<void> _speakElderStepByStepGuidance() async {
+    if (!mounted || _hasSpokenStepGuidance) return;
+    if (!ref.read(authProvider).state.isElder) return;
+    if (_answers.length >= _questions.length) return;
+
+    // Wait briefly if another audio/question clip is currently playing
+    if (TtsService.instance.isSpeaking) {
+      _guidanceFollowUpTimer?.cancel();
+      _guidanceFollowUpTimer = Timer(
+        const Duration(seconds: 6),
+        _speakElderStepByStepGuidance,
+      );
+      return;
+    }
+
+    _hasSpokenStepGuidance = true;
+    final isSinhala = ref.read(languageProvider).isSinhala;
+    _activeSpeakerKey = 'guidance';
+
+    final guidanceText = isSinhala
+        ? 'දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු. '
+            'මුලින්ම දකුණු පැත්තේ පහළ ඇති දම් පාට කැමරාව ක්‍රියාත්මක කරන්න බොත්තම ඔබා, '
+            'ඔබේ මුහුණ කැමරාව ඉදිරිපිට හොඳින් පෙනෙන සේ තබා ගන්න. '
+            'දැන් උඩින් පෙනෙන ප්‍රශ්න එකින් එක බලමු. '
+            'ප්‍රශ්නය අසන්න අවශ්‍ය නම් හඬ අසන්න බොත්තම ඔබන්න. '
+            'ඔබට හැඟෙන විදියට ඔව් සතුටුයි හෝ නැත තෝරාගෙන, ප්‍රශ්න දහයම අවසන් කරන්න. '
+            'කිසිම කලබලයක් නැතුව, ඔබේ පහසුවෙන් සෙමින් මෙය සම්පූර්ණ කරන්න.'
+        : 'Let us now engage in emotional wellness activities. '
+            'First, press the purple button at the bottom right to turn on the camera '
+            'and keep your face clearly visible in front of the camera. '
+            'Now let us look at the questions above one by one. '
+            'If you would like to hear a question, press the Listen button, '
+            'choose Yes or No according to how you feel, and complete all ten questions '
+            'gently at your own comfortable pace.';
+
+    try {
+      _flutterTts.stop();
+      await TtsService.instance.speak(guidanceText, isSinhala: isSinhala);
+    } catch (e) {
+      debugPrint('[ElderGuidance] TTS speak error: $e');
     }
   }
 

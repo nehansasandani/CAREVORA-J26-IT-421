@@ -368,20 +368,31 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
     burst_count = 0
     in_burst = False
     cur_start = 0.0
+    first_burst_start = None
+    last_burst_end = 0.0
     burst_durs_ms = []
     for f, v in zip(frames, voiced_flags):
         if not in_burst and v and f["rms"] >= burst_on:
             in_burst = True
             cur_start = f["ts"]
+            if first_burst_start is None:
+                first_burst_start = cur_start
             burst_count += 1
         elif in_burst and ((not v) or f["rms"] < burst_off):
             in_burst = False
+            last_burst_end = f["ts"]
             burst_durs_ms.append(max(hop_sec * 1000.0, (f["ts"] - cur_start) * 1000.0))
     if in_burst:
+        last_burst_end = frames[-1]["ts"] + hop_sec
         burst_durs_ms.append(max(hop_sec * 1000.0, (frames[-1]["ts"] - cur_start + hop_sec) * 1000.0))
 
     mean_burst_dur_ms = float(np.mean(burst_durs_ms)) if burst_durs_ms else 0.0
     burst_rate_hz = (burst_count / total_duration) if total_duration > 0.2 else 0.0
+    if first_burst_start is not None and last_burst_end > first_burst_start:
+        active_span_sec = max(0.6, last_burst_end - first_burst_start)
+        active_burst_rate_hz = burst_count / active_span_sec
+    else:
+        active_burst_rate_hz = burst_rate_hz
 
     p10 = float(np.percentile(rms_vals, 10))
     p90 = float(np.percentile(rms_vals, 90))
@@ -434,6 +445,7 @@ def extract_acoustic_summary_from_waveform(samples: np.ndarray, sample_rate: int
         "high_freq_ratio_mean": round(high_ratio_mean, 3),
         "burst_count": int(burst_count),
         "burst_rate_hz": round(burst_rate_hz, 2),
+        "active_burst_rate_hz": round(active_burst_rate_hz, 2),
         "mean_burst_duration_ms": round(mean_burst_dur_ms, 1),
         "envelope_modulation": round(envelope_mod, 3),
         "usable_audio": bool(usable),
@@ -492,13 +504,18 @@ def classify_from_acoustic_features(feats: dict) -> dict:
     calm_s = 0.0
     anxious_s = 0.0
 
+    f0_mean = float(feats.get("f0_mean_hz", 0.0) or 0.0)
+    active_burst_rate = float(feats.get("active_burst_rate_hz", burst_rate) or burst_rate)
     is_rhythmic_laughter = (
-        burst_count >= 3
-        and 2.1 <= burst_rate <= 7.0
-        and burst_dur_ms <= 340.0
-        and env_mod >= 0.30
-        and rms_cv >= 0.28
-        and f0_slope > -22.0
+        burst_count >= 5
+        and (3.2 <= active_burst_rate <= 8.5 or 3.0 <= burst_rate <= 7.5)
+        and burst_dur_ms <= 170.0
+        and pause_ratio >= 0.36
+        and env_mod >= 0.40
+        and rms_cv >= 0.40
+        and f0_mean >= 95.0
+        and f0_jitter < 0.075
+        and f0_slope > -15.0
         and centroid >= 380.0
     )
     if is_rhythmic_laughter:
@@ -523,20 +540,21 @@ def classify_from_acoustic_features(feats: dict) -> dict:
     ):
         sad_s += 2.4
     is_upbeat_bright = f0_cv >= 0.095 and f0_slope > -6.0 and centroid >= 420.0
-    is_tense_tremor = f0_jitter >= 0.055 and centroid >= 440.0 and f0_slope > -18.0
+    # Do not treat genuine downward drooping crying sobs (f0_slope <= -8 Hz/s) as purely tense anxiety
+    is_tense_tremor = f0_jitter >= 0.065 and centroid >= 440.0 and f0_slope > -8.0
     if (
         (not is_rhythmic_laughter)
         and (not is_upbeat_bright)
         and (not is_tense_tremor)
-        and burst_rate <= 2.1
-        and (f0_slope <= -10.0 or burst_dur_ms >= 320.0)
-        and (f0_slope <= -10.0 or f0_jitter >= 0.055 or (pause_ratio >= 0.28 and rms_mean < 0.085))
+        and burst_rate <= 2.3
+        and (f0_slope <= -8.5 or burst_dur_ms >= 300.0)
+        and (f0_slope <= -8.5 or f0_jitter >= 0.055 or (pause_ratio >= 0.28 and rms_mean < 0.085))
     ):
-        sad_s += 2.4
-    if f0_slope <= -12.0 and rms_cv > 0.10 and (not is_tense_tremor):
-        sad_s += 1.2
-    if 0.0 < centroid < 460.0 and rms_mean < 0.07:
-        sad_s += 0.7
+        sad_s += 2.5
+    if f0_slope <= -10.0 and rms_cv > 0.10 and (not is_tense_tremor):
+        sad_s += 1.3
+    if 0.0 < centroid < 480.0 and rms_mean < 0.075:
+        sad_s += 0.8
 
     # Anxious speech: contiguous pitch tremor / instability & rapid broken bursts
     if f0_jitter >= 0.085:
@@ -684,12 +702,100 @@ def enroll_speaker_voice(audio_bytes: bytes) -> dict:
         }
 
 
+_SINHALA_EMOTION_STEMS = {
+    "HAP": [
+        "සතුටු", "සතුටින්", "සතුටක්", "සතුට", "සැප", "සනීප", "සැනසීම", "සැනසිලි",
+        "හොඳින්", "හොඳයි", "ප්‍රීති", "ප්‍රබෝධ", "සැහැල්ලු", "හිනා", "ලස්සන", "සුබ",
+        "ආසයි", "විනෝද", "ආදර", "happy", "glad", "joy", "cheerful", "wonderful",
+        "great", "good", "fine", "laugh", "smile", "blessed", "grateful", "sathutu",
+        "sathutin", "hondin", "hodin", "sanipa", "hari shok",
+    ],
+    "SAD": [
+        "දුකයි", "දුකක්", "දුක", "පාළුයි", "පාළු", "තනිකම", "තනියම", "අමාරුයි",
+        "වේදනා", "වේදනයි", "කඳුළු", "අඬන", "ඇඬෙන", "කණගාටු", "කළකිර", "මහන්සි",
+        "වෙහෙස", "බරයි", "දුර්වල", "sad", "lonely", "alone", "cry", "crying", "tired",
+        "hopeless", "depressed", "grief", "sorrow", "unhappy", "dukai", "paalui", "palui",
+        "thanikama", "amarui",
+    ],
+    "FEA": [
+        "බයයි", "බයක්", "බිය", "බය", "කලබල", "තිගැස්", "චකිත", "නොසන්සුන්",
+        "වෙව්ල", "ගැහෙන", "සැක", "හදිසි", "අඳුර", "fear", "scared", "afraid",
+        "worried", "worry", "anxious", "nervous", "panic", "stress", "bayai", "kalabala",
+    ],
+    "ANG": [
+        "තරහයි", "තරහක්", "තරහ", "කේන්ති", "කෝප", "අප්‍රිය", "එපා වෙලා", "බැන්න",
+        "රණ්ඩු", "වැරදි", "නාස්ති", "කරදර කර", "angry", "mad", "furious", "hate",
+        "annoyed", "shout", "taraha", "tarahai", "kenthii", "kenthi",
+    ],
+    "NEU": [
+        "සන්සුන්", "සාමාන්‍ය", "නිස්කලංක", "නිදහස්", "විශේෂයක් නෑ", "විවේක",
+        "calm", "relaxed", "peaceful", "normal", "steady", "okay", "sansun",
+    ],
+}
+
+
+def _extract_transcript_emotion_prior(spoken_text: str | None) -> tuple[dict[str, float], int] | None:
+    """
+    Computes a soft 5-class bilingual Sinhala/Singlish/English emotional prior
+    from recognized speech text, handling simple Sinhala/English negations.
+    Returns (prob_dict, total_hits) or None when no emotional cues are detected.
+    """
+    if not spoken_text or not str(spoken_text).strip():
+        return None
+    text = str(spoken_text).lower().strip()
+    tokens = re.findall(r"[\w\u0d80-\u0dff]+", text)
+    if not tokens:
+        return None
+
+    negators = {"නෑ", "නැත", "නැහැ", "නොවේ", "නෙවෙයි", "epaa", "na", "nae", "not", "no", "never"}
+    hits = {"ANG": 0.0, "FEA": 0.0, "HAP": 0.0, "NEU": 0.0, "SAD": 0.0}
+
+    for i, tok in enumerate(tokens):
+        window_after = set(tokens[i + 1 : i + 3])
+        window_before = set(tokens[max(0, i - 2) : i])
+        is_negated = bool((window_after | window_before) & negators)
+
+        for cls, stems in _SINHALA_EMOTION_STEMS.items():
+            matched = False
+            for st in stems:
+                if " " in st:
+                    continue
+                if len(st) >= 3 and st in tok:
+                    matched = True
+                    break
+            if matched:
+                if is_negated:
+                    if cls == "HAP":
+                        hits["SAD"] += 1.0
+                    # Negated negative cue (e.g. "දුක නෑ", "බය නෑ") shifts mildly toward NEU
+                    elif cls in ("SAD", "FEA", "ANG"):
+                        hits["NEU"] += 0.6
+                else:
+                    hits[cls] += 1.2 if tok in stems else 1.0
+
+    # Multi-word phrase boosts
+    for cls, stems in _SINHALA_EMOTION_STEMS.items():
+        for st in stems:
+            if " " in st and st in text:
+                hits[cls] += 1.5
+
+    total_hits = sum(hits.values())
+    if total_hits < 0.8:
+        return None
+
+    raw = {k: max(v, 0.05) for k, v in hits.items()}
+    s = sum(raw.values())
+    probs = {k: v / s for k, v in raw.items()}
+    return probs, int(round(total_hits))
+
+
 def analyze_vocal_affect(
     audio_bytes: bytes = None,
     simulated_cues: dict = None,
     features: list = None,
     acoustic_features: dict = None,
     speaker_profile: dict = None,
+    spoken_text: str = None,
 ) -> dict:
     """
     Analyzes vocal acoustic properties from real recorded WAV/PCM audio bytes or
@@ -803,9 +909,8 @@ def analyze_vocal_affect(
                 rms_cur = float(extracted_feats.get("rms_mean", 0.0) or 0.0)
                 bursts_cur = int(extracted_feats.get("burst_count", 0) or 0)
                 low_evidence_ambient = (
-                    (top_prob < 0.50 and (snr_cur < 7.0 or bursts_cur < 2 or margin < 0.12))
-                    or (snr_cur < 7.5 and rms_cur < 0.015)
-                    or (best_cls == "SAD" and rms_cur < 0.018 and (top_prob < 0.74 or snr_cur < 10.0))
+                    (top_prob < 0.42 and (snr_cur < 5.0 or bursts_cur < 1 or margin < 0.08))
+                    or (snr_cur < 4.5 or rms_cur < 0.0085)
                 )
                 if (top_prob < 0.28 and margin < 0.04 and float(extracted_feats.get("voiced_duration_sec", 0.0)) < 0.8) or low_evidence_ambient:
                     detected_profile = "INSUFFICIENT"
@@ -820,7 +925,7 @@ def analyze_vocal_affect(
                     base_label = ACOUSTIC_PROFILES.get(best_cls, {"label": best_cls})["label"]
                     label = (
                         f"{base_label} (Quiet / Low Energy)"
-                        if (best_cls == "SAD" and float(extracted_feats.get("rms_mean", 0.0)) < 0.035)
+                        if (best_cls == "SAD" and float(extracted_feats.get("rms_mean", 0.0)) < 0.016)
                         else base_label
                     )
                     weighted_valence = sum(
@@ -846,6 +951,45 @@ def analyze_vocal_affect(
                 status = cls_res["status"]
                 status_note = cls_res["status_note"]
                 ml_probabilities = cls_res["probabilities"]
+
+            # Multimodal Bilingual Transcript + Acoustic Soft Fusion when live transcript exists
+            transcript_prior = _extract_transcript_emotion_prior(spoken_text)
+            if transcript_prior is not None and (is_reliable or float(extracted_feats.get("voiced_duration_sec", 0.0) or 0.0) >= 0.45):
+                t_probs, t_hits = transcript_prior
+                base_classes = ["ANG", "FEA", "HAP", "NEU", "SAD"]
+                a_probs = {c: float(ml_probabilities.get(c, 0.0)) for c in base_classes}
+                a_sum = sum(a_probs.values())
+                if a_sum <= 1e-6:
+                    a_probs = {c: (0.65 if c == detected_profile else 0.0875) for c in base_classes}
+                    a_sum = sum(a_probs.values())
+                a_probs = {c: v / a_sum for c, v in a_probs.items()}
+
+                alpha = 0.58 if t_hits >= 2 else 0.48
+                fused = {
+                    c: ((1.0 - alpha) * a_probs[c] + alpha * float(t_probs.get(c, 0.0)))
+                    for c in base_classes
+                }
+                f_sum = sum(fused.values()) or 1.0
+                fused = {c: round(v / f_sum, 4) for c, v in fused.items()}
+                best_fused = max(fused.items(), key=lambda kv: kv[1])[0]
+                best_prob = float(fused[best_fused])
+
+                detected_profile = best_fused
+                ml_probabilities = fused
+                label = ACOUSTIC_PROFILES.get(best_fused, {"label": best_fused})["label"]
+                weighted_valence = sum(
+                    fused.get(c, 0.0) * ACOUSTIC_PROFILES.get(c, {}).get("valence", 0.5)
+                    for c in base_classes
+                )
+                acoustic_score = float(np.clip(weighted_valence * 100.0, 22.0, 95.0))
+                confidence = round(float(np.clip(max(best_prob, 0.68 if t_hits >= 2 else 0.60), 0.50, 0.96)), 2)
+                is_reliable = True
+                status = "success"
+                status_note = (
+                    f"{status_note} Fused with live Sinhala/English speech meaning ({label})."
+                    if status_note
+                    else f"Fused vocal acoustics with live speech sentiment ({label})."
+                )
 
             pitch_mod = round(float(np.clip(extracted_feats["f0_cv"] * 4.5 + extracted_feats["harmonicity_mean"] * 0.35, 0.0, 0.98)), 2) if extracted_feats["usable_audio"] else 0.0
             rhythm_calmness = round(float(np.clip(1.0 - min(extracted_feats["burst_rate_hz"] / 6.0, 0.8), 0.15, 0.95)), 2) if extracted_feats["usable_audio"] else 0.0
