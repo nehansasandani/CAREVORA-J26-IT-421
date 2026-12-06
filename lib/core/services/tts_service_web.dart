@@ -79,8 +79,9 @@ class WebTtsService implements TtsService {
     'හොඳ උත්සාහයක්! අපි දැන් සතුටින් සැහැල්ලු මතක ක්‍රීඩාවක් කරමු.': 'cog_result_games.mp3',
     'විනෝද චාරිකා මතක ක්‍රීඩාව ක්‍රීඩා කරන ආකාරය. පළමුව, මිතුරෙකු තෝරා එකට හෝ ආරාධනා ඔබා කණ්ඩායම සාදන්න. දෙවනුව, ඔබේ වාරයේදී කූඩයේ කලින් දැමූ භාණ්ඩ පිළිවෙලට තෝරා අලුත් භාණ්ඩයක් එක් කරන්න. අමතක වුණොත් ඉඟියක් ඔබන්න. භාණ්ඩ පහම එකට අසුරා ජය ගන්න!': 'collab_howto.mp3',
     'අපි මතක ක්‍රීඩා කරමු! ඔබට තනිවම සෙල්ලම් කිරීමට තනි ක්‍රීඩාවක් හෝ මිතුරෙකු සමඟ එක්ව සෙල්ලම් කිරීමට සාමූහික ක්‍රීඩාව තෝරාගන්න.': 'memory_hub_welcome.mp3',
-    // Emotional Wellness Page Entry Greeting
+    // Emotional Wellness Page Entry Greeting & Step-by-Step Guidance
     'ආයුබෝවන්. දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු.': 'emotional_welcome.ogg',
+    'දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු. මුලින්ම දකුණු පැත්තේ පහළ ඇති දම් පාට කැමරාව ක්‍රියාත්මක කරන්න බොත්තම ඔබා, ඔබේ මුහුණ කැමරාව ඉදිරිපිට හොඳින් පෙනෙන සේ තබා ගන්න. දැන් උඩින් පෙනෙන ප්‍රශ්න එකින් එක බලමු. ප්‍රශ්නය අසන්න අවශ්‍ය නම් හඬ අසන්න බොත්තම ඔබන්න. ඔබට හැඟෙන විදියට ඔව් සතුටුයි හෝ නැත තෝරාගෙන, ප්‍රශ්න දහයම අවසන් කරන්න. කිසිම කලබලයක් නැතුව, ඔබේ පහසුවෙන් සෙමින් මෙය සම්පූර්ණ කරන්න.': 'emotional_guidance.mp3',
     // Elder Home Page Native Sinhala Clips
     'සුබ උදෑසනක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_morning.mp3',
     'සුබ දහවලක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!': 'home_greet_afternoon.mp3',
@@ -180,7 +181,13 @@ class WebTtsService implements TtsService {
     if (text.contains('ඔබ කලින් දුටු භාණ්ඩ හතර තෝරා')) return 'items_select.mp3';
     if (text.contains('ඔබ භාණ්ඩ හතරම නිවැරදිව මතක තබා ගත්තා')) return 'items_perfect.mp3';
     if (text.contains('ඉතා හොඳ මතක පුහුණුවක්')) return 'items_goodtry.mp3';
-    if (text.contains('දැන් අපි මානසික සුවතා ක්‍රියාකාරකම්')) return 'emotional_welcome.ogg';
+    if (text.contains('ආයුබෝවන්') && text.contains('දැන් අපි මානසික සුවතා ක්‍රියාකාරකම්')) {
+      return 'emotional_welcome.ogg';
+    }
+    if (text.contains('දැන් අපි මානසික සුවතා ක්‍රියාකාරකම්') &&
+        text.contains('කැමරාව ක්‍රියාත්මක කරන්න')) {
+      return 'emotional_guidance.mp3';
+    }
 
     for (final entry in _sinhalaAudioFiles.entries) {
       if (text.contains(entry.key)) {
@@ -540,6 +547,8 @@ class WebTtsService implements TtsService {
         'Obe aemathuma sahaayaka kandaayamata yomu kalaa. Sulu mohothakin peminenu etha.',
     'දැන් අපි මතක පරීක්ෂාව ආරම්භ කරමු.':
         'Daen api mathaka pareekshaawa aarambha karamu.',
+    'දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු. මුලින්ම දකුණු පැත්තේ පහළ ඇති දම් පාට කැමරාව ක්‍රියාත්මක කරන්න බොත්තම ඔබා, ඔබේ මුහුණ කැමරාව ඉදිරිපිට හොඳින් පෙනෙන සේ තබා ගන්න. දැන් උඩින් පෙනෙන ප්‍රශ්න එකින් එක බලමු. ප්‍රශ්නය අසන්න අවශ්‍ය නම් හඬ අසන්න බොත්තම ඔබන්න. ඔබට හැඟෙන විදියට ඔව් සතුටුයි හෝ නැත තෝරාගෙන, ප්‍රශ්න දහයම අවසන් කරන්න. කිසිම කලබලයක් නැතුව, ඔබේ පහසුවෙන් සෙමින් මෙය සම්පූර්ණ කරන්න.':
+        'Daen api maanasika suwathaa kriyaakaarakam wala yedemu. Mulinma dakunu paththay pahala aethi dam paata kaemaraawa kriyaathmaka karanna boththama obaa, obay muhuna kaemaraawa idiripita hondin penena say thabaa ganna. Daen udin penena prashna ekin eka balamu. Prashnaya asanna awashya nam handa asanna boththama obanna. Obata haengena widiyata ow sathutuy ho naetha thoraagena, prashna dahayama awasan karanna. Kisima kalabalayak naethuwa, obay pahasuwen semin meya sampoorna karanna.',
   };
 
   static String _toSinglish(String text) {

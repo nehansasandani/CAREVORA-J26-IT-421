@@ -468,13 +468,16 @@ class VoiceAcousticAnalyzer {
 
     // 1. Laughter detection: rhythmic staccato voiced bursts (2.1-7.0 Hz),
     // short burst holds (<= 340ms), deep modulation, non-drooping F0, clear energy.
-    final bool isRhythmicLaughter = f.burstCount >= 3 &&
-        f.burstRateHz >= 2.1 &&
-        f.burstRateHz <= 7.0 &&
-        f.meanBurstDurationMs <= 340.0 &&
-        f.envelopeModulation >= 0.30 &&
-        f.rmsCv >= 0.28 &&
-        f.f0SlopeHzPerSec > -22.0 &&
+    final bool isRhythmicLaughter = f.burstCount >= 4 &&
+        f.burstRateHz >= 1.75 &&
+        f.burstRateHz <= 7.5 &&
+        f.meanBurstDurationMs <= 185.0 &&
+        f.pauseRatio >= 0.36 &&
+        f.envelopeModulation >= 0.35 &&
+        f.rmsCv >= 0.40 &&
+        f.f0MeanHz >= 95.0 &&
+        f.f0Jitter < 0.075 &&
+        f.f0SlopeHzPerSec > -15.0 &&
         f.spectralCentroidMeanHz >= 380.0;
 
     if (isRhythmicLaughter) {
@@ -510,25 +513,25 @@ class VoiceAcousticAnalyzer {
     }
     final bool isUpbeatBright =
         f.f0Cv >= 0.095 && f.f0SlopeHzPerSec > -6.0 && f.spectralCentroidMeanHz >= 420.0;
-    final bool isTenseTremor = f.f0Jitter >= 0.055 &&
+    final bool isTenseTremor = f.f0Jitter >= 0.065 &&
         f.spectralCentroidMeanHz >= 440.0 &&
-        f.f0SlopeHzPerSec > -18.0;
+        f.f0SlopeHzPerSec > -8.0;
     final bool loudSobbing = !isRhythmicLaughter &&
         !isUpbeatBright &&
         !isTenseTremor &&
-        f.burstRateHz <= 2.1 &&
-        (f.f0SlopeHzPerSec <= -10.0 || f.meanBurstDurationMs >= 320.0) &&
-        (f.f0SlopeHzPerSec <= -10.0 ||
+        f.burstRateHz <= 2.3 &&
+        (f.f0SlopeHzPerSec <= -8.5 || f.meanBurstDurationMs >= 300.0) &&
+        (f.f0SlopeHzPerSec <= -8.5 ||
             f.f0Jitter >= 0.055 ||
             (f.pauseRatio >= 0.28 && f.rmsMean < 0.085));
     if (loudSobbing) {
-      sadScore += 2.4;
+      sadScore += 2.5;
     }
-    if (f.f0SlopeHzPerSec <= -12.0 && f.rmsCv > 0.10 && !isTenseTremor) {
-      sadScore += 1.2;
+    if (f.f0SlopeHzPerSec <= -10.0 && f.rmsCv > 0.10 && !isTenseTremor) {
+      sadScore += 1.3;
     }
-    if (f.spectralCentroidMeanHz > 0 && f.spectralCentroidMeanHz < 460.0 && f.rmsMean < 0.07) {
-      sadScore += 0.7;
+    if (f.spectralCentroidMeanHz > 0 && f.spectralCentroidMeanHz < 480.0 && f.rmsMean < 0.075) {
+      sadScore += 0.8;
     }
 
     // 3. Anxious / Tense speech: true contiguous vocal pitch tremor / instability.

@@ -101,11 +101,13 @@ class VocalEmotionAiService {
     Uint8List? wavBytes,
     Map<String, dynamic>? acousticFeatures,
     Map<String, dynamic>? speakerProfile,
+    String? spokenText,
   }) {
     return _instance.evaluateRecordedAudio(
       wavBytes: wavBytes,
       acousticFeatures: acousticFeatures,
       speakerProfile: speakerProfile,
+      spokenText: spokenText,
     );
   }
 
@@ -218,6 +220,7 @@ class VocalEmotionAiService {
     Uint8List? wavBytes,
     Map<String, dynamic>? acousticFeatures,
     Map<String, dynamic>? speakerProfile,
+    String? spokenText,
   }) async {
     final now = DateTime.now();
     final bool canTryService = _lastServiceFailureTime == null ||
@@ -237,6 +240,10 @@ class VocalEmotionAiService {
           );
         if (speakerProfile != null && speakerProfile['embedding'] != null) {
           req.fields['speaker_profile'] = jsonEncode(speakerProfile);
+        }
+        final trimmedSpeech = spokenText?.trim() ?? '';
+        if (trimmedSpeech.isNotEmpty) {
+          req.fields['spoken_text'] = trimmedSpeech;
         }
         final streamed = await _client.send(req).timeout(const Duration(seconds: 6));
         final resp = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 6));
