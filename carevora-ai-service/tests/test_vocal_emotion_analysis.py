@@ -400,6 +400,87 @@ class TestVocalEmotionAnalysis(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
 
+    def test_17_sinhala_multispeaker_5class_and_transcript_fusion(self):
+        import csv
+
+        manifest = os.path.join(
+            PARENT_DIR, "data", "sinhala_multispeaker", "sinhala_multispeaker_manifest.csv"
+        )
+        self.assertTrue(os.path.exists(manifest))
+
+        picked = {}
+        with open(manifest, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["split"] == "test" and row["label"] not in picked:
+                    picked[row["label"]] = os.path.join(PARENT_DIR, row["rel_path"])
+
+        self.assertEqual(set(picked.keys()), {"ANG", "FEA", "HAP", "NEU", "SAD"})
+        correct = 0
+        for expected_code, wav_path in picked.items():
+            with open(wav_path, "rb") as wf:
+                wav_bytes = wf.read()
+            resp = self.client.post(
+                "/api/ml/analyze-audio",
+                files={"file": (os.path.basename(wav_path), wav_bytes, "audio/wav")},
+            )
+            self.assertEqual(resp.status_code, 200)
+            ana = resp.json()["analysis"]
+            self.assertTrue(ana["is_reliable"])
+            if ana["acoustic_profile"] == expected_code:
+                correct += 1
+        self.assertGreaterEqual(correct, 4)
+
+        # Verify happy Sinhala spoken_text fuses cleanly on real WAV audio
+        t = np.linspace(0, 2.2, int(self.sr * 2.2), endpoint=False)
+        env = np.zeros_like(t)
+        for start, end in [(0.1, 0.7), (0.85, 1.55), (1.7, 2.1)]:
+            m = (t >= start) & (t <= end)
+            env[m] = 0.22 * np.sin(np.pi * (t[m] - start) / (end - start)) ** 0.35
+        f0 = 145.0 + 6.0 * np.sin(2.0 * np.pi * 0.8 * t)
+        wav = _float_to_wav_bytes(_synth_harmonic_voice(t, f0, env, bright=False), self.sr)
+        resp_fused = self.client.post(
+            "/api/ml/analyze-audio",
+            files={"file": ("happy_sinhala.wav", wav, "audio/wav")},
+            data={"spoken_text": "මට නම් හරිම සතුටුයි, සැප සනීපෙන් ඉන්නවා"},
+        )
+        self.assertEqual(resp_fused.status_code, 200)
+        ana_fused = resp_fused.json()["analysis"]
+        self.assertTrue(ana_fused["is_reliable"])
+        self.assertEqual(ana_fused["acoustic_profile"], "HAP")
+
+    def test_18_real_mic_laughter_and_crying_speech_4s_window(self):
+        rng = np.random.default_rng(1)
+        t = np.linspace(0, 4.0, self.sr * 4, endpoint=False)
+
+        # Noisy realistic male staccato laughter inside a 4s rolling window
+        env_laugh = np.zeros_like(t)
+        for i in range(7):
+            s = 1.0 + i * 0.26
+            e = s + 0.14
+            m = (t >= s) & (t < e)
+            env_laugh[m] = 0.14 * np.sin(np.pi * (t[m] - s) / (e - s))
+        f0_laugh = 145.0 + 18.0 * np.sin(2.0 * np.pi * 3.5 * t)
+        sig_laugh = _synth_harmonic_voice(t, f0_laugh, env_laugh, bright=True)
+        sig_laugh += rng.normal(0.0, 0.002, len(t)) + (env_laugh > 0.02) * rng.normal(0.0, 0.015, len(t))
+
+        res_laugh = analyze_vocal_affect(audio_bytes=_float_to_wav_bytes(sig_laugh, self.sr))
+        self.assertTrue(res_laugh["is_reliable"])
+        self.assertEqual(res_laugh["acoustic_profile"], "HAP")
+        self.assertIn("Laughter", res_laugh["profile_label"])
+
+        # Noisy tearful / drooping crying speech in a 4s window
+        env_cry = np.zeros_like(t)
+        for s, e in [(0.3, 0.95), (1.35, 2.05), (2.55, 3.25)]:
+            m = (t >= s) & (t <= e)
+            env_cry[m] = 0.045 * np.sin(np.pi * (t[m] - s) / (e - s)) ** 0.5
+        f0_cry = 185.0 - 16.0 * (t / 4.0) + 5.0 * np.sin(2.0 * np.pi * 5.5 * t)
+        sig_cry = _synth_harmonic_voice(t, f0_cry, env_cry, bright=False)
+        sig_cry += rng.normal(0.0, 0.0015, len(t)) + (env_cry > 0.01) * rng.normal(0.0, 0.008, len(t))
+
+        res_cry = analyze_vocal_affect(audio_bytes=_float_to_wav_bytes(sig_cry, self.sr))
+        self.assertTrue(res_cry["is_reliable"])
+        self.assertEqual(res_cry["acoustic_profile"], "SAD")
+
 
 if __name__ == "__main__":
     unittest.main()

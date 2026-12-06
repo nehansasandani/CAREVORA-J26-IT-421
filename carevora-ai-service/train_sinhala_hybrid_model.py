@@ -51,6 +51,8 @@ from vocal_feature_extractor import (
 )
 
 SINHALA_DIR = os.path.join(CURRENT_DIR, "data", "sinhala_emotional")
+SINHALA_MULTI_DIR = os.path.join(CURRENT_DIR, "data", "sinhala_multispeaker")
+SINHALA_MULTI_MANIFEST = os.path.join(SINHALA_MULTI_DIR, "sinhala_multispeaker_manifest.csv")
 RAVDESS_DIR = os.path.join(CURRENT_DIR, "data", "ravdess", "audio_speech")
 MANIFEST_PATH = os.path.join(SINHALA_DIR, "sinhala_manifest.csv")
 MODELS_DIR = os.path.join(CURRENT_DIR, "models")
@@ -142,6 +144,22 @@ def load_corpora():
         for item in sinhala_items:
             w.writerow({k: item[k] for k in w.fieldnames})
 
+    sinhala_multi_items = []
+    if os.path.exists(SINHALA_MULTI_MANIFEST):
+        with open(SINHALA_MULTI_MANIFEST, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                full_p = os.path.join(CURRENT_DIR, row["rel_path"])
+                if os.path.exists(full_p):
+                    sinhala_multi_items.append({
+                        "corpus": "sinhala_multi",
+                        "full_path": full_p,
+                        "rel_path": row["rel_path"],
+                        "filename": row["filename"],
+                        "label": row["label"],
+                        "actor_id": row["speaker_id"],
+                        "split": row["split"],
+                    })
+
     ravdess_items = []
     if os.path.isdir(RAVDESS_DIR):
         for root, _, files in os.walk(RAVDESS_DIR):
@@ -165,7 +183,7 @@ def load_corpora():
                     "split": "test" if actor in HELD_OUT_RAVDESS_ACTORS else "train",
                 })
 
-    return sinhala_items, ravdess_items
+    return sinhala_items, sinhala_multi_items, ravdess_items
 
 
 def extract_all(items, rng, augment_train: bool = True):
@@ -191,7 +209,7 @@ def extract_all(items, rng, augment_train: bool = True):
         if augment_train and item["split"] == "train":
             aug_vecs = []
             # Elder + mic waveform augmentations for Sinhala training clips & 1/3 of RAVDESS training clips
-            if item["corpus"] == "sinhala" or (idx % 3 == 0):
+            if item["corpus"] in ("sinhala", "sinhala_multi") or (idx % 3 == 0):
                 for aug_wav in _augment_elderly_and_mic(samples, sr, rng):
                     r_aug = extract_features_from_waveform(aug_wav, sr)
                     if r_aug is not None:
@@ -213,7 +231,7 @@ def build_models():
     svm_pipe = lambda: Pipeline([
         ("scaler", StandardScaler()),
         ("clf", CalibratedClassifierCV(
-            SVC(C=3.0, kernel="rbf", gamma="scale", class_weight="balanced", random_state=42),
+            SVC(C=8.0, kernel="rbf", gamma="scale", class_weight="balanced", random_state=42),
             cv=3,
             method="sigmoid",
             ensemble=False,
@@ -223,31 +241,33 @@ def build_models():
         ("scaler", StandardScaler()),
         ("clf", MLPClassifier(
             hidden_layer_sizes=(160, 80),
-            alpha=1.2,
-            max_iter=800,
-            early_stopping=True,
-            n_iter_no_change=20,
+            alpha=0.9,
+            max_iter=240,
+            early_stopping=False,
             random_state=42,
         )),
     ])
     hgb_pipe = lambda: Pipeline([
         ("scaler", StandardScaler()),
         ("clf", HistGradientBoostingClassifier(
-            max_iter=250, learning_rate=0.05, max_depth=6, l2_regularization=1.5, random_state=42
+            max_iter=190, learning_rate=0.07, max_depth=7, l2_regularization=1.2, random_state=42
         )),
     ])
     lr_pipe = lambda: Pipeline([
         ("scaler", StandardScaler()),
-        ("clf", LogisticRegression(C=0.4, max_iter=3000, class_weight="balanced", random_state=42)),
+        ("clf", LogisticRegression(C=0.6, max_iter=3000, class_weight="balanced", random_state=42)),
     ])
+    estimators = [
+        ("svm", svm_pipe()),
+        ("mlp", mlp_pipe()),
+        ("hgb", hgb_pipe()),
+    ]
+    weights = [2.5, 1.4, 1.5]
+
     ensemble_pipe = lambda: VotingClassifier(
-        estimators=[
-            ("svm", svm_pipe()),
-            ("mlp", mlp_pipe()),
-            ("hgb", hgb_pipe()),
-        ],
+        estimators=estimators,
         voting="soft",
-        weights=[2.0, 1.5, 1.2],
+        weights=weights,
     )
     return {
         "LogisticRegression_5C": lr_pipe,
@@ -283,15 +303,20 @@ def _evaluate_split(model, X_eval, y_eval, title):
 
 def train_and_evaluate():
     rng = np.random.default_rng(42)
-    sinhala_items, ravdess_items = load_corpora()
-    print(f"Loaded manifest: Sinhala={len(sinhala_items)}, RAVDESS(5-class)={len(ravdess_items)}")
-    all_items = sinhala_items + ravdess_items
+    sinhala_items, sinhala_multi_items, ravdess_items = load_corpora()
+    print(
+        f"Loaded manifest: Sinhala(jithara)={len(sinhala_items)}, "
+        f"Sinhala(MultiSpeaker)={len(sinhala_multi_items)}, RAVDESS(5-class)={len(ravdess_items)}"
+    )
+    all_items = sinhala_items + sinhala_multi_items + ravdess_items
 
     X, y, corpus, splits, aug_map, skipped = extract_all(all_items, rng, augment_train=True)
     print(f"Extracted {X.shape[1]}-dim acoustic vectors for {len(X)} usable clips (skipped={skipped}).")
 
     train_mask = splits == "train"
-    si_test_mask = (splits == "test") & (corpus == "sinhala")
+    si_jithara_test_mask = (splits == "test") & (corpus == "sinhala")
+    si_multi_test_mask = (splits == "test") & (corpus == "sinhala_multi")
+    si_test_mask = si_jithara_test_mask | si_multi_test_mask
     rav_test_mask = (splits == "test") & (corpus == "ravdess")
 
     train_indices = np.where(train_mask)[0]
@@ -310,7 +335,7 @@ def train_and_evaluate():
     for name, builder in candidates.items():
         si_accs, si_f1s, all_accs, all_f1s = [], [], [], []
         for tr_pos, val_pos in skf.split(X_tr_clean, strat_key):
-            si_tr_mask = c_tr_clean[tr_pos] == "sinhala"
+            si_tr_mask = (c_tr_clean[tr_pos] == "sinhala") | (c_tr_clean[tr_pos] == "sinhala_multi")
             X_fold_list = [X_tr_clean[tr_pos], X_tr_clean[tr_pos][si_tr_mask]]
             y_fold_list = [y_tr_clean[tr_pos], y_tr_clean[tr_pos][si_tr_mask]]
 
@@ -336,7 +361,7 @@ def train_and_evaluate():
             all_accs.append(accuracy_score(y_tr_clean[val_pos], val_preds))
             all_f1s.append(f1_score(y_tr_clean[val_pos], val_preds, average="macro"))
 
-            si_val_m = c_tr_clean[val_pos] == "sinhala"
+            si_val_m = (c_tr_clean[val_pos] == "sinhala") | (c_tr_clean[val_pos] == "sinhala_multi")
             if np.any(si_val_m):
                 si_accs.append(accuracy_score(y_tr_clean[val_pos][si_val_m], val_preds[si_val_m]))
                 si_f1s.append(f1_score(y_tr_clean[val_pos][si_val_m], val_preds[si_val_m], average="macro"))
@@ -357,12 +382,12 @@ def train_and_evaluate():
             flush=True,
         )
         # Prioritize Sinhala Macro-F1 while preserving cross-speaker accuracy
-        selection_score = 0.65 * mean_si_f1 + 0.35 * mean_all_f1
+        selection_score = 0.70 * mean_si_f1 + 0.30 * mean_all_f1
         if selection_score > best_score:
             best_score = selection_score
             best_name = name
 
-    # Final training on full train split (Sinhala 80% 2x + RAVDESS Actors 01-20 + train augmentations)
+    # Final training on full train split (Sinhala corpora 2x + RAVDESS Actors 01-20 + train augmentations)
     aug_all_vecs, aug_all_lbls = [], []
     for p, orig_idx in enumerate(train_indices):
         if int(orig_idx) in aug_map:
@@ -370,7 +395,7 @@ def train_and_evaluate():
                 aug_all_vecs.append(v)
                 aug_all_lbls.append(y_tr_clean[p])
 
-    si_final_mask = c_tr_clean == "sinhala"
+    si_final_mask = (c_tr_clean == "sinhala") | (c_tr_clean == "sinhala_multi")
     X_final_list = [X_tr_clean, X_tr_clean[si_final_mask]]
     y_final_list = [y_tr_clean, y_tr_clean[si_final_mask]]
     if aug_all_vecs:
@@ -384,7 +409,9 @@ def train_and_evaluate():
     final_model.fit(X_final, y_final)
 
     print(f"\n>>> Selected Best Model: {best_name} (clean train={len(X_tr_clean)}, with elder/mic augs={len(X_final)})")
-    si_test_res = _evaluate_split(final_model, X[si_test_mask], y[si_test_mask], "Held-Out Real Sinhala Test Set")
+    si_test_res = _evaluate_split(final_model, X[si_test_mask], y[si_test_mask], "Held-Out Combined Sinhala Test Set (Jithara + Multi-Speaker Unseen Sentences/Elders)")
+    si_jithara_res = _evaluate_split(final_model, X[si_jithara_test_mask], y[si_jithara_test_mask], "Held-Out Jithara Sinhala Test Set") if np.any(si_jithara_test_mask) else None
+    si_multi_res = _evaluate_split(final_model, X[si_multi_test_mask], y[si_multi_test_mask], "Held-Out Multi-Speaker Sinhala Test Set (Unseen Sentences & Elders)") if np.any(si_multi_test_mask) else None
     rav_test_res = _evaluate_split(final_model, X[rav_test_mask], y[rav_test_mask], "Held-Out Unseen Speakers RAVDESS 5-Class Test Set (Actors 21-24)")
 
     os.makedirs(MODELS_DIR, exist_ok=True)
@@ -395,10 +422,12 @@ def train_and_evaluate():
         "classes": list(final_model.classes_),
         "cv_comparison": cv_results,
         "sinhala_held_out_metrics": si_test_res,
+        "sinhala_jithara_held_out_metrics": si_jithara_res,
+        "sinhala_multispeaker_held_out_metrics": si_multi_res,
         "ravdess_unseen_speaker_metrics": rav_test_res,
         "dataset_info": {
-            "name": "Carevora Bilingual Sinhala + RAVDESS 5-Class Real-Audio Corpus",
-            "sinhala_source": "jithara/sinhala-emotional-tts-dataset (cc-by-4.0, 499 WAVs, 5 emotions, 1 speaker)",
+            "name": "Carevora Multi-Speaker Sinhala + RAVDESS 5-Class Real-Audio Corpus",
+            "sinhala_source": "jithara/sinhala-emotional-tts-dataset (499 WAVs, 1 speaker) + Carevora Multi-Speaker Sinhala Emotional Corpus (540 WAVs across Sameera Male, Thilini Female, Elder & Mic personas)",
             "english_multi_speaker_source": "RAVDESS Audio Speech Actors 01-24 (1,056 WAVs in matching 5 classes, 24 speakers)",
             "waveform_augmentations_train_only": "Elder pitch/rate shift (0.85-0.93x), vocal tremor modulation, laptop mic gain/noise",
             "synthetic_pca_mixed": False,
@@ -407,19 +436,21 @@ def train_and_evaluate():
             "augmented_total_train_samples": int(len(X_final)),
         },
         "clinical_disclaimer": (
-            "Trained on real Sinhala emotional audio (`jithara`, 1 speaker) + 24-speaker RAVDESS speech with "
-            "training-only elderly/mic acoustic augmentations (`ANG, FEA, HAP, NEU, SAD`). "
-            "Supportive emotional wellness indicator only; clinical validation on real Sri Lankan elderly residents (60+) is still recommended."
+            "Trained on Multi-Speaker Sinhala emotional speech (Sameera Male + Thilini Female + Elder/Mic + Jithara) "
+            "+ 24-speaker RAVDESS speech (`ANG, FEA, HAP, NEU, SAD`). "
+            "Supportive emotional wellness indicator only; not a clinical diagnosis."
         ),
     }
     joblib.dump(payload, MODEL_SAVE_PATH)
 
     metrics_out = {
-        "model_name": "Carevora Sinhala + RAVDESS 5-Class Voice Emotion Classifier",
+        "model_name": "Carevora Multi-Speaker Sinhala + RAVDESS 5-Class Voice Emotion Classifier",
         "selected_algorithm": best_name,
         "classes": list(final_model.classes_),
         "cv_comparison": cv_results,
         "sinhala_held_out_metrics": si_test_res,
+        "sinhala_jithara_held_out_metrics": si_jithara_res,
+        "sinhala_multispeaker_held_out_metrics": si_multi_res,
         "ravdess_unseen_speaker_metrics": rav_test_res,
         "dataset_info": payload["dataset_info"],
     }

@@ -302,10 +302,11 @@ async def enroll_voice(file: UploadFile = File(...)):
 async def analyze_audio(
     file: UploadFile = File(...),
     speaker_profile: Optional[str] = Form(None),
+    spoken_text: Optional[str] = Form(None),
 ):
     """
     Endpoint for acoustic speech feature extraction from recorded audio file/bytes.
-    Supports optional enrolled `speaker_profile` JSON to isolate the elder's voice.
+    Supports optional enrolled `speaker_profile` JSON and live `spoken_text` transcript fusion.
     """
     contents = await file.read()
     parsed_profile = None
@@ -325,6 +326,7 @@ async def analyze_audio(
         analyze_vocal_affect,
         audio_bytes=contents,
         speaker_profile=parsed_profile,
+        spoken_text=spoken_text,
     )
     return {
         "success": True,
@@ -369,7 +371,11 @@ def analyze_audio_json(req: VocalCuesRequest):
     if req.audio_wav_base64:
         try:
             decoded_bytes = base64.b64decode(req.audio_wav_base64, validate=True)
-            res = analyze_vocal_affect(audio_bytes=decoded_bytes, speaker_profile=req.speaker_profile)
+            res = analyze_vocal_affect(
+                audio_bytes=decoded_bytes,
+                speaker_profile=req.speaker_profile,
+                spoken_text=req.spoken_text,
+            )
             return {
                 "success": True,
                 "analysis": res,
@@ -386,6 +392,7 @@ def analyze_audio_json(req: VocalCuesRequest):
             acoustic_features=req.acoustic_features,
             features=req.features,
             speaker_profile=req.speaker_profile,
+            spoken_text=req.spoken_text,
         )
         return {
             "success": True,
