@@ -188,7 +188,8 @@ def _postprocess_emotion_acoustics(samples: np.ndarray, emotion: str, sr: int = 
     elif emotion == "sad":
         y = y * 0.72
     elif emotion == "anger":
-        y = np.tanh(y * 1.45) * 0.90
+        # Keep natural firm vocal dynamics without synthetic harmonic clipping
+        y = y * 1.15
     return np.clip(y, -1.0, 1.0)
 
 
