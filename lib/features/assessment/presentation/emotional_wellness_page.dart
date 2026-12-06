@@ -8139,21 +8139,44 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                         spacing: 10,
                                         runSpacing: 10,
                                         children: [
-                                          TextButton(
+                                          OutlinedButton.icon(
                                             onPressed: _isSubmittingAssessment
                                                 ? null
                                                 : () {
                                                     caregiverCountdownTimer
                                                         ?.cancel();
+                                                    final router =
+                                                        GoRouter.of(context);
                                                     Navigator.pop(context);
+                                                    router.go(
+                                                        '/dashboard/elder-home');
                                                   },
-                                            child: Text(
-                                              isSi
-                                                  ? 'පිළිතුරු නැවත බලන්න'
-                                                  : 'Review Answers',
+                                            icon: const Icon(
+                                              LucideIcons.home,
+                                              size: 16,
+                                              color: AppColors.primaryDeep,
+                                            ),
+                                            label: Text(
+                                              isSi ? 'මුල් පිටුවට' : 'Home Page',
                                               style: const TextStyle(
+                                                fontSize: 13.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppColors.primaryDeep,
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              side: const BorderSide(
+                                                color: AppColors.lilac,
+                                                width: 1.5,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 16,
+                                                vertical: 12,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
                                               ),
                                             ),
                                           ),
