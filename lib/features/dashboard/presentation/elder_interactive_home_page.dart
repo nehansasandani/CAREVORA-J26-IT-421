@@ -1324,26 +1324,26 @@ class _ElderInteractiveHomePageState
               ? (isSinhala
                   ? 'සම්පූර්ණයි (${_nextSlotInfo(memorySlot, true)}) ✓'
                   : 'Completed (${_nextSlotInfo(memorySlot, false)}) ✓')
-              : (isSinhala ? 'මතක ක්‍රීඩා වෙත යන්න' : 'Play Memory Games'),
+              : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Memory Session'),
           onPrimaryTap: () {
             if (_isSlotDone('memory', memorySlot)) {
               _showSessionAlreadyCompletedDialog(
                 context: context,
                 activityTitle:
-                    isSinhala ? 'මනස පරීක්ෂණ ක්‍රීඩා' : 'Memory Games',
+                    isSinhala ? 'මතක පරීක්ෂාව' : 'Memory Assessment',
                 slot: memorySlot,
                 isSinhala: isSinhala,
-                onContinueAnyway: () => context.go('/dashboard/memory-games'),
+                onContinueAnyway: () => context.go('/dashboard/cognitive/session'),
               );
             } else {
               _markSessionCompleted('memory', memorySlot);
               _speak(
                 isSinhala
-                    ? 'මතක ක්‍රීඩා පිටුව වෙත යමු.'
-                    : 'Opening memory games world.',
+                    ? 'මතක පරීක්ෂාව වෙත පිවිසෙමු.'
+                    : 'Opening memory assessment.',
                 isSinhala: isSinhala,
               );
-              context.go('/dashboard/memory-games');
+              context.go('/dashboard/cognitive/session');
             }
           },
           secondaryActionText:

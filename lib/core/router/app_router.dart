@@ -21,6 +21,8 @@ import '../../features/assessment/presentation/emotional_wellness_page.dart';
 import '../../features/assessment/presentation/behaviour_patterns_page.dart';
 import '../../features/assessment/presentation/ai_behaviour_analysis_page.dart';
 import '../../features/assessment/presentation/caregiver_social_audit_dashboard_page.dart';
+import '../../features/assessment/presentation/caregiver_recommendations_page.dart';
+import '../../features/assessment/presentation/elder_recommendations_page.dart';
 import '../../features/assessment/presentation/resident_social_audit_detail_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../../features/metabolic/presentation/metabolic_health_page.dart';
@@ -70,6 +72,12 @@ class AppRouter {
       }
       if (state.uri.toString().contains('dana-bookings')) {
         return const DashboardShell(child: DanaManagementPage());
+      }
+      if (state.uri.toString().contains('elder-recommendations')) {
+        return const DashboardShell(child: ElderRecommendationsPage());
+      }
+      if (state.uri.toString().contains('recommendations')) {
+        return const DashboardShell(child: CaregiverRecommendationsPage());
       }
       return Scaffold(
         body: Center(
@@ -190,6 +198,17 @@ class AppRouter {
                 initialDomain: domain,
               );
             },
+          ),
+          GoRoute(
+            path: '/dashboard/recommendations',
+            builder: (context, state) {
+              final resId = state.uri.queryParameters['residentId'];
+              return CaregiverRecommendationsPage(initialResidentId: resId);
+            },
+          ),
+          GoRoute(
+            path: '/dashboard/elder-recommendations',
+            builder: (context, state) => const ElderRecommendationsPage(),
           ),
           GoRoute(
             path: '/dashboard/doctor',

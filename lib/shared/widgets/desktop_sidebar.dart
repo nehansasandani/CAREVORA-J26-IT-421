@@ -91,6 +91,12 @@ class DesktopSidebar extends ConsumerWidget {
                   ),
                   _buildNavItem(
                     context,
+                    icon: LucideIcons.sparkles,
+                    label: strings.isSinhala ? 'නිර්දේශ' : 'Recommendations',
+                    route: '/dashboard/elder-recommendations',
+                  ),
+                  _buildNavItem(
+                    context,
                     icon: LucideIcons.activity,
                     label: strings.isSinhala ? 'සෞඛ්‍ය තොරතුරු' : strings.metabolicHealth,
                     route: '/dashboard/metabolic',
@@ -168,6 +174,12 @@ class DesktopSidebar extends ConsumerWidget {
                     icon: LucideIcons.clipboardList,
                     label: strings.isSinhala ? 'සත්කාර සැලසුම්' : strings.carePlans,
                     route: '/dashboard/care-plans',
+                  ),
+                  _buildNavItem(
+                    context,
+                    icon: LucideIcons.sparkles,
+                    label: strings.isSinhala ? 'නිර්දේශ (Recommendations)' : 'Recommendations',
+                    route: '/dashboard/recommendations',
                   ),
                   _buildNavItem(
                     context,
