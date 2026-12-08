@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../core/localization/app_language.dart';
+import '../../../core/localization/sinhala_name_transliterator.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../assessment/application/cognitive_assessment_service.dart';
@@ -140,6 +144,19 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
   bool _submitting = false;
   String? _error;
 
+  // Facility-wide metabolic analytics snapshot (for the Analytics Dashboard section).
+  final Map<int, MetabolicAssessmentRecord?> _facilityLatest = {};
+  final Map<int, double?> _facilityHealthScores = {};
+  bool _loadingDashboard = false;
+  DateTime? _dashboardUpdatedAt;
+
+  static const Color _metaTeal = Color(0xFF0D9488);
+  static const Color _metaGood = Color(0xFF10B981);
+  static const Color _metaWatch = Color(0xFFF59E0B);
+  static const Color _metaHigh = Color(0xFFEF4444);
+  static const Color _metaIndigo = Color(0xFF4F46E5);
+  static const Color _metaViolet = Color(0xFF7C3AED);
+
   String? get _token => ref.read(authProvider).state.token;
   bool get _isElder => ref.read(authProvider).state.role == UserRole.elder;
 
@@ -194,9 +211,82 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
         _error = 'No residents are available for your account.';
       }
     });
+    _loadFacilityDashboard();
     if (selected != null) {
       await _selectResident(selected, startNew: widget.startNew);
     }
+  }
+
+  static double? _scoreForRecord(MetabolicAssessmentRecord? rec) {
+    if (rec == null) return null;
+    final probs = rec.outcomes
+        .where((o) => o.isOk && o.probability != null)
+        .map((o) => o.probability!.clamp(0.0, 1.0))
+        .toList();
+    if (probs.isEmpty) return null;
+    final avgRisk = probs.reduce((a, b) => a + b) / probs.length;
+    return ((1.0 - avgRisk) * 100.0).clamp(0.0, 100.0);
+  }
+
+  static double? _sevenDayOrLatestScore(List<MetabolicAssessmentRecord> items) {
+    if (items.isEmpty) return null;
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    final recentScores = <double>[];
+    for (final rec in items) {
+      final ts = rec.createdAt?.toLocal();
+      final s = _scoreForRecord(rec);
+      if (ts != null && s != null && !ts.isBefore(cutoff)) {
+        recentScores.add(s);
+      }
+    }
+    if (recentScores.isNotEmpty) {
+      return recentScores.reduce((a, b) => a + b) / recentScores.length;
+    }
+    return _scoreForRecord(items.first);
+  }
+
+  static String? _worstTierForRecord(MetabolicAssessmentRecord? rec) {
+    if (rec == null) return null;
+    final tiers = rec.outcomes
+        .where((o) => o.isOk && o.riskTier != null)
+        .map((o) => o.riskTier!.toLowerCase())
+        .toList();
+    if (tiers.isEmpty) return null;
+    if (tiers.any((t) => t == 'high')) return 'high';
+    if (tiers.any((t) => t == 'watch' || t == 'moderate')) return 'watch';
+    return 'low';
+  }
+
+  Future<void> _loadFacilityDashboard() async {
+    if (_residents.isEmpty) return;
+    if (mounted) setState(() => _loadingDashboard = true);
+    final token = _token;
+    final results = await Future.wait(
+      _residents.map((r) async {
+        try {
+          final page = await MetabolicRiskService.fetchHistoryPage(
+            residentId: r.id,
+            page: 0,
+            size: 20,
+            token: token,
+          );
+          final latest = page.items.isNotEmpty ? page.items.first : null;
+          final score = _sevenDayOrLatestScore(page.items);
+          return (id: r.id, latest: latest, score: score);
+        } catch (_) {
+          return (id: r.id, latest: null, score: null);
+        }
+      }),
+    );
+    if (!mounted) return;
+    setState(() {
+      for (final item in results) {
+        _facilityLatest[item.id] = item.latest;
+        _facilityHealthScores[item.id] = item.score;
+      }
+      _loadingDashboard = false;
+      _dashboardUpdatedAt = DateTime.now();
+    });
   }
 
   Future<void> _selectResident(int id, {bool startNew = false}) async {
@@ -400,8 +490,11 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
       setState(() {
         _shown = record;
         _totalScreenings += 1;
+        _facilityLatest[id] = record;
+        _facilityHealthScores[id] ??= _scoreForRecord(record);
       });
       _loadTrend(record);
+      _loadFacilityDashboard();
       if (_showHistory) _loadHistoryPage(0);
     } on MetabolicApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -414,14 +507,25 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isSi = ref.watch(languageProvider).isSinhala;
     return SingleChildScrollView(
       controller: _scroll,
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _header(),
-          const SizedBox(height: 16),
+          _buildHeroBanner(isSi),
+          const SizedBox(height: 18),
+          if (!_loadingResidents && _residents.isNotEmpty) ...[
+            _buildMetabolicKpiRow(isSi),
+            const SizedBox(height: 22),
+            if (!_isElder) ...[
+              _buildMetabolicChartsRow(isSi),
+              const SizedBox(height: 24),
+            ],
+          ],
+          _buildScreeningSectionHeader(isSi),
+          const SizedBox(height: 14),
           _disclaimerBanner(),
           if (_error != null) ...[
             const SizedBox(height: 12),
@@ -455,7 +559,1040 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
     );
   }
 
-  Widget _header() {
+  String _residentDisplayName(CognitiveResidentProfile r, bool isSi) {
+    final raw = r.name.trim().isEmpty ? 'Resident #${r.id}' : r.name.trim();
+    if (!isSi) return raw;
+    return SinhalaNameTransliterator.toSinhala(raw);
+  }
+
+  String _residentShortName(CognitiveResidentProfile r, bool isSi) {
+    final name = _residentDisplayName(r, isSi);
+    final first = name.split(RegExp(r'\s+')).first;
+    return first.length > 10 ? '${first.substring(0, 9)}…' : first;
+  }
+
+  ({int low, int watch, int high, int checked, double? avgHealth}) _outcomeStats(String key) {
+    int low = 0, watch = 0, high = 0, checked = 0;
+    double probSum = 0;
+    int probCount = 0;
+    for (final r in _residents) {
+      final rec = _facilityLatest[r.id];
+      if (rec == null) continue;
+      final o = rec.outcomes.where((x) => x.key == key && x.isOk).firstOrNull;
+      if (o == null) continue;
+      checked++;
+      final tier = (o.riskTier ?? '').toLowerCase();
+      if (tier == 'high') {
+        high++;
+      } else if (tier == 'watch' || tier == 'moderate') {
+        watch++;
+      } else {
+        low++;
+      }
+      if (o.probability != null) {
+        probSum += o.probability!.clamp(0.0, 1.0);
+        probCount++;
+      }
+    }
+    final avgHealth = probCount == 0
+        ? null
+        : ((1.0 - (probSum / probCount)) * 100.0).clamp(0.0, 100.0);
+    return (low: low, watch: watch, high: high, checked: checked, avgHealth: avgHealth);
+  }
+
+  ({int low, int watch, int high, int unscreened}) _facilityRiskSummary() {
+    int low = 0, watch = 0, high = 0, unscreened = 0;
+    for (final r in _residents) {
+      final tier = _worstTierForRecord(_facilityLatest[r.id]);
+      if (tier == 'high') {
+        high++;
+      } else if (tier == 'watch') {
+        watch++;
+      } else if (tier == 'low') {
+        low++;
+      } else {
+        unscreened++;
+      }
+    }
+    return (low: low, watch: watch, high: high, unscreened: unscreened);
+  }
+
+  double? get _facilityAvgMetabolicHealth {
+    final vals = _residents
+        .map((r) => _facilityHealthScores[r.id])
+        .whereType<double>()
+        .toList();
+    if (vals.isEmpty) return null;
+    return vals.reduce((a, b) => a + b) / vals.length;
+  }
+
+  Widget _buildHeroBanner(bool isSi) {
+    final updated = _dashboardUpdatedAt;
+    final updatedLabel = updated == null
+        ? '--:--'
+        : '${updated.hour.toString().padLeft(2, '0')}:${updated.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [_metaIndigo, _metaViolet, _metaTeal],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _metaIndigo.withValues(alpha: 0.24),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 780;
+          final badgeAndTitle = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.sparkles, size: 13, color: Colors.white),
+                        const SizedBox(width: 5),
+                        Text(
+                          isSi
+                              ? 'ශරීර සෞඛ්‍ය පුවරුව • Serene Valley'
+                              : 'METABOLIC HEALTH • Serene Valley Senior Living',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF5EEAD4),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          isSi ? 'යාවත්කාලීන $updatedLabel' : 'Updated $updatedLabel',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                    ),
+                    child: const Icon(LucideIcons.activity, size: 24, color: Colors.white),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isSi ? 'ශරීර සෞඛ්‍ය විශ්ලේෂණ පුවරුව' : 'Metabolic Health Dashboard',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          isSi
+                              ? 'නේවාසිකයින්ගේ දියවැඩියාව, හෘද රෝග සහ අක්මා සෞඛ්‍ය දත්ත හා පරීක්ෂණ එකම තැනකින් බලන්න.'
+                              : 'Overview of Diabetes, Heart Disease & Fatty Liver risk scores and screenings for all residents.',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.88),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+
+          final actions = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.users, size: 14, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Text(
+                      isSi ? 'නේවාසිකයින් ${_residents.length}' : '${_residents.length} Residents',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Material(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  onTap: _loadingDashboard ? null : _loadFacilityDashboard,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_loadingDashboard)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        else
+                          const Icon(LucideIcons.refreshCw, size: 14, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(
+                          isSi ? 'නැවුම් කරන්න' : 'Refresh',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+
+          if (isWide) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: badgeAndTitle),
+                const SizedBox(width: 16),
+                actions,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              badgeAndTitle,
+              const SizedBox(height: 14),
+              actions,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMetabolicKpiRow(bool isSi) {
+    final dm = _outcomeStats('diabetes');
+    final cvd = _outcomeStats('cvd');
+    final fl = _outcomeStats('fatty_liver');
+
+    final overallCard = _buildOverallMetabolicRingCard(isSi);
+    final dmCard = _buildConditionKpiCard(
+      isSi: isSi,
+      title: isSi ? 'දියවැඩියා අවදානම' : 'Diabetes Health',
+      icon: LucideIcons.activity,
+      accent: _metaTeal,
+      stats: dm,
+    );
+    final cvdCard = _buildConditionKpiCard(
+      isSi: isSi,
+      title: isSi ? 'හෘද සෞඛ්‍යය' : 'Heart Health',
+      icon: LucideIcons.heartPulse,
+      accent: _metaIndigo,
+      stats: cvd,
+    );
+    final flCard = _buildConditionKpiCard(
+      isSi: isSi,
+      title: isSi ? 'අක්මා සෞඛ්‍යය' : 'Fatty Liver Health',
+      icon: LucideIcons.leaf,
+      accent: _metaGood,
+      stats: fl,
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 1040) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: overallCard),
+                const SizedBox(width: 14),
+                Expanded(child: dmCard),
+                const SizedBox(width: 14),
+                Expanded(child: cvdCard),
+                const SizedBox(width: 14),
+                Expanded(child: flCard),
+              ],
+            ),
+          );
+        }
+        if (constraints.maxWidth >= 600) {
+          return Column(
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: overallCard),
+                    const SizedBox(width: 14),
+                    Expanded(child: dmCard),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: cvdCard),
+                    const SizedBox(width: 14),
+                    Expanded(child: flCard),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            overallCard,
+            const SizedBox(height: 12),
+            dmCard,
+            const SizedBox(height: 12),
+            cvdCard,
+            const SizedBox(height: 12),
+            flCard,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildOverallMetabolicRingCard(bool isSi) {
+    final avg = _facilityAvgMetabolicHealth;
+    final checkedCount = _residents.where((r) => _facilityLatest[r.id] != null).length;
+    final Color ringColor;
+    final String statusText;
+    final Color statusBg;
+
+    if (avg == null) {
+      ringColor = const Color(0xFF94A3B8);
+      statusText = isSi ? 'දත්ත නැත' : 'No Data';
+      statusBg = const Color(0xFFF1F5F9);
+    } else if (avg >= 70) {
+      ringColor = _metaTeal;
+      statusText = isSi ? 'හොඳ තත්ත්වයකි' : 'Doing Well';
+      statusBg = const Color(0xFFCCFBF1);
+    } else if (avg >= 50) {
+      ringColor = _metaWatch;
+      statusText = isSi ? 'අවධානය යොමු කරන්න' : 'Needs Watch';
+      statusBg = const Color(0xFFFEF3C7);
+    } else {
+      ringColor = _metaHigh;
+      statusText = isSi ? 'ඉහළ අවදානම්' : 'High Risk';
+      statusBg = const Color(0xFFFEE2E2);
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _metaTeal.withValues(alpha: 0.35), width: 1.3),
+        boxShadow: [
+          BoxShadow(
+            color: _metaTeal.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 58,
+            height: 58,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: CircularProgressIndicator(
+                    value: avg == null ? 0 : (avg / 100.0).clamp(0.0, 1.0),
+                    strokeWidth: 6.5,
+                    backgroundColor: const Color(0xFFE2E8F0),
+                    valueColor: AlwaysStoppedAnimation<Color>(ringColor),
+                  ),
+                ),
+                Text(
+                  avg == null ? '--' : '${avg.round()}%',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: avg == null ? const Color(0xFF64748B) : const Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  isSi ? 'සමස්ත ශරීර සෞඛ්‍යය' : 'Overall Metabolic Score',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: statusBg,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    statusText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: ringColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isSi
+                      ? 'පරීක්ෂා කළා: ${_residents.length} න් $checkedCount'
+                      : 'Checked: $checkedCount of ${_residents.length}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConditionKpiCard({
+    required bool isSi,
+    required String title,
+    required IconData icon,
+    required Color accent,
+    required ({int low, int watch, int high, int checked, double? avgHealth}) stats,
+  }) {
+    final score = stats.avgHealth;
+    final barColor = score == null
+        ? const Color(0xFFCBD5E1)
+        : (score >= 70 ? accent : (score >= 50 ? _metaWatch : _metaHigh));
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 17, color: accent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                    Text(
+                      isSi
+                          ? 'පරීක්ෂා: ${_residents.length} න් ${stats.checked}'
+                          : 'Checked: ${stats.checked} of ${_residents.length}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    score == null ? '--' : '${score.toStringAsFixed(1)}%',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: score == null ? const Color(0xFF94A3B8) : accent,
+                    ),
+                  ),
+                  Text(
+                    isSi ? 'සෞඛ්‍ය ලකුණු' : 'Health Score',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF94A3B8),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: score == null ? 0 : (score / 100.0).clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: const Color(0xFFE2E8F0),
+              valueColor: AlwaysStoppedAnimation<Color>(barColor),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            children: [
+              _miniCountDot(isSi ? 'හොඳ' : 'Low', stats.low, _metaGood),
+              _miniCountDot(isSi ? 'අවධාන' : 'Watch', stats.watch, _metaWatch),
+              _miniCountDot(isSi ? 'ඉහළ' : 'High', stats.high, _metaHigh),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniCountDot(String label, int count, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$label: $count',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF475569),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetabolicChartsRow(bool isSi) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 900) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 6, child: _buildMetabolicBarChartCard(isSi)),
+                const SizedBox(width: 16),
+                Expanded(flex: 4, child: _buildMetabolicDonutCard(isSi)),
+              ],
+            ),
+          );
+        }
+        return Column(
+          children: [
+            _buildMetabolicBarChartCard(isSi),
+            const SizedBox(height: 16),
+            _buildMetabolicDonutCard(isSi),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMetabolicBarChartCard(bool isSi) {
+    final chartRows = _residents;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isSi
+                        ? 'නේවාසිකයින්ගේ ශරීර සෞඛ්‍ය ලකුණු (%)'
+                        : 'Metabolic Scores by Resident (%)',
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isSi
+                        ? 'අවසන් දින 7 සාමාන්‍ය ශරීර සෞඛ්‍ය ලකුණු (තේරීමට තීරුවක් මත ක්ලික් කරන්න)'
+                        : 'Last 7-day average metabolic health index (click a bar to inspect resident)',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+              _miniCountDot(isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic', _residents.where((r) => _facilityHealthScores[r.id] != null).length, _metaTeal),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 250,
+            child: chartRows.isEmpty
+                ? Center(
+                    child: Text(
+                      isSi ? 'නේවාසික දත්ත නොමැත.' : 'No resident data available.',
+                      style: const TextStyle(color: Color(0xFF64748B)),
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, c) {
+                      final minChartWidth = math.max(c.maxWidth, chartRows.length * 64.0);
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: minChartWidth,
+                          height: 250,
+                          child: BarChart(
+                            BarChartData(
+                              maxY: 100,
+                              minY: 0,
+                              alignment: BarChartAlignment.spaceAround,
+                              groupsSpace: 14,
+                              barTouchData: BarTouchData(
+                                enabled: true,
+                                touchCallback: (event, response) {
+                                  if (event is FlTapUpEvent && response?.spot != null) {
+                                    final idx = response!.spot!.touchedBarGroupIndex;
+                                    if (idx >= 0 && idx < chartRows.length) {
+                                      final tappedId = chartRows[idx].id;
+                                      if (tappedId != _residentId && !_submitting) {
+                                        _selectResident(tappedId);
+                                      }
+                                    }
+                                  }
+                                },
+                                touchTooltipData: BarTouchTooltipData(
+                                  getTooltipColor: (_) => const Color(0xFF0F172A),
+                                  tooltipBorderRadius: BorderRadius.circular(10),
+                                  getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                                    final r = chartRows[group.x.toInt()];
+                                    final score = _facilityHealthScores[r.id];
+                                    final tier = _worstTierForRecord(_facilityLatest[r.id]);
+                                    final tierLabel = tier == 'high'
+                                        ? (isSi ? 'ඉහළ අවදානම්' : 'High Risk')
+                                        : tier == 'watch'
+                                            ? (isSi ? 'අවධානය' : 'Watch')
+                                            : tier == 'low'
+                                                ? (isSi ? 'හොඳයි' : 'Low Risk')
+                                                : (isSi ? 'පරීක්ෂා නැත' : 'Not Checked');
+                                    return BarTooltipItem(
+                                      '${_residentDisplayName(r, isSi)}\n'
+                                      '${isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic'}: '
+                                      '${score != null ? '${score.toStringAsFixed(0)}%' : '--'} ($tierLabel)',
+                                      const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              gridData: FlGridData(
+                                show: true,
+                                drawVerticalLine: false,
+                                horizontalInterval: 25,
+                                getDrawingHorizontalLine: (v) => FlLine(
+                                  color: const Color(0xFFE2E8F0),
+                                  strokeWidth: 1,
+                                  dashArray: [4, 4],
+                                ),
+                              ),
+                              borderData: FlBorderData(show: false),
+                              titlesData: FlTitlesData(
+                                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                leftTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 38,
+                                    interval: 25,
+                                    getTitlesWidget: (val, meta) => Text(
+                                      '${val.toInt()}%',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 32,
+                                    getTitlesWidget: (val, meta) {
+                                      final idx = val.toInt();
+                                      if (idx < 0 || idx >= chartRows.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final isSelected = chartRows[idx].id == _residentId;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          _residentShortName(chartRows[idx], isSi),
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                                            color: isSelected ? _metaIndigo : const Color(0xFF334155),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              barGroups: List.generate(chartRows.length, (i) {
+                                final r = chartRows[i];
+                                final score = _facilityHealthScores[r.id];
+                                final rodColor = score == null
+                                    ? const Color(0xFFCBD5E1)
+                                    : (score >= 70
+                                        ? _metaTeal
+                                        : (score >= 50 ? _metaWatch : _metaHigh));
+                                return BarChartGroupData(
+                                  x: i,
+                                  barRods: [
+                                    BarChartRodData(
+                                      toY: score ?? 0,
+                                      color: rodColor,
+                                      width: 22,
+                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+                                      backDrawRodData: BackgroundBarChartRodData(
+                                        show: true,
+                                        toY: 100,
+                                        color: _metaTeal.withValues(alpha: 0.08),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetabolicDonutCard(bool isSi) {
+    final stats = _facilityRiskSummary();
+    final total = _residents.length;
+    final hasAny = total > 0;
+
+    final sections = <PieChartSectionData>[
+      if (stats.low > 0)
+        PieChartSectionData(
+          value: stats.low.toDouble(),
+          color: _metaGood,
+          radius: 22,
+          title: '${stats.low}',
+          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+        ),
+      if (stats.watch > 0)
+        PieChartSectionData(
+          value: stats.watch.toDouble(),
+          color: _metaWatch,
+          radius: 22,
+          title: '${stats.watch}',
+          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+        ),
+      if (stats.high > 0)
+        PieChartSectionData(
+          value: stats.high.toDouble(),
+          color: _metaHigh,
+          radius: 22,
+          title: '${stats.high}',
+          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+        ),
+      if (stats.unscreened > 0 || !hasAny)
+        PieChartSectionData(
+          value: hasAny ? stats.unscreened.toDouble() : 1,
+          color: const Color(0xFFCBD5E1),
+          radius: 20,
+          title: hasAny ? '${stats.unscreened}' : '0',
+          titleStyle: const TextStyle(color: Color(0xFF334155), fontSize: 11, fontWeight: FontWeight.w800),
+        ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isSi ? 'ශරීර සෞඛ්‍ය අවදානම් සාරාංශය' : 'Metabolic Risk Summary',
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            isSi
+                ? 'හොඳ තත්ත්වයේ සහ අවධානය අවශ්‍ය නේවාසිකයින් ගණන'
+                : 'How many residents are doing well or need extra care',
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: SizedBox(
+              height: 150,
+              width: 150,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  PieChart(
+                    PieChartData(
+                      sectionsSpace: 3,
+                      centerSpaceRadius: 42,
+                      sections: sections,
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$total',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      Text(
+                        isSi ? 'නේවාසිකයින්' : 'Residents',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildDonutStatChip(isSi ? 'හොඳ තත්ත්වයේ' : 'Doing Well', stats.low, _metaGood),
+              _buildDonutStatChip(isSi ? 'අවධානය අවශ්‍ය' : 'Needs Watch', stats.watch, _metaWatch),
+              _buildDonutStatChip(isSi ? 'ඉහළ අවදානම්' : 'High Risk', stats.high, _metaHigh),
+              _buildDonutStatChip(isSi ? 'පරීක්ෂා නැත' : 'Not Checked', stats.unscreened, const Color(0xFF64748B)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDonutStatChip(String label, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$label: $count',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScreeningSectionHeader(bool isSi) {
     return Wrap(
       spacing: 16,
       runSpacing: 12,
@@ -466,17 +1603,28 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
-              child: const Icon(LucideIcons.activity, color: AppColors.primary, size: 24),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(LucideIcons.stethoscope, color: AppColors.primary, size: 20),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Metabolic Health', style: AppTextStyles.h2),
+                Text(
+                  isSi ? 'නේවාසික ශරීර සෞඛ්‍ය පරීක්ෂාව' : 'Resident Screening & History',
+                  style: AppTextStyles.h3,
+                ),
                 const SizedBox(height: 2),
-                Text('Diabetes, heart disease and fatty liver risk screening', style: AppTextStyles.caption),
+                Text(
+                  isSi
+                      ? 'දියවැඩියාව, හෘද රෝග හා අක්මා අවදානම් පරීක්ෂාව සිදු කරන්න'
+                      : 'Diabetes, heart disease and fatty liver risk screening',
+                  style: AppTextStyles.caption,
+                ),
               ],
             ),
           ],
