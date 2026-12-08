@@ -1811,6 +1811,56 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     }
   }
 
+  String _localizedVoiceEmotionLabel(String raw, bool isSinhala) {
+    if (!isSinhala) return raw;
+    final lower = raw.trim().toLowerCase();
+    if (lower == 'awaiting voice') return 'හඬ බලාපොරොත්තුවෙන්';
+    if (lower == 'listening...') return 'සවන් දෙමින්...';
+    if (lower == 'listening for clear voice...') {
+      return 'පැහැදිලි හඬකට සවන් දෙමින්...';
+    }
+    if (lower == 'mic disconnected') return 'මයික්‍රොෆෝනය විසන්ධි වී ඇත';
+    if (lower.contains('permission denied') || lower.contains('unavailable')) {
+      return 'මයික්‍රොෆෝනය භාවිත කළ නොහැක';
+    }
+    if (lower.contains('insufficient') ||
+        lower.contains('no usable') ||
+        lower.contains('no audio')) {
+      return 'පැහැදිලි හඬක් නොමැත';
+    }
+    if (lower.contains('background voice')) {
+      return 'වටපිටාවේ වෙනත් හඬක් මඟහරින ලදී';
+    }
+    if (lower.contains('laughter')) {
+      return 'සතුටුයි (සිනහව හඳුනාගත්තා)';
+    }
+    if (lower.contains('quiet / low energy')) {
+      return 'දුකින් (මෘදු හඬ)';
+    }
+    if (lower.contains('happy') || lower.contains('cheerful')) return 'සතුටුයි';
+    if (lower.contains('melancholic')) return 'දුක්බර ස්වරය';
+    if (lower.contains('sad') ||
+        lower.contains('depressed') ||
+        lower.contains('crying')) {
+      return 'දුකින්';
+    }
+    if (lower.contains('fear') ||
+        lower.contains('anxious') ||
+        lower.contains('apprehensive') ||
+        lower.contains('tremulous')) {
+      return 'බිය / කලබල ගතිය';
+    }
+    if (lower.contains('angry') || lower.contains('agitated')) return 'තරහින්';
+    if (lower.contains('confus') ||
+        lower.contains('puzzled') ||
+        lower.contains('hesitant')) {
+      return 'ව්‍යාකූල ගතිය';
+    }
+    if (lower.contains('calm') || lower.contains('neutral')) return 'සන්සුන්';
+    if (lower.contains('listening')) return 'සවන් දෙමින්...';
+    return 'හඬ විශ්ලේෂණය';
+  }
+
   Color _getVoiceEmotionColor(String emotion) {
     final lower = emotion.toLowerCase();
     if (lower.contains('happy') || lower.contains('cheerful') || lower.contains('laughter')) {
@@ -12835,9 +12885,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                             color: Color(0xFF2563EB),
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'Elder Voice Emotion: ',
-                            style: TextStyle(
+                          Text(
+                            isSinhala ? 'වැඩිහිටියාගේ හඬ හැඟීම: ' : 'Elder Voice Emotion: ',
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF1E3A8A),
@@ -12845,7 +12895,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           ),
                           Expanded(
                             child: Text(
-                              '$_voiceEmotion (${(_voiceConfidence * 100).toInt()}%)',
+                              '${_localizedVoiceEmotionLabel(_voiceEmotion, isSinhala)} (${(_voiceConfidence * 100).toInt()}%)',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
@@ -12882,7 +12932,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                               child: Text(
                                 (_speakerGuardStatus ?? '').isNotEmpty
                                     ? (_speakerGuardStatus ?? '')
-                                    : 'Background voice detected / Ignored',
+                                    : (isSinhala
+                                        ? 'වටපිටාවේ වෙනත් හඬක් මඟහරින ලදී'
+                                        : 'Background voice detected / Ignored'),
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -12903,10 +12955,26 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _buildQuickSpeechChip('😊 Feeling Happy & Fine', 'I feel very happy and fine today.', isYellow: true),
-                    _buildQuickSpeechChip('😢 Feeling Sad & Lonely', 'I feel sad and alone today.', isYellow: true),
-                    _buildQuickSpeechChip('😐 Calm Baseline', 'I am calm and feeling peaceful.', isYellow: true),
-                    _buildQuickSpeechChip('😟 Anxious / Worried', 'I feel nervous and worried.', isYellow: true),
+                    _buildQuickSpeechChip(
+                      isSinhala ? '😊 සතුටින් හා සුවෙන්' : '😊 Feeling Happy & Fine',
+                      isSinhala ? 'අද මට ගොඩක් සතුටින් හා සුවෙන් දැනෙනවා.' : 'I feel very happy and fine today.',
+                      isYellow: true,
+                    ),
+                    _buildQuickSpeechChip(
+                      isSinhala ? '😢 දුකින් හා පාළුවෙන්' : '😢 Feeling Sad & Lonely',
+                      isSinhala ? 'අද මට ගොඩක් දුකයි සහ පාළුයි.' : 'I feel sad and alone today.',
+                      isYellow: true,
+                    ),
+                    _buildQuickSpeechChip(
+                      isSinhala ? '😐 සන්සුන් සාමාන්‍ය' : '😐 Calm Baseline',
+                      isSinhala ? 'මම සන්සුන්ව සාමාන්‍යයෙන් ඉන්නවා.' : 'I am calm and feeling peaceful.',
+                      isYellow: true,
+                    ),
+                    _buildQuickSpeechChip(
+                      isSinhala ? '😟 බියෙන් / කලබලයෙන්' : '😟 Anxious / Worried',
+                      isSinhala ? 'මට බයයි සහ කලබලයි.' : 'I feel nervous and worried.',
+                      isYellow: true,
+                    ),
                   ],
                 ),
               ],
@@ -13084,13 +13152,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         color: Color(0xFF2563EB),
                       ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Voice Emotion: ',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E3A8A)),
+                      Text(
+                        ref.watch(languageProvider).isSinhala ? 'හඬේ හැඟීම: ' : 'Voice Emotion: ',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E3A8A)),
                       ),
                       Expanded(
                         child: Text(
-                          '$_voiceEmotion (${(_voiceConfidence * 100).toInt()}%)',
+                          '${_localizedVoiceEmotionLabel(_voiceEmotion, ref.watch(languageProvider).isSinhala)} (${(_voiceConfidence * 100).toInt()}%)',
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.bold,
@@ -13107,10 +13175,26 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    _buildQuickSpeechChip('😊 Feeling Happy & Fine', 'I feel very happy and fine today.', isYellow: true),
-                    _buildQuickSpeechChip('😢 Feeling Sad & Lonely', 'I feel sad and alone today.', isYellow: true),
-                    _buildQuickSpeechChip('😐 Calm Baseline', 'I am calm and feeling peaceful.', isYellow: true),
-                    _buildQuickSpeechChip('😟 Anxious / Worried', 'I feel nervous and worried.', isYellow: true),
+                    _buildQuickSpeechChip(
+                      ref.watch(languageProvider).isSinhala ? '😊 සතුටින් හා සුවෙන්' : '😊 Feeling Happy & Fine',
+                      ref.watch(languageProvider).isSinhala ? 'අද මට ගොඩක් සතුටින් හා සුවෙන් දැනෙනවා.' : 'I feel very happy and fine today.',
+                      isYellow: true,
+                    ),
+                    _buildQuickSpeechChip(
+                      ref.watch(languageProvider).isSinhala ? '😢 දුකින් හා පාළුවෙන්' : '😢 Feeling Sad & Lonely',
+                      ref.watch(languageProvider).isSinhala ? 'අද මට ගොඩක් දුකයි සහ පාළුයි.' : 'I feel sad and alone today.',
+                      isYellow: true,
+                    ),
+                    _buildQuickSpeechChip(
+                      ref.watch(languageProvider).isSinhala ? '😐 සන්සුන් සාමාන්‍ය' : '😐 Calm Baseline',
+                      ref.watch(languageProvider).isSinhala ? 'මම සන්සුන්ව සාමාන්‍යයෙන් ඉන්නවා.' : 'I am calm and feeling peaceful.',
+                      isYellow: true,
+                    ),
+                    _buildQuickSpeechChip(
+                      ref.watch(languageProvider).isSinhala ? '😟 බියෙන් / කලබලයෙන්' : '😟 Anxious / Worried',
+                      ref.watch(languageProvider).isSinhala ? 'මට බයයි සහ කලබලයි.' : 'I feel nervous and worried.',
+                      isYellow: true,
+                    ),
                     _buildQuickSpeechChip('🇱🇰 ඔව් සතුටුයි', 'ඔව් අද මට සතුටින් සැනසීමක් දැනෙනවා.', isYellow: false),
                     _buildQuickSpeechChip('🇱🇰 මම දුකයි', 'මම දුකයි සහ පාළුයි.', isYellow: false),
                   ],
@@ -13533,7 +13617,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               Flexible(
                 child: Text(
                   isMicActive
-                      ? '$_voiceEmotion  ${(_voiceConfidence * 100).toInt()}%'
+                      ? '${_localizedVoiceEmotionLabel(_voiceEmotion, ref.watch(languageProvider).isSinhala)}  ${(_voiceConfidence * 100).toInt()}%'
                       : (ref.watch(languageProvider).isSinhala ? 'මයික්‍රෆෝනය ක්‍රියාවිරහිතයි  0%' : 'Mic Off  0%'),
                   textAlign: TextAlign.end,
                   maxLines: 1,
