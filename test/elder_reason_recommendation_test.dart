@@ -7,6 +7,7 @@ import 'package:carevora/features/assessment/application/elder_reason_recommenda
 import 'package:carevora/features/assessment/application/emotional_assessment_service.dart';
 import 'package:carevora/features/assessment/presentation/caregiver_recommendations_page.dart';
 import 'package:carevora/features/assessment/presentation/elder_recommendations_page.dart';
+import 'package:carevora/features/dashboard/presentation/reports_analytics_page.dart';
 
 void main() {
   setUp(() {
@@ -339,5 +340,29 @@ void main() {
     expect(find.textContaining('ආරම්භ කළ වේලාව:'), findsOneWidget);
     expect(find.textContaining('අවසන් කළ වේලාව:'), findsOneWidget);
     expect(find.textContaining('කාලය:'), findsOneWidget);
+  });
+
+  test('computeLast7DaysAverage includes only last 7 days and averages per elder',
+      () {
+    final now = DateTime(2026, 12, 8, 12, 0);
+    final entries = <({DateTime? timestamp, double? score})>[
+      (timestamp: DateTime(2026, 12, 1, 11, 59), score: 10.0), // > 7 days ago (excluded)
+      (timestamp: DateTime(2026, 12, 1, 12, 0), score: 60.0), // exact 7 days ago (included)
+      (timestamp: DateTime(2026, 12, 8, 9, 0), score: 80.0), // today (included)
+      (timestamp: null, score: 100.0), // null timestamp (excluded)
+    ];
+
+    expect(
+      computeLast7DaysAverage(entries, nowOverride: now),
+      closeTo(70.0, 0.001),
+    );
+
+    expect(
+      computeLast7DaysAverage(
+        [(timestamp: DateTime(2026, 11, 20), score: 90.0)],
+        nowOverride: now,
+      ),
+      isNull,
+    );
   });
 }

@@ -7,14 +7,50 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/sinhala_name_transliterator.dart';
 import '../../../core/services/caregiver_greeting_voice.dart';
 import '../../../shared/widgets/carevora_avatar.dart';
+import '../../assessment/application/cognitive_assessment_service.dart';
 import '../../assessment/application/emotional_assessment_service.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../metabolic/application/metabolic_risk_service.dart';
+
+/// Computes the arithmetic mean of [entries] whose timestamp falls within the
+/// last 7 days relative to [nowOverride] (or `DateTime.now()`). Returns `null`
+/// if no valid scored entries exist in that 7-day window.
+double? computeLast7DaysAverage(
+  Iterable<({DateTime? timestamp, double? score})> entries, {
+  DateTime? nowOverride,
+}) {
+  final now = nowOverride ?? DateTime.now();
+  final cutoff = now.subtract(const Duration(days: 7));
+  double sum = 0.0;
+  int count = 0;
+  for (final e in entries) {
+    final ts = e.timestamp?.toLocal();
+    final val = e.score;
+    if (ts == null || val == null) continue;
+    if (!ts.isBefore(cutoff)) {
+      sum += val;
+      count++;
+    }
+  }
+  if (count == 0) return null;
+  return sum / count;
+}
+
+double? _scoreForMetabolicRecord(MetabolicAssessmentRecord rec) {
+  final probs = rec.outcomes
+      .where((o) => o.isOk && o.probability != null)
+      .map((o) => o.probability!.clamp(0.0, 1.0))
+      .toList();
+  if (probs.isEmpty) return null;
+  final avgRisk = probs.reduce((a, b) => a + b) / probs.length;
+  return ((1.0 - avgRisk) * 100.0).clamp(0.0, 100.0);
+}
 
 /// Unified Tri-Domain Analytics Snapshot for a single resident.
 class _ResidentAnalyticsRow {
@@ -30,6 +66,7 @@ class _ResidentAnalyticsRow {
   final String? backendRiskLevel; // HIGH / MODERATE / LOW
   final String? lastAssessmentDate;
   final MetabolicAssessmentRecord? latestMetabolic;
+  final double? metabolicSevenDayAvg;
   final int metabolicScreeningCount;
 
   const _ResidentAnalyticsRow({
@@ -45,6 +82,7 @@ class _ResidentAnalyticsRow {
     this.backendRiskLevel,
     this.lastAssessmentDate,
     this.latestMetabolic,
+    this.metabolicSevenDayAvg,
     this.metabolicScreeningCount = 0,
   });
 
@@ -59,15 +97,10 @@ class _ResidentAnalyticsRow {
 
   /// Metabolic health index (0..100, higher = healthier) derived from real risk probabilities.
   double? get metabolicHealthScore {
+    if (metabolicSevenDayAvg != null) return metabolicSevenDayAvg;
     final rec = latestMetabolic;
     if (rec == null) return null;
-    final probs = rec.outcomes
-        .where((o) => o.isOk && o.probability != null)
-        .map((o) => o.probability!.clamp(0.0, 1.0))
-        .toList();
-    if (probs.isEmpty) return null;
-    final avgRisk = probs.reduce((a, b) => a + b) / probs.length;
-    return ((1.0 - avgRisk) * 100.0).clamp(0.0, 100.0);
+    return _scoreForMetabolicRecord(rec);
   }
 
   /// Worst metabolic risk tier across Diabetes, CVD, and Fatty Liver ('high' | 'watch' | 'low' | null).
@@ -184,6 +217,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   bool _isLoading = true;
   bool _isLoadingMetabolic = false;
   String? _errorMessage;
+  String? _lastFetchedToken;
   List<_ResidentAnalyticsRow> _residents = [];
   _AnalyticsLens _lens = _AnalyticsLens.all;
   String _matrixFilter = 'ALL'; // ALL | HIGH | MODERATE | LOW | NEEDS_META
@@ -238,7 +272,13 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
 
   Future<void> _fetchAllAnalytics() async {
     final auth = ref.read(authProvider).state;
-    final token = auth.token;
+    String? token = auth.token;
+    if (token == null || token.isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('carevora_token');
+      } catch (_) {}
+    }
 
     if (mounted) {
       setState(() {
@@ -256,6 +296,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       }
       return;
     }
+    _lastFetchedToken = token;
 
     try {
       final res = await http
@@ -272,6 +313,9 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       final decoded = jsonDecode(res.body);
       final rawList = (decoded['data'] as List?) ?? const [];
 
+      final now = DateTime.now();
+      final sevenDayCutoff = now.subtract(const Duration(days: 7));
+
       final baseRows = rawList.map<_ResidentAnalyticsRow>((item) {
         final map = (item as Map).cast<String, dynamic>();
         final rawRoom = (map['roomNumber'] ?? map['roomNo'] ?? '101').toString();
@@ -284,8 +328,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
           elderHomeName: (map['elderHomeName']?.toString() ?? auth.elderHomeName ?? 'Care Facility').trim(),
           elderHomeId: (map['elderHomeId'] as num?)?.toInt() ?? (auth.elderHomeId ?? 1),
           avatarUrl: map['avatarUrl']?.toString(),
-          cognitiveScore: _normalizePct(map['cognitiveScore']),
-          emotionalScore: _normalizePct(map['emotionalScore']),
+          cognitiveScore: null,
+          emotionalScore: null,
           backendRiskLevel: map['riskLevel']?.toString(),
           lastAssessmentDate: map['lastAssessmentDate']?.toString(),
         );
@@ -299,39 +343,134 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         _lastUpdatedAt = DateTime.now();
       });
 
-      // Hydrate real Metabolic screening records & recent Emotional multimodal summaries in parallel
+      // Compute each resident's separate last-7-days average across Cognitive, Emotional, and Metabolic
       if (baseRows.isNotEmpty) {
         final emotionalSyncFuture = EmotionalAssessmentService.syncRecentBackendElderSummaries(
           token: token,
           fallbackResidents: {for (final r in baseRows) r.id: r.name},
         );
+
         final enrichedFuture = Future.wait(
           baseRows.map((row) async {
-            try {
-              final hist = await MetabolicRiskService.fetchHistoryPage(
-                residentId: row.id,
-                page: 0,
-                size: 1,
-                token: token,
-              );
-              return _ResidentAnalyticsRow(
-                id: row.id,
-                name: row.name,
-                age: row.age,
-                roomNumber: row.roomNumber,
-                elderHomeName: row.elderHomeName,
-                elderHomeId: row.elderHomeId,
-                avatarUrl: row.avatarUrl,
-                cognitiveScore: row.cognitiveScore,
-                emotionalScore: row.emotionalScore,
-                backendRiskLevel: row.backendRiskLevel,
-                lastAssessmentDate: row.lastAssessmentDate,
-                latestMetabolic: hist.items.isNotEmpty ? hist.items.first : null,
-                metabolicScreeningCount: hist.totalItems,
-              );
-            } catch (_) {
-              return row;
-            }
+            double? cogSevenDay;
+            double? emoSevenDay;
+            MetabolicAssessmentRecord? latestMeta7;
+            double? metaSevenDay;
+            int metaCount7 = 0;
+
+            final cogFuture = () async {
+              try {
+                final cogList = await CognitiveAssessmentService.fetchHistory(
+                  residentId: row.id,
+                  token: token,
+                );
+                return computeLast7DaysAverage(
+                  cogList.map(
+                    (c) => (
+                      timestamp: c.createdAt != null
+                          ? DateTime.tryParse(c.createdAt!)
+                          : null,
+                      score: _normalizePct(c.acrfScore),
+                    ),
+                  ),
+                  nowOverride: now,
+                );
+              } catch (_) {
+                return null;
+              }
+            }();
+
+            final emoFuture = () async {
+              try {
+                final emoRecords = await EmotionalAssessmentService.fetchResidentAssessments(
+                  residentId: row.id,
+                  token: token,
+                );
+                final seenIds = <String>{};
+                final entries = <({DateTime? timestamp, double? score})>[];
+                for (final rec in emoRecords) {
+                  final idStr = rec['id']?.toString();
+                  if (idStr != null && idStr.isNotEmpty) seenIds.add(idStr);
+                  final ts = DateTime.tryParse(rec['timestamp']?.toString() ?? '');
+                  final rawScore = rec['overallScore'] ?? rec['emotionalScore'];
+                  entries.add((timestamp: ts, score: _normalizePct(rawScore)));
+                }
+                for (final live in EmotionalAssessmentService.liveElderSummariesNotifier.value) {
+                  if (live['residentId']?.toString() != row.id.toString()) continue;
+                  final bId = live['backendAssessmentId']?.toString();
+                  if (bId != null && seenIds.contains(bId)) continue;
+                  final ts = DateTime.tryParse(live['timestamp']?.toString() ?? '');
+                  final rawScore = live['wellnessScore'];
+                  entries.add((timestamp: ts, score: _normalizePct(rawScore)));
+                }
+                return computeLast7DaysAverage(entries, nowOverride: now);
+              } catch (_) {
+                return null;
+              }
+            }();
+
+            final metaFuture = () async {
+              try {
+                final hist = await MetabolicRiskService.fetchHistoryPage(
+                  residentId: row.id,
+                  page: 0,
+                  size: 20,
+                  token: token,
+                );
+                final sevenDayItems = hist.items
+                    .where((m) =>
+                        m.createdAt != null &&
+                        !m.createdAt!.toLocal().isBefore(sevenDayCutoff))
+                    .toList();
+                final avg = computeLast7DaysAverage(
+                  sevenDayItems.map(
+                    (m) => (
+                      timestamp: m.createdAt,
+                      score: _scoreForMetabolicRecord(m),
+                    ),
+                  ),
+                  nowOverride: now,
+                );
+                return (
+                  latest: sevenDayItems.isNotEmpty ? sevenDayItems.first : null,
+                  avg: avg,
+                  count: sevenDayItems.length,
+                );
+              } catch (_) {
+                return (
+                  latest: null as MetabolicAssessmentRecord?,
+                  avg: null as double?,
+                  count: 0,
+                );
+              }
+            }();
+
+            cogSevenDay = await cogFuture;
+            emoSevenDay = await emoFuture;
+            final metaRes = await metaFuture;
+            latestMeta7 = metaRes.latest;
+            metaSevenDay = metaRes.avg;
+            metaCount7 = metaRes.count;
+
+            final hasAnySevenDay =
+                cogSevenDay != null || emoSevenDay != null || metaSevenDay != null;
+
+            return _ResidentAnalyticsRow(
+              id: row.id,
+              name: row.name,
+              age: row.age,
+              roomNumber: row.roomNumber,
+              elderHomeName: row.elderHomeName,
+              elderHomeId: row.elderHomeId,
+              avatarUrl: row.avatarUrl,
+              cognitiveScore: cogSevenDay,
+              emotionalScore: emoSevenDay,
+              backendRiskLevel: hasAnySevenDay ? row.backendRiskLevel : null,
+              lastAssessmentDate: row.lastAssessmentDate,
+              latestMetabolic: latestMeta7,
+              metabolicSevenDayAvg: metaSevenDay,
+              metabolicScreeningCount: metaCount7,
+            );
           }),
         );
         await emotionalSyncFuture;
@@ -509,6 +648,16 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider).state;
+    final currentToken = auth.token;
+    if (currentToken != null &&
+        currentToken.isNotEmpty &&
+        currentToken != _lastFetchedToken &&
+        !_isLoading) {
+      _lastFetchedToken = currentToken;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fetchAllAnalytics();
+      });
+    }
     final isSi = ref.watch(languageProvider).isSinhala;
     final facilityName = _residents.isNotEmpty
         ? _residents.first.elderHomeName
