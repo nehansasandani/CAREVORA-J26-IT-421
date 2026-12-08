@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/sinhala_name_transliterator.dart';
@@ -216,6 +217,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   bool _isLoading = true;
   bool _isLoadingMetabolic = false;
   String? _errorMessage;
+  String? _lastFetchedToken;
   List<_ResidentAnalyticsRow> _residents = [];
   _AnalyticsLens _lens = _AnalyticsLens.all;
   String _matrixFilter = 'ALL'; // ALL | HIGH | MODERATE | LOW | NEEDS_META
@@ -270,7 +272,13 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
 
   Future<void> _fetchAllAnalytics() async {
     final auth = ref.read(authProvider).state;
-    final token = auth.token;
+    String? token = auth.token;
+    if (token == null || token.isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('carevora_token');
+      } catch (_) {}
+    }
 
     if (mounted) {
       setState(() {
@@ -288,6 +296,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       }
       return;
     }
+    _lastFetchedToken = token;
 
     try {
       final res = await http
@@ -639,6 +648,16 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider).state;
+    final currentToken = auth.token;
+    if (currentToken != null &&
+        currentToken.isNotEmpty &&
+        currentToken != _lastFetchedToken &&
+        !_isLoading) {
+      _lastFetchedToken = currentToken;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fetchAllAnalytics();
+      });
+    }
     final isSi = ref.watch(languageProvider).isSinhala;
     final facilityName = _residents.isNotEmpty
         ? _residents.first.elderHomeName
