@@ -18,6 +18,25 @@ import '../../assessment/application/emotional_assessment_service.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../metabolic/application/metabolic_risk_service.dart';
 
+List<({DateTime timestamp, double score})> _collectLast7DaysPoints(
+  Iterable<({DateTime? timestamp, double? score})> entries, {
+  DateTime? nowOverride,
+}) {
+  final now = nowOverride ?? DateTime.now();
+  final cutoff = now.subtract(const Duration(days: 7));
+  final points = <({DateTime timestamp, double score})>[];
+  for (final e in entries) {
+    final ts = e.timestamp?.toLocal();
+    final val = e.score;
+    if (ts == null || val == null) continue;
+    if (!ts.isBefore(cutoff)) {
+      points.add((timestamp: ts, score: val));
+    }
+  }
+  points.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+  return points;
+}
+
 /// Computes the arithmetic mean of [entries] whose timestamp falls within the
 /// last 7 days relative to [nowOverride] (or `DateTime.now()`). Returns `null`
 /// if no valid scored entries exist in that 7-day window.
@@ -25,21 +44,10 @@ double? computeLast7DaysAverage(
   Iterable<({DateTime? timestamp, double? score})> entries, {
   DateTime? nowOverride,
 }) {
-  final now = nowOverride ?? DateTime.now();
-  final cutoff = now.subtract(const Duration(days: 7));
-  double sum = 0.0;
-  int count = 0;
-  for (final e in entries) {
-    final ts = e.timestamp?.toLocal();
-    final val = e.score;
-    if (ts == null || val == null) continue;
-    if (!ts.isBefore(cutoff)) {
-      sum += val;
-      count++;
-    }
-  }
-  if (count == 0) return null;
-  return sum / count;
+  final points = _collectLast7DaysPoints(entries, nowOverride: nowOverride);
+  if (points.isEmpty) return null;
+  final sum = points.fold<double>(0.0, (acc, p) => acc + p.score);
+  return sum / points.length;
 }
 
 double? _scoreForMetabolicRecord(MetabolicAssessmentRecord rec) {
@@ -68,6 +76,10 @@ class _ResidentAnalyticsRow {
   final MetabolicAssessmentRecord? latestMetabolic;
   final double? metabolicSevenDayAvg;
   final int metabolicScreeningCount;
+  final List<({DateTime timestamp, double score})> cognitiveHistory7d;
+  final List<({DateTime timestamp, double score})> emotionalHistory7d;
+  final List<({DateTime timestamp, double score})> metabolicHistory7d;
+  final Map<String, dynamic>? weeklyEmotionalSummary;
 
   const _ResidentAnalyticsRow({
     required this.id,
@@ -84,6 +96,10 @@ class _ResidentAnalyticsRow {
     this.latestMetabolic,
     this.metabolicSevenDayAvg,
     this.metabolicScreeningCount = 0,
+    this.cognitiveHistory7d = const [],
+    this.emotionalHistory7d = const [],
+    this.metabolicHistory7d = const [],
+    this.weeklyEmotionalSummary,
   });
 
   MetabolicOutcomeResult? outcomeFor(String key) {
@@ -352,19 +368,13 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
 
         final enrichedFuture = Future.wait(
           baseRows.map((row) async {
-            double? cogSevenDay;
-            double? emoSevenDay;
-            MetabolicAssessmentRecord? latestMeta7;
-            double? metaSevenDay;
-            int metaCount7 = 0;
-
             final cogFuture = () async {
               try {
                 final cogList = await CognitiveAssessmentService.fetchHistory(
                   residentId: row.id,
                   token: token,
                 );
-                return computeLast7DaysAverage(
+                final pts = _collectLast7DaysPoints(
                   cogList.map(
                     (c) => (
                       timestamp: c.createdAt != null
@@ -375,8 +385,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                   ),
                   nowOverride: now,
                 );
+                final avg = pts.isEmpty
+                    ? null
+                    : pts.fold<double>(0.0, (s, p) => s + p.score) / pts.length;
+                return (avg: avg, points: pts);
               } catch (_) {
-                return null;
+                return (
+                  avg: null as double?,
+                  points: const <({DateTime timestamp, double score})>[],
+                );
               }
             }();
 
@@ -388,24 +405,68 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                 );
                 final seenIds = <String>{};
                 final entries = <({DateTime? timestamp, double? score})>[];
+                final Map<String, dynamic> mergedReasons = {};
+                String? latestFaceEmo;
+                String? latestVoiceEmo;
+                double? latestRisk;
+
                 for (final rec in emoRecords) {
                   final idStr = rec['id']?.toString();
                   if (idStr != null && idStr.isNotEmpty) seenIds.add(idStr);
                   final ts = DateTime.tryParse(rec['timestamp']?.toString() ?? '');
                   final rawScore = rec['overallScore'] ?? rec['emotionalScore'];
                   entries.add((timestamp: ts, score: _normalizePct(rawScore)));
+                  if (ts != null && !ts.toLocal().isBefore(sevenDayCutoff)) {
+                    if (rec['negativeReasons'] is Map) {
+                      (rec['negativeReasons'] as Map).forEach((k, v) {
+                        mergedReasons[k.toString()] = v;
+                      });
+                    }
+                  }
                 }
                 for (final live in EmotionalAssessmentService.liveElderSummariesNotifier.value) {
                   if (live['residentId']?.toString() != row.id.toString()) continue;
                   final bId = live['backendAssessmentId']?.toString();
-                  if (bId != null && seenIds.contains(bId)) continue;
                   final ts = DateTime.tryParse(live['timestamp']?.toString() ?? '');
+                  if (ts != null && !ts.toLocal().isBefore(sevenDayCutoff)) {
+                    if (live['negativeReasons'] is Map) {
+                      (live['negativeReasons'] as Map).forEach((k, v) {
+                        mergedReasons[k.toString()] = v;
+                      });
+                    }
+                    latestFaceEmo ??= live['dominantFaceEmotion']?.toString();
+                    latestVoiceEmo ??= live['voiceEmotion']?.toString();
+                    latestRisk ??= (live['lonelinessRisk'] as num?)?.toDouble();
+                  }
+                  if (bId != null && seenIds.contains(bId)) continue;
                   final rawScore = live['wellnessScore'];
                   entries.add((timestamp: ts, score: _normalizePct(rawScore)));
                 }
-                return computeLast7DaysAverage(entries, nowOverride: now);
+                final pts = _collectLast7DaysPoints(entries, nowOverride: now);
+                final avg = pts.isEmpty
+                    ? null
+                    : pts.fold<double>(0.0, (s, p) => s + p.score) / pts.length;
+                final Map<String, dynamic>? emoSummary =
+                    (mergedReasons.isNotEmpty ||
+                            latestFaceEmo != null ||
+                            latestVoiceEmo != null ||
+                            latestRisk != null)
+                        ? {
+                            'residentId': row.id,
+                            'residentName': row.name,
+                            'negativeReasons': mergedReasons,
+                            'dominantFaceEmotion': latestFaceEmo,
+                            'voiceEmotion': latestVoiceEmo,
+                            'lonelinessRisk': latestRisk ?? 0.0,
+                          }
+                        : null;
+                return (avg: avg, points: pts, summary: emoSummary);
               } catch (_) {
-                return null;
+                return (
+                  avg: null as double?,
+                  points: const <({DateTime timestamp, double score})>[],
+                  summary: null as Map<String, dynamic>?,
+                );
               }
             }();
 
@@ -422,7 +483,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                         m.createdAt != null &&
                         !m.createdAt!.toLocal().isBefore(sevenDayCutoff))
                     .toList();
-                final avg = computeLast7DaysAverage(
+                final pts = _collectLast7DaysPoints(
                   sevenDayItems.map(
                     (m) => (
                       timestamp: m.createdAt,
@@ -431,26 +492,34 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                   ),
                   nowOverride: now,
                 );
+                final avg = pts.isEmpty
+                    ? null
+                    : pts.fold<double>(0.0, (s, p) => s + p.score) / pts.length;
                 return (
                   latest: sevenDayItems.isNotEmpty ? sevenDayItems.first : null,
                   avg: avg,
                   count: sevenDayItems.length,
+                  points: pts,
                 );
               } catch (_) {
                 return (
                   latest: null as MetabolicAssessmentRecord?,
                   avg: null as double?,
                   count: 0,
+                  points: const <({DateTime timestamp, double score})>[],
                 );
               }
             }();
 
-            cogSevenDay = await cogFuture;
-            emoSevenDay = await emoFuture;
+            final cogRes = await cogFuture;
+            final emoRes = await emoFuture;
             final metaRes = await metaFuture;
-            latestMeta7 = metaRes.latest;
-            metaSevenDay = metaRes.avg;
-            metaCount7 = metaRes.count;
+
+            final cogSevenDay = cogRes.avg;
+            final emoSevenDay = emoRes.avg;
+            final latestMeta7 = metaRes.latest;
+            final metaSevenDay = metaRes.avg;
+            final metaCount7 = metaRes.count;
 
             final hasAnySevenDay =
                 cogSevenDay != null || emoSevenDay != null || metaSevenDay != null;
@@ -470,6 +539,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
               latestMetabolic: latestMeta7,
               metabolicSevenDayAvg: metaSevenDay,
               metabolicScreeningCount: metaCount7,
+              cognitiveHistory7d: cogRes.points,
+              emotionalHistory7d: emoRes.points,
+              metabolicHistory7d: metaRes.points,
+              weeklyEmotionalSummary: emoRes.summary,
             );
           }),
         );
@@ -697,8 +770,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                       const SizedBox(height: 20),
                       _buildMetabolicDeepDiveSection(isSi),
                     ],
-                    const SizedBox(height: 22),
-                    _buildResidentClinicalMatrix(isSi),
+                    if (_lens == _AnalyticsLens.all) ...[
+                      const SizedBox(height: 22),
+                      _buildResidentClinicalMatrix(isSi),
+                    ],
                   ],
                 ],
               ),
@@ -4209,264 +4284,919 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   }
 
   // ============================================================================
-  // 7. MODALS: RESIDENT 3-DOMAIN REPORT & FACILITY EXECUTIVE REPORT
+  // 7. MODALS: RESIDENT 3-DOMAIN WEEKLY REPORT & FACILITY EXECUTIVE REPORT
   // ============================================================================
+  ({
+    double? delta,
+    double? minVal,
+    double? maxVal,
+    int count,
+  }) _computeWeeklyFluctuation(List<({DateTime timestamp, double score})> pts) {
+    if (pts.isEmpty) {
+      return (delta: null, minVal: null, maxVal: null, count: 0);
+    }
+    double minV = pts.first.score;
+    double maxV = pts.first.score;
+    for (final p in pts) {
+      if (p.score < minV) minV = p.score;
+      if (p.score > maxV) maxV = p.score;
+    }
+    final double? delta = pts.length >= 2 ? (pts.last.score - pts.first.score) : null;
+    return (delta: delta, minVal: minV, maxVal: maxV, count: pts.length);
+  }
+
+  List<FlSpot> _build7DaySpots(
+    List<({DateTime timestamp, double score})> pts,
+    DateTime startDay,
+  ) {
+    final Map<int, List<double>> byDay = {};
+    for (final p in pts) {
+      final d = DateTime(p.timestamp.year, p.timestamp.month, p.timestamp.day);
+      final idx = d.difference(startDay).inDays;
+      if (idx >= 0 && idx <= 6) {
+        byDay.putIfAbsent(idx, () => []).add(p.score);
+      }
+    }
+    final sortedKeys = byDay.keys.toList()..sort();
+    return sortedKeys.map((dayIdx) {
+      final vals = byDay[dayIdx]!;
+      final avg = vals.reduce((a, b) => a + b) / vals.length;
+      return FlSpot(dayIdx.toDouble(), double.parse(avg.toStringAsFixed(1)));
+    }).toList();
+  }
+
+  String _shortDayLabel(DateTime day, bool isSi) {
+    const siDays = ['සඳු', 'අඟ', 'බදා', 'බ්‍රහ', 'සිකු', 'සෙන', 'ඉරි'];
+    const enDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final w = day.weekday - 1;
+    final prefix = isSi ? siDays[w] : enDays[w];
+    return '$prefix ${day.day}';
+  }
+
   void _openResidentReportDialog(_ResidentAnalyticsRow r, bool isSi) {
     final dm = r.outcomeFor('diabetes');
     final cvd = r.outcomeFor('cvd');
     final fl = r.outcomeFor('fatty_liver');
     final name = r.displayName(isSi);
 
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final weekStartDay = todayStart.subtract(const Duration(days: 6));
+
+    final cogStats = _computeWeeklyFluctuation(r.cognitiveHistory7d);
+    final emoStats = _computeWeeklyFluctuation(r.emotionalHistory7d);
+    final metaStats = _computeWeeklyFluctuation(r.metabolicHistory7d);
+
+    final cogSpots = _build7DaySpots(r.cognitiveHistory7d, weekStartDay);
+    final emoSpots = _build7DaySpots(r.emotionalHistory7d, weekStartDay);
+    final metaSpots = _build7DaySpots(r.metabolicHistory7d, weekStartDay);
+
     final reportText = StringBuffer()
-      ..writeln(isSi ? 'CAREVORA — නේවාසික ත්‍රි-අංශ වාර්තාව' : 'CAREVORA — RESIDENT 3-DOMAIN REPORT')
+      ..writeln(isSi
+          ? 'CAREVORA — සතිපතා ත්‍රි-අංශ සෞඛ්‍ය වාර්තාව (අවසන් දින 7)'
+          : 'CAREVORA — 7-DAY RESIDENT 3-DOMAIN REPORT')
       ..writeln('${isSi ? 'නම' : 'Resident'}: $name (#${r.id}, ${isSi ? 'කාමරය' : 'Room'} ${r.roomNumber})')
       ..writeln('${isSi ? 'මධ්‍යස්ථානය' : 'Facility'}: ${r.elderHomeName}')
+      ..writeln('${isSi ? 'කාලසීමාව' : 'Period'}: ${_shortDayLabel(weekStartDay, isSi)} – ${_shortDayLabel(todayStart, isSi)}')
       ..writeln('----------------------------------------')
-      ..writeln('${isSi ? '1. මතක පරීක්ෂාව (Cognitive)' : '1. Cognitive Accuracy'}: ${r.cognitiveScore != null ? '${r.cognitiveScore!.toStringAsFixed(1)}%' : '--'}')
-      ..writeln('${isSi ? '2. මානසික සුවතාවය (Emotional)' : '2. Emotional Wellness'}: ${r.emotionalScore != null ? '${r.emotionalScore!.toStringAsFixed(1)}%' : '--'}')
-      ..writeln('${isSi ? '3. ශරීර සෞඛ්‍යය (Metabolic)' : '3. Metabolic Screening'}: ${r.latestMetabolic != null ? '${r.metabolicHealthScore?.toStringAsFixed(0) ?? '--'}% index' : (isSi ? 'පරීක්ෂා කර නැත' : 'Not Screened')}')
-      ..writeln('   • Diabetes: ${dm?.riskTier?.toUpperCase() ?? '--'} (${dm?.probability != null ? '${(dm!.probability! * 100).toStringAsFixed(0)}%' : '--'})')
-      ..writeln('   • CVD: ${cvd?.riskTier?.toUpperCase() ?? '--'} (${cvd?.probability != null ? '${(cvd!.probability! * 100).toStringAsFixed(0)}%' : '--'})')
-      ..writeln('   • Fatty Liver: ${fl?.riskTier?.toUpperCase() ?? '--'} (${fl?.probability != null ? '${(fl!.probability! * 100).toStringAsFixed(0)}%' : '--'})');
+      ..writeln(
+          '${isSi ? '1. මතක පරීක්ෂාව (Cognitive 7d Avg)' : '1. Cognitive 7d Avg'}: ${r.cognitiveScore != null ? '${r.cognitiveScore!.toStringAsFixed(1)}%' : '--'}${cogStats.delta != null ? ' (${cogStats.delta! >= 0 ? '+' : ''}${cogStats.delta!.toStringAsFixed(1)}%)' : ''}')
+      ..writeln(
+          '${isSi ? '2. මානසික සුවතාවය (Emotional 7d Avg)' : '2. Emotional 7d Avg'}: ${r.emotionalScore != null ? '${r.emotionalScore!.toStringAsFixed(1)}%' : '--'}${emoStats.delta != null ? ' (${emoStats.delta! >= 0 ? '+' : ''}${emoStats.delta!.toStringAsFixed(1)}%)' : ''}')
+      ..writeln(
+          '${isSi ? '3. ශරීර සෞඛ්‍යය (Metabolic 7d Avg)' : '3. Metabolic 7d Avg'}: ${r.metabolicHealthScore != null ? '${r.metabolicHealthScore!.toStringAsFixed(1)}%' : (isSi ? 'පරීක්ෂා නැත' : 'Not Screened')}');
+
+    final compositeScore = r.compositeHealthScore;
+    final priority = r.compositePriority;
+    final Color statusColor = priority == 'HIGH'
+        ? _highColor
+        : (priority == 'MODERATE'
+            ? _modColor
+            : (priority == 'UNSCREENED' ? const Color(0xFF94A3B8) : _lowColor));
+    final String statusLabel = priority == 'HIGH'
+        ? (isSi ? 'ඉහළ අවදානම' : 'High Risk')
+        : (priority == 'MODERATE'
+            ? (isSi ? 'අවධානයට' : 'Needs Watch')
+            : (priority == 'UNSCREENED'
+                ? (isSi ? 'පරීක්ෂා නැත' : 'Unscreened')
+                : (isSi ? 'හොඳ තත්ත්වයේ' : 'Doing Well')));
 
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [_cogColor, _metaColor]),
-                          borderRadius: BorderRadius.circular(12),
+      builder: (ctx) {
+        int chartFilter = 0; // 0 = All 3, 1 = Cognitive, 2 = Emotional, 3 = Metabolic
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final List<LineChartBarData> chartBars = [];
+            if ((chartFilter == 0 || chartFilter == 1) && cogSpots.isNotEmpty) {
+              chartBars.add(
+                LineChartBarData(
+                  spots: cogSpots,
+                  isCurved: true,
+                  preventCurveOverShooting: true,
+                  color: _cogColor,
+                  barWidth: 3.2,
+                  isStrokeCapRound: true,
+                  dotData: FlDotData(
+                    show: true,
+                    getDotPainter: (spot, p, b, i) => FlDotCirclePainter(
+                      radius: 4.5,
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                      strokeColor: _cogColor,
+                    ),
+                  ),
+                  belowBarData: BarAreaData(
+                    show: true,
+                    color: _cogColor.withValues(alpha: 0.08),
+                  ),
+                ),
+              );
+            }
+            if ((chartFilter == 0 || chartFilter == 2) && emoSpots.isNotEmpty) {
+              chartBars.add(
+                LineChartBarData(
+                  spots: emoSpots,
+                  isCurved: true,
+                  preventCurveOverShooting: true,
+                  color: _emoColor,
+                  barWidth: 3.2,
+                  isStrokeCapRound: true,
+                  dotData: FlDotData(
+                    show: true,
+                    getDotPainter: (spot, p, b, i) => FlDotCirclePainter(
+                      radius: 4.5,
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                      strokeColor: _emoColor,
+                    ),
+                  ),
+                  belowBarData: BarAreaData(
+                    show: true,
+                    color: _emoColor.withValues(alpha: 0.08),
+                  ),
+                ),
+              );
+            }
+            if ((chartFilter == 0 || chartFilter == 3) && metaSpots.isNotEmpty) {
+              chartBars.add(
+                LineChartBarData(
+                  spots: metaSpots,
+                  isCurved: true,
+                  preventCurveOverShooting: true,
+                  color: _metaColor,
+                  barWidth: 3.2,
+                  isStrokeCapRound: true,
+                  dotData: FlDotData(
+                    show: true,
+                    getDotPainter: (spot, p, b, i) => FlDotCirclePainter(
+                      radius: 4.5,
+                      color: Colors.white,
+                      strokeWidth: 2.5,
+                      strokeColor: _metaColor,
+                    ),
+                  ),
+                  belowBarData: BarAreaData(
+                    show: true,
+                    color: _metaColor.withValues(alpha: 0.08),
+                  ),
+                ),
+              );
+            }
+
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              backgroundColor: const Color(0xFFF8FAFC),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 880,
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.90,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 1. Modern Gradient Header with Elder Name & Week Summary
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 16, 18),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFF0D9488)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
-                        child: const Icon(LucideIcons.fileBarChart2, color: Colors.white, size: 20),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
+                      child: Row(
+                        children: [
+                          CarevoraAvatar(
+                            avatarUrl: r.avatarUrl,
+                            radius: 26,
+                            initials: name.isNotEmpty ? name[0].toUpperCase() : 'E',
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: const TextStyle(
+                                        fontSize: 19,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(alpha: 0.25),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        statusLabel,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  isSi
+                                      ? 'කාමරය ${r.roomNumber} • #${r.id} • අවසන් දින 7 වාර්තාව (${_shortDayLabel(weekStartDay, true)} – ${_shortDayLabel(todayStart, true)})'
+                                      : 'Room ${r.roomNumber} • #${r.id} • 7-Day Report (${_shortDayLabel(weekStartDay, false)} – ${_shortDayLabel(todayStart, false)})',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (compositeScore != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    '${compositeScore.toStringAsFixed(0)}%',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  Text(
+                                    isSi ? 'සතියේ සමස්තය' : '7d Overall',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white.withValues(alpha: 0.9),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          IconButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            icon: const Icon(Icons.close_rounded, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 2. Scrollable Body: 3 Score+Fluctuation Cards, 7-Day Line Chart, Recommendations
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                            Text(
-                              isSi
-                                  ? 'කාමරය ${r.roomNumber} • ${r.elderHomeName}'
-                                  : 'Room ${r.roomNumber} • ${r.elderHomeName}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Divider(height: 1),
-                  const SizedBox(height: 16),
+                            // 3 Weekly Domain Score & Fluctuation Cards
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final bool stack = constraints.maxWidth < 660;
+                                final cogCard = _buildWeeklyDomainReportCard(
+                                  icon: LucideIcons.brain,
+                                  color: _cogColor,
+                                  title: isSi ? 'මතක සෞඛ්‍යය' : 'Cognitive',
+                                  score: r.cognitiveScore,
+                                  stats: cogStats,
+                                  isSi: isSi,
+                                );
+                                final emoCard = _buildWeeklyDomainReportCard(
+                                  icon: LucideIcons.heartPulse,
+                                  color: _emoColor,
+                                  title: isSi ? 'මානසික සුවය' : 'Emotional',
+                                  score: r.emotionalScore,
+                                  stats: emoStats,
+                                  isSi: isSi,
+                                );
+                                final metaCard = _buildWeeklyDomainReportCard(
+                                  icon: LucideIcons.activity,
+                                  color: _metaColor,
+                                  title: isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic',
+                                  score: r.metabolicHealthScore,
+                                  stats: metaStats,
+                                  isSi: isSi,
+                                  extraBottom: r.latestMetabolic != null
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(top: 10),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: _buildMiniOutcomeBadge(
+                                                  isSi ? 'දියවැඩියාව' : 'Diabetes',
+                                                  dm,
+                                                  isSi,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: _buildMiniOutcomeBadge(
+                                                  isSi ? 'හෘද' : 'Heart',
+                                                  cvd,
+                                                  isSi,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: _buildMiniOutcomeBadge(
+                                                  isSi ? 'අක්මාව' : 'Liver',
+                                                  fl,
+                                                  isSi,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : null,
+                                );
 
-                  // 3 Domain Tiles
-                  _buildModalDomainTile(
-                    icon: LucideIcons.brain,
-                    color: _cogColor,
-                    title: isSi ? 'මතක සෞඛ්‍යය (Cognitive)' : 'Cognitive Health',
-                    value: r.cognitiveScore != null ? '${r.cognitiveScore!.toStringAsFixed(1)}%' : '--',
-                    subtitle: r.cognitiveScore != null
-                        ? (isSi ? 'මෑත මතක පරීක්ෂණ ලකුණු' : 'Latest memory & thinking checkup score')
-                        : (isSi ? 'තවම පරීක්ෂා කර නැත' : 'Not checked yet'),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildModalDomainTile(
-                    icon: LucideIcons.heartPulse,
-                    color: _emoColor,
-                    title: isSi ? 'මානසික සුවය (Emotional)' : 'Emotional Health',
-                    value: r.emotionalScore != null ? '${r.emotionalScore!.toStringAsFixed(1)}%' : '--',
-                    subtitle: r.emotionalScore != null
-                        ? (isSi ? 'මානසික සුවතාවය සහ සමාජ සබඳතා ලකුණු' : 'Latest mood & social wellness score')
-                        : (isSi ? 'තවම පරීක්ෂා කර නැත' : 'Not checked yet'),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDFA),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF99F6E4)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(LucideIcons.activity, size: 17, color: _metaColor),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                isSi ? 'ශරීර සෞඛ්‍යය (Metabolic)' : 'Metabolic Health Check',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
+                                if (stack) {
+                                  return Column(
+                                    children: [
+                                      cogCard,
+                                      const SizedBox(height: 10),
+                                      emoCard,
+                                      const SizedBox(height: 10),
+                                      metaCard,
+                                    ],
+                                  );
+                                }
+                                return IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(child: cogCard),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: emoCard),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: metaCard),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
-                            Text(
-                              r.metabolicHealthScore != null
-                                  ? '${r.metabolicHealthScore!.toStringAsFixed(0)}%'
-                                  : (isSi ? 'පරීක්ෂා නැත' : 'Not Checked'),
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: _metaColor,
+                            const SizedBox(height: 18),
+
+                            // 3. Modern 7-Day Multi-Line Fluctuation Chart
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.05),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    spacing: 10,
+                                    runSpacing: 8,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            LucideIcons.trendingUp,
+                                            size: 18,
+                                            color: Color(0xFF4F46E5),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            isSi
+                                                ? 'සතියේ දින 7 අඩු වැඩි වීම් ප්‍රස්තාරය'
+                                                : '7-Day Weekly Fluctuation Chart',
+                                            style: const TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: Color(0xFF0F172A),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          _buildChartFilterChip(
+                                            label: isSi ? '3ම (සියල්ල)' : 'All 3',
+                                            color: const Color(0xFF0F172A),
+                                            selected: chartFilter == 0,
+                                            onTap: () => setModalState(() => chartFilter = 0),
+                                          ),
+                                          _buildChartFilterChip(
+                                            label: isSi ? 'මතකය' : 'Cognitive',
+                                            color: _cogColor,
+                                            selected: chartFilter == 1,
+                                            onTap: () => setModalState(() => chartFilter = 1),
+                                          ),
+                                          _buildChartFilterChip(
+                                            label: isSi ? 'මානසික' : 'Emotional',
+                                            color: _emoColor,
+                                            selected: chartFilter == 2,
+                                            onTap: () => setModalState(() => chartFilter = 2),
+                                          ),
+                                          _buildChartFilterChip(
+                                            label: isSi ? 'ශරීර' : 'Metabolic',
+                                            color: _metaColor,
+                                            selected: chartFilter == 3,
+                                            onTap: () => setModalState(() => chartFilter = 3),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  if (chartBars.isEmpty)
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF8FAFC),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          const Icon(
+                                            LucideIcons.barChart2,
+                                            size: 30,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            isSi
+                                                ? 'තෝරාගත් අංශය සඳහා අවසන් දින 7 තුළ ප්‍රස්තාර දත්ත නොමැත.'
+                                                : 'No checkups recorded in the last 7 days for this filter.',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  else
+                                    SizedBox(
+                                      height: 215,
+                                      child: LineChart(
+                                        LineChartData(
+                                          minX: 0,
+                                          maxX: 6,
+                                          minY: 0,
+                                          maxY: 100,
+                                          lineTouchData: LineTouchData(
+                                            enabled: true,
+                                            touchTooltipData: LineTouchTooltipData(
+                                              getTooltipColor: (_) => const Color(0xFF0F172A),
+                                              getTooltipItems: (touchedSpots) {
+                                                return touchedSpots.map((s) {
+                                                  String dLabel;
+                                                  if (s.bar.color == _cogColor) {
+                                                    dLabel = isSi ? 'මතකය' : 'Cognitive';
+                                                  } else if (s.bar.color == _emoColor) {
+                                                    dLabel = isSi ? 'මානසික' : 'Emotional';
+                                                  } else {
+                                                    dLabel = isSi ? 'ශරීර' : 'Metabolic';
+                                                  }
+                                                  return LineTooltipItem(
+                                                    '$dLabel: ${s.y.toStringAsFixed(1)}%',
+                                                    const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  );
+                                                }).toList();
+                                              },
+                                            ),
+                                          ),
+                                          gridData: FlGridData(
+                                            show: true,
+                                            drawVerticalLine: true,
+                                            horizontalInterval: 25,
+                                            verticalInterval: 1,
+                                            getDrawingHorizontalLine: (_) => const FlLine(
+                                              color: Color(0xFFE2E8F0),
+                                              strokeWidth: 1,
+                                              dashArray: [4, 4],
+                                            ),
+                                            getDrawingVerticalLine: (_) => const FlLine(
+                                              color: Color(0xFFF1F5F9),
+                                              strokeWidth: 1,
+                                            ),
+                                          ),
+                                          titlesData: FlTitlesData(
+                                            leftTitles: AxisTitles(
+                                              sideTitles: SideTitles(
+                                                showTitles: true,
+                                                reservedSize: 38,
+                                                interval: 25,
+                                                getTitlesWidget: (v, _) => Text(
+                                                  '${v.toInt()}%',
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    color: Color(0xFF64748B),
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            bottomTitles: AxisTitles(
+                                              sideTitles: SideTitles(
+                                                showTitles: true,
+                                                reservedSize: 28,
+                                                interval: 1,
+                                                getTitlesWidget: (v, _) {
+                                                  final idx = v.toInt();
+                                                  if (idx < 0 || idx > 6) {
+                                                    return const SizedBox.shrink();
+                                                  }
+                                                  final d = weekStartDay.add(Duration(days: idx));
+                                                  return Padding(
+                                                    padding: const EdgeInsets.only(top: 6),
+                                                    child: Text(
+                                                      _shortDayLabel(d, isSi),
+                                                      style: const TextStyle(
+                                                        fontSize: 10.5,
+                                                        color: Color(0xFF475569),
+                                                        fontWeight: FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                            rightTitles: const AxisTitles(
+                                              sideTitles: SideTitles(showTitles: false),
+                                            ),
+                                            topTitles: const AxisTitles(
+                                              sideTitles: SideTitles(showTitles: false),
+                                            ),
+                                          ),
+                                          borderData: FlBorderData(show: false),
+                                          lineBarsData: chartBars,
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 14,
+                                    runSpacing: 6,
+                                    children: [
+                                      _buildReportLegendDot(
+                                        _cogColor,
+                                        isSi
+                                            ? 'මතක සෞඛ්‍යය (${cogSpots.length})'
+                                            : 'Cognitive (${cogSpots.length})',
+                                      ),
+                                      _buildReportLegendDot(
+                                        _emoColor,
+                                        isSi
+                                            ? 'මානසික සුවය (${emoSpots.length})'
+                                            : 'Emotional (${emoSpots.length})',
+                                      ),
+                                      _buildReportLegendDot(
+                                        _metaColor,
+                                        isSi
+                                            ? 'ශරීර සෞඛ්‍යය (${metaSpots.length})'
+                                            : 'Metabolic (${metaSpots.length})',
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                        if (r.latestMetabolic == null)
-                          Text(
-                            isSi
-                                ? 'මෙම නේවාසිකයා සඳහා තවම ශරීර සෞඛ්‍ය පරීක්ෂාවක් කර නොමැත.'
-                                : 'No metabolic checkup recorded yet for this resident.',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                          )
-                        else
-                          Row(
-                            children: [
-                              Expanded(child: _buildMiniOutcomeBadge(isSi ? 'දියවැඩියාව' : 'Diabetes', dm, isSi)),
-                              const SizedBox(width: 8),
-                              Expanded(child: _buildMiniOutcomeBadge(isSi ? 'හෘද රෝග' : 'Heart', cvd, isSi)),
-                              const SizedBox(width: 8),
-                              Expanded(child: _buildMiniOutcomeBadge(isSi ? 'අක්මාව' : 'Fatty Liver', fl, isSi)),
-                            ],
+                      ),
+                    ),
+
+                    // 5. Sticky Bottom Actions
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+                      ),
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final messenger = ScaffoldMessenger.of(this.context);
+                              final navigator = Navigator.of(ctx);
+                              await Clipboard.setData(
+                                ClipboardData(text: reportText.toString()),
+                              );
+                              if (ctx.mounted) {
+                                navigator.pop();
+                              }
+                              if (mounted) {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isSi
+                                          ? 'වාර්තාව පිටපත් කරන ලදී!'
+                                          : 'Clinical report copied to clipboard!',
+                                    ),
+                                    backgroundColor: _metaColor,
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(LucideIcons.copy, size: 15),
+                            label: Text(isSi ? 'වාර්තාව පිටපත් කරන්න' : 'Copy Report'),
                           ),
-                      ],
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              context.go('/dashboard/metabolic?residentId=${r.id}');
+                            },
+                            icon: const Icon(LucideIcons.activity, size: 15),
+                            label: Text(isSi ? 'ශරීර පරීක්ෂාව' : 'Metabolic'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _metaColor,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              context.go('/dashboard/care-plans?residentId=${r.id}');
+                            },
+                            icon: const Icon(LucideIcons.clipboardList, size: 15),
+                            label: Text(isSi ? 'සත්කාර සැලැස්ම' : 'Care Plan'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _cogColor,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              context.go('/dashboard/recommendations?residentId=${r.id}');
+                            },
+                            icon: const Icon(LucideIcons.sparkles, size: 15),
+                            label: Text(isSi ? 'නිර්දේශ' : 'Recommendations'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _emoColor,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: reportText.toString()));
-                          if (ctx.mounted) {
-                            Navigator.of(ctx).pop();
-                          }
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  isSi ? 'වාර්තාව පිටපත් කරන ලදී!' : 'Clinical report copied to clipboard!',
-                                ),
-                                backgroundColor: _metaColor,
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(LucideIcons.copy, size: 15),
-                        label: Text(isSi ? 'වාර්තාව පිටපත් කරන්න' : 'Copy Report'),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          context.go('/dashboard/metabolic?residentId=${r.id}');
-                        },
-                        icon: const Icon(LucideIcons.activity, size: 15),
-                        label: Text(isSi ? 'ශරීර පරීක්ෂාව' : 'Metabolic'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _metaColor,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          context.go('/dashboard/care-plans?residentId=${r.id}');
-                        },
-                        icon: const Icon(LucideIcons.clipboardList, size: 15),
-                        label: Text(isSi ? 'සත්කාර සැලැස්ම' : 'Care Plan'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _cogColor,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
+  Widget _buildWeeklyDomainReportCard({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required double? score,
+    required ({double? delta, double? minVal, double? maxVal, int count}) stats,
+    required bool isSi,
+    Widget? extraBottom,
+  }) {
+    final delta = stats.delta;
+    final bool isUp = delta != null && delta > 0.4;
+    final bool isDown = delta != null && delta < -0.4;
+    final Color deltaColor =
+        isUp ? _lowColor : (isDown ? _highColor : const Color(0xFF0284C7));
+    final String deltaText;
+    if (stats.count == 0) {
+      deltaText = isSi ? 'මෙම සතියේ දත්ත නැත' : 'No checks this week';
+    } else if (delta == null) {
+      deltaText = isSi ? 'සැසි 1ක් පමණි' : '1 check this week';
+    } else if (isUp) {
+      deltaText = '+${delta.toStringAsFixed(1)}% ↑ (${isSi ? 'වැඩි විය' : 'Up'})';
+    } else if (isDown) {
+      deltaText = '${delta.toStringAsFixed(1)}% ↓ (${isSi ? 'අඩු විය' : 'Down'})';
+    } else {
+      deltaText = isSi ? 'ස්ථාවරයි (0.0%)' : 'Stable (0.0%)';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.28), width: 1.3),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 16, color: color),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
                   ),
-                ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  isSi ? 'සැසි ${stats.count}' : '${stats.count}x',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            score != null ? '${score.toStringAsFixed(1)}%' : '--',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: score != null ? color : const Color(0xFF94A3B8),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: stats.count == 0
+                  ? const Color(0xFFF1F5F9)
+                  : deltaColor.withValues(alpha: 0.11),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              deltaText,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: stats.count == 0 ? const Color(0xFF64748B) : deltaColor,
               ),
             ),
+          ),
+          if (stats.minVal != null && stats.maxVal != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              isSi
+                  ? 'අවම: ${stats.minVal!.toStringAsFixed(0)}%  •  උපරිම: ${stats.maxVal!.toStringAsFixed(0)}%'
+                  : 'Min: ${stats.minVal!.toStringAsFixed(0)}%  •  Max: ${stats.maxVal!.toStringAsFixed(0)}%',
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+          ?extraBottom,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChartFilterChip({
+    required String label,
+    required Color color,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? color : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: selected ? Colors.white : const Color(0xFF475569),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildModalDomainTile({
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String value,
-    required String subtitle,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: color),
+  Widget _buildReportLegendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF475569),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-                ),
-                Text(subtitle, style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
-              ],
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: color),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
