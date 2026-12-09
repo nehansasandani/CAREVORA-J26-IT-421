@@ -253,6 +253,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _buildFaceLoginSettingsCard(authState, isSi),
                   const SizedBox(height: 20),
 
+                  // 2c. Update Account Password Card (Elder & Caregiver)
+                  if (authState.isElder || authState.isCaregiver) ...[
+                    _buildSectionHeading(
+                      icon: LucideIcons.keyRound,
+                      color: const Color(0xFF4F46E5),
+                      title: isSi ? 'ගිණුම් මුරපදය' : 'Account Password',
+                      subtitle: isSi
+                          ? 'ඔබේ ගිණුමේ ආරක්ෂාව සඳහා ඕනෑම වේලාවක මුරපදය යාවත්කාලීන කරන්න'
+                          : 'Update your sign-in password anytime to keep your account secure',
+                    ),
+                    const SizedBox(height: 10),
+                    _buildPasswordSettingsCard(isSi),
+                    const SizedBox(height: 20),
+                  ],
+
                   // 3. Language Preference (Live sync with languageProvider)
                   _buildSectionHeading(
                     icon: LucideIcons.languages,
@@ -319,6 +334,469 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openChangePasswordDialog(bool isSi) async {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+
+    bool obscureCurrent = true;
+    bool obscureNew = true;
+    bool obscureConfirm = true;
+    bool isSubmitting = false;
+    String? errorText;
+
+    final updated = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> submit() async {
+              final cur = currentCtrl.text;
+              final next = newCtrl.text.trim();
+              final conf = confirmCtrl.text.trim();
+
+              if (cur.isEmpty) {
+                setDialogState(() {
+                  errorText = isSi
+                      ? 'කරුණාකර ඔබේ වත්මන් මුරපදය ඇතුළත් කරන්න.'
+                      : 'Please enter your current password.';
+                });
+                return;
+              }
+              if (next.length < 6) {
+                setDialogState(() {
+                  errorText = isSi
+                      ? 'නව මුරපදය අවම වශයෙන් අකුරු 6ක් විය යුතුය.'
+                      : 'New password must be at least 6 characters.';
+                });
+                return;
+              }
+              if (next != conf) {
+                setDialogState(() {
+                  errorText = isSi
+                      ? 'නව මුරපද දෙක නොගැලපේ. කරුණාකර නැවත පරීක්ෂා කරන්න.'
+                      : 'New password and confirmation do not match.';
+                });
+                return;
+              }
+              if (next == cur) {
+                setDialogState(() {
+                  errorText = isSi
+                      ? 'නව මුරපදය වත්මන් මුරපදයට වඩා වෙනස් විය යුතුය.'
+                      : 'New password must be different from your current password.';
+                });
+                return;
+              }
+
+              setDialogState(() {
+                isSubmitting = true;
+                errorText = null;
+              });
+
+              final res = await ref.read(authProvider).changePassword(
+                    currentPassword: cur,
+                    newPassword: next,
+                  );
+
+              if (!ctx.mounted) return;
+              if (res.success) {
+                Navigator.of(ctx).pop(true);
+              } else {
+                setDialogState(() {
+                  isSubmitting = false;
+                  errorText = res.message ??
+                      (isSi
+                          ? 'මුරපදය යාවත්කාලීන කිරීමට නොහැකි විය.'
+                          : 'Could not update password.');
+                });
+              }
+            }
+
+            InputDecoration fieldDeco({
+              required String label,
+              required String hint,
+              required bool obscure,
+              required VoidCallback onToggle,
+            }) {
+              return InputDecoration(
+                labelText: label,
+                hintText: hint,
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                prefixIcon: const Icon(
+                  LucideIcons.lock,
+                  size: 17,
+                  color: Color(0xFF4F46E5),
+                ),
+                suffixIcon: IconButton(
+                  onPressed: onToggle,
+                  icon: Icon(
+                    obscure ? LucideIcons.eyeOff : LucideIcons.eye,
+                    size: 17,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF4F46E5),
+                    width: 1.5,
+                  ),
+                ),
+              );
+            }
+
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              backgroundColor: Colors.white,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2FF),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: const Icon(
+                                LucideIcons.keyRound,
+                                size: 22,
+                                color: Color(0xFF4F46E5),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isSi
+                                        ? 'මුරපදය යාවත්කාලීන කරන්න'
+                                        : 'Update Password',
+                                    style: const TextStyle(
+                                      fontSize: 17.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isSi
+                                        ? 'අවම වශයෙන් අකුරු 6ක නව මුරපදයක් යොදන්න'
+                                        : 'Choose a new password with at least 6 characters',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.body,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => Navigator.of(ctx).pop(false),
+                              icon: const Icon(
+                                LucideIcons.x,
+                                size: 18,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        if (errorText != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF2F2),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFFECACA),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 17,
+                                  color: Color(0xFFDC2626),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    errorText!,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFFB91C1C),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        TextField(
+                          controller: currentCtrl,
+                          obscureText: obscureCurrent,
+                          enabled: !isSubmitting,
+                          autofillHints: const [],
+                          decoration: fieldDeco(
+                            label: isSi ? 'වත්මන් මුරපදය' : 'Current Password',
+                            hint: isSi
+                                ? 'ඔබේ දැනට භාවිතා කරන මුරපදය'
+                                : 'Enter current password',
+                            obscure: obscureCurrent,
+                            onToggle: () => setDialogState(
+                              () => obscureCurrent = !obscureCurrent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: newCtrl,
+                          obscureText: obscureNew,
+                          enabled: !isSubmitting,
+                          autofillHints: const [],
+                          decoration: fieldDeco(
+                            label: isSi ? 'නව මුරපදය' : 'New Password',
+                            hint: isSi
+                                ? 'අවම වශයෙන් අකුරු 6ක්'
+                                : 'At least 6 characters',
+                            obscure: obscureNew,
+                            onToggle: () =>
+                                setDialogState(() => obscureNew = !obscureNew),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: confirmCtrl,
+                          obscureText: obscureConfirm,
+                          enabled: !isSubmitting,
+                          autofillHints: const [],
+                          onSubmitted: (_) => isSubmitting ? null : submit(),
+                          decoration: fieldDeco(
+                            label: isSi
+                                ? 'නව මුරපදය තහවුරු කරන්න'
+                                : 'Confirm New Password',
+                            hint: isSi
+                                ? 'නව මුරපදය නැවත ඇතුළත් කරන්න'
+                                : 'Re-enter new password',
+                            obscure: obscureConfirm,
+                            onToggle: () => setDialogState(
+                              () => obscureConfirm = !obscureConfirm,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: isSubmitting
+                                  ? null
+                                  : () => Navigator.of(ctx).pop(false),
+                              child: Text(
+                                isSi ? 'අවලංගු කරන්න' : 'Cancel',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton.icon(
+                              onPressed: isSubmitting ? null : submit,
+                              icon: isSubmitting
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      LucideIcons.check,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                              label: Text(
+                                isSubmitting
+                                    ? (isSi ? 'සුරකිමින්...' : 'Updating...')
+                                    : (isSi
+                                        ? 'මුරපදය සුරකින්න'
+                                        : 'Save Password'),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF4F46E5),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+
+    if (updated == true && mounted) {
+      _showSavedToast(
+        isSi
+            ? 'මුරපදය සාර්ථකව යාවත්කාලීන කරන ලදී!'
+            : 'Password updated successfully!',
+      );
+    }
+  }
+
+  Widget _buildPasswordSettingsCard(bool isSi) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFF4F46E5).withValues(alpha: 0.28),
+          width: 1.3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 14,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    LucideIcons.keyRound,
+                    color: Color(0xFF4F46E5),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isSi ? 'පිවිසුම් මුරපදය වෙනස් කරන්න' : 'Sign-In Password',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        isSi
+                            ? 'ඔබේ වත්මන් මුරපදය තහවුරු කර නව මුරපදයක් සකසා ගන්න.'
+                            : 'Verify your current password and choose a new password for your account.',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.body,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => _openChangePasswordDialog(isSi),
+            icon: const Icon(
+              LucideIcons.lockKeyhole,
+              size: 16,
+              color: Colors.white,
+            ),
+            label: Text(
+              isSi ? 'මුරපදය යාවත්කාලීන කරන්න' : 'Update Password',
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4F46E5),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
