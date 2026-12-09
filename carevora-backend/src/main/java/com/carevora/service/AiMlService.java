@@ -5,12 +5,14 @@ import com.carevora.dto.cognitive.CognitiveAiResult;
 import com.carevora.dto.cognitive.CognitiveAssessmentResponse;
 import com.carevora.entity.Assessment;
 import com.carevora.entity.CognitiveAssessment;
+import com.carevora.entity.ContributingFactor;
 import com.carevora.entity.Resident;
 import com.carevora.entity.SocialAudit;
 import com.carevora.exception.AiServiceException;
 import com.carevora.exception.BadRequestException;
 import com.carevora.repository.AssessmentRepository;
 import com.carevora.repository.CognitiveAssessmentRepository;
+import com.carevora.repository.ContributingFactorRepository;
 import com.carevora.repository.ResidentRepository;
 import com.carevora.repository.SocialAuditRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,8 +48,14 @@ public class AiMlService {
     private final ResidentRepository residentRepository;
     private final SocialAuditRepository socialAuditRepository;
     private final CognitiveAssessmentRepository cognitiveAssessmentRepository;
+    private ContributingFactorRepository contributingFactorRepository;
     private final ObjectMapper objectMapper;
     private final String aiServiceBaseUrl;
+
+    @Autowired(required = false)
+    public void setContributingFactorRepository(ContributingFactorRepository contributingFactorRepository) {
+        this.contributingFactorRepository = contributingFactorRepository;
+    }
 
     @Autowired
     public AiMlService(
@@ -91,7 +99,9 @@ public class AiMlService {
     public ApiResponse<Map<String, Object>> predictTrajectory(Long residentId) {
         double qScore = 80.0;
         Double sScore = null;
-        List<Double> historyScores = Collections.emptyList();
+        Double latestFacialScore = null;
+        Double latestVocalScore = null;
+        List<Map<String, Object>> historySessions = new ArrayList<>();
         Map<String, Object> rawFeatures = new HashMap<>();
 
         if (residentRepository != null) {
@@ -134,13 +144,87 @@ public class AiMlService {
         }
 
         if (assessmentRepository != null) {
-            List<Assessment> assessments = assessmentRepository.findByResidentIdOrderByCreatedAtDesc(residentId);
-            historyScores = assessments.stream()
-                    .map(Assessment::getOverallScore)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(Collectors.toList());
+            List<Assessment> assessments = new ArrayList<>(assessmentRepository.findByResidentIdOrderByCreatedAtDesc(residentId));
             // Assessments query is ordered DESC for UI history listing; reverse to chronological order (ASC) for longitudinal temporal regression
-            Collections.reverse(historyScores);
+            Collections.reverse(assessments);
+
+            Map<Long, List<ContributingFactor>> factorsByAssessment = new HashMap<>();
+            if (contributingFactorRepository != null && !assessments.isEmpty()) {
+                List<ContributingFactor> allFactors = contributingFactorRepository.findByResidentId(residentId);
+                if (allFactors != null) {
+                    for (ContributingFactor cf : allFactors) {
+                        if (cf.getAssessment() != null && cf.getAssessment().getId() != null) {
+                            factorsByAssessment
+                                    .computeIfAbsent(cf.getAssessment().getId(), k -> new ArrayList<>())
+                                    .add(cf);
+                        }
+                    }
+                }
+            }
+
+            for (Assessment a : assessments) {
+                Double sessionQ = a.getEmotionalScore() != null ? a.getEmotionalScore() : a.getOverallScore();
+                Double sessionS = a.getSocialScore() != null ? a.getSocialScore() : sScore;
+                Double sessionF = null;
+                Double sessionV = null;
+
+                List<ContributingFactor> sessionFactors = factorsByAssessment.getOrDefault(a.getId(), Collections.emptyList());
+                for (ContributingFactor cf : sessionFactors) {
+                    String cat = cf.getCategory() != null ? cf.getCategory().trim().toLowerCase() : "";
+                    if ("questionnaire".equals(cat) && cf.getScore() != null) {
+                        sessionQ = cf.getScore();
+                    } else if ("facial".equals(cat) && cf.getScore() != null) {
+                        sessionF = cf.getScore();
+                    } else if (("voice".equals(cat) || "vocal".equals(cat)) && cf.getScore() != null) {
+                        sessionV = cf.getScore();
+                    } else if ("social".equals(cat) && sessionS == null && cf.getScore() != null) {
+                        sessionS = cf.getScore();
+                    }
+                }
+
+                // Compute fused multimodal score over recorded modalities using Sec 3.2 weights (0.40 Q, 0.25 S, 0.20 F, 0.15 V)
+                double weightedSum = 0.0;
+                double weightTotal = 0.0;
+                if (sessionQ != null) {
+                    weightedSum += sessionQ * 0.40;
+                    weightTotal += 0.40;
+                }
+                if (sessionS != null) {
+                    weightedSum += sessionS * 0.25;
+                    weightTotal += 0.25;
+                }
+                if (sessionF != null) {
+                    weightedSum += sessionF * 0.20;
+                    weightTotal += 0.20;
+                    latestFacialScore = sessionF;
+                }
+                if (sessionV != null) {
+                    weightedSum += sessionV * 0.15;
+                    weightTotal += 0.15;
+                    latestVocalScore = sessionV;
+                }
+
+                Double fusedSessionScore = weightTotal > 0.0
+                        ? Math.round((weightedSum / weightTotal) * 10.0) / 10.0
+                        : a.getOverallScore();
+
+                if (fusedSessionScore != null) {
+                    Map<String, Object> sessionPoint = new HashMap<>();
+                    sessionPoint.put("score", fusedSessionScore);
+                    if (sessionQ != null) sessionPoint.put("questionnaire", sessionQ);
+                    if (sessionS != null) sessionPoint.put("social", sessionS);
+                    if (sessionF != null) sessionPoint.put("facial", sessionF);
+                    if (sessionV != null) sessionPoint.put("vocal", sessionV);
+                    historySessions.add(sessionPoint);
+                }
+
+                if (sessionQ != null) {
+                    qScore = sessionQ;
+                }
+                if (sessionS != null && sScore == null) {
+                    sScore = sessionS;
+                }
+            }
         }
 
         try {
@@ -148,8 +232,16 @@ public class AiMlService {
             req.put("resident_id", residentId);
             req.put("questionnaire_score", qScore);
             req.put("social_score", sScore);
-            req.put("history_scores", historyScores);
+            req.put("history_scores", historySessions);
             req.put("score_domain", "wellness");
+            if (latestFacialScore != null) {
+                req.put("facial_cues", Map.of("affect_score", latestFacialScore));
+                rawFeatures.put("facial_score", latestFacialScore);
+            }
+            if (latestVocalScore != null) {
+                req.put("vocal_cues", Map.of("vocal_wellness_score", latestVocalScore));
+                rawFeatures.put("vocal_score", latestVocalScore);
+            }
             if (!rawFeatures.isEmpty()) {
                 req.put("raw_features", rawFeatures);
             }
