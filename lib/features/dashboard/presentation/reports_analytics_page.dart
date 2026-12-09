@@ -220,6 +220,26 @@ class _EmotionalScoresSnapshot {
   });
 }
 
+class _CognitiveScoresSnapshot {
+  final double? dailyFinalScore;
+  final DateTime? dailyDate;
+  final int dailySessionCount;
+  final List<CognitiveSubmissionResult> dailySessions;
+  final double? weeklyFinalScore;
+  final int weeklyActiveDays;
+  final String weeklyRangeLabel;
+
+  const _CognitiveScoresSnapshot({
+    this.dailyFinalScore,
+    this.dailyDate,
+    this.dailySessionCount = 0,
+    this.dailySessions = const [],
+    this.weeklyFinalScore,
+    this.weeklyActiveDays = 0,
+    required this.weeklyRangeLabel,
+  });
+}
+
 enum _AnalyticsLens { all, cognitive, emotional, metabolic }
 
 class ReportsAnalyticsPage extends ConsumerStatefulWidget {
@@ -241,6 +261,13 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   final TextEditingController _searchController = TextEditingController();
   DateTime? _lastUpdatedAt;
   late DateTime _selectedEmotionalDailyDate = _defaultYesterdayDate();
+  DateTime? _selectedCognitiveDailyDate;
+  int? _cognitiveWeekOffset; // 0 = current week (Mon..Sun), -1 = previous week
+  Map<int, List<CognitiveSubmissionResult>>? _cognitiveHistoryByResident;
+
+  DateTime get _effectiveCognitiveDailyDate =>
+      _selectedCognitiveDailyDate ?? _defaultYesterdayDate();
+  int get _effectiveCognitiveWeekOffset => _cognitiveWeekOffset ?? 0;
 
   static DateTime _defaultYesterdayDate() {
     final now = DateTime.now();
@@ -366,6 +393,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
           fallbackResidents: {for (final r in baseRows) r.id: r.name},
         );
 
+        final Map<int, List<CognitiveSubmissionResult>> cogHistoryByResident = {};
+
         final enrichedFuture = Future.wait(
           baseRows.map((row) async {
             final cogFuture = () async {
@@ -388,11 +417,12 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                 final avg = pts.isEmpty
                     ? null
                     : pts.fold<double>(0.0, (s, p) => s + p.score) / pts.length;
-                return (avg: avg, points: pts);
+                return (avg: avg, points: pts, history: cogList);
               } catch (_) {
                 return (
                   avg: null as double?,
                   points: const <({DateTime timestamp, double score})>[],
+                  history: const <CognitiveSubmissionResult>[],
                 );
               }
             }();
@@ -512,6 +542,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             }();
 
             final cogRes = await cogFuture;
+            cogHistoryByResident[row.id] = cogRes.history;
             final emoRes = await emoFuture;
             final metaRes = await metaFuture;
 
@@ -552,6 +583,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         if (mounted) {
           setState(() {
             _residents = enriched;
+            _cognitiveHistoryByResident = cogHistoryByResident;
             _isLoadingMetabolic = false;
             _lastUpdatedAt = DateTime.now();
           });
@@ -1500,6 +1532,9 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   // 4. INTERACTIVE CHARTS ROW (Grouped Bar Chart + Risk Distribution Donut)
   // ============================================================================
   Widget _buildChartsRow(bool isSi) {
+    if (_lens == _AnalyticsLens.cognitive) {
+      return _buildCognitiveFourChartsSection(isSi);
+    }
     if (_lens == _AnalyticsLens.emotional) {
       return _buildEmotionalFourChartsSection(isSi);
     }
@@ -1665,6 +1700,1579 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       }
     }
     return (high: high, mod: mod, low: low, unscreened: unscreened);
+  }
+
+  // ============================================================================
+  // COGNITIVE 4-CHART DAILY + WEEKLY SECTION (100% Real DB Data)
+  // ============================================================================
+  double? _extractCognitiveSessionScore(CognitiveSubmissionResult c) {
+    final acrf = _normalizePct(c.acrfScore);
+    if (acrf != null) return acrf;
+    final domains = <double>[
+      if (_normalizePct(c.orientation) != null) _normalizePct(c.orientation)!,
+      if (_normalizePct(c.memory) != null) _normalizePct(c.memory)!,
+      if (_normalizePct(c.attention) != null) _normalizePct(c.attention)!,
+      if (_normalizePct(c.recall) != null) _normalizePct(c.recall)!,
+      if (_normalizePct(c.reasoning) != null) _normalizePct(c.reasoning)!,
+    ];
+    if (domains.isEmpty) return null;
+    return domains.reduce((a, b) => a + b) / domains.length;
+  }
+
+  DateTime? _latestAssessedCognitiveDate() {
+    final map = _cognitiveHistoryByResident;
+    if (map == null || map.isEmpty) return null;
+    DateTime? latest;
+    for (final list in map.values) {
+      for (final c in list) {
+        if (_extractCognitiveSessionScore(c) == null) continue;
+        final ts = c.createdAt != null
+            ? DateTime.tryParse(c.createdAt!)?.toLocal()
+            : null;
+        if (ts == null) continue;
+        final day = DateTime(ts.year, ts.month, ts.day);
+        if (latest == null || day.isAfter(latest)) {
+          latest = day;
+        }
+      }
+    }
+    return latest;
+  }
+
+  _CognitiveScoresSnapshot _computeCognitiveSnapshot(
+    _ResidentAnalyticsRow r,
+    List<CognitiveSubmissionResult> history,
+    DateTime selectedDailyDate,
+    DateTime weekStart,
+    DateTime weekEnd,
+  ) {
+    final Map<DateTime, List<CognitiveSubmissionResult>> dailySessionMap = {};
+    final Map<DateTime, List<double>> dailyMap = {};
+
+    for (final c in history) {
+      final ts = c.createdAt != null
+          ? DateTime.tryParse(c.createdAt!)?.toLocal()
+          : null;
+      final score = _extractCognitiveSessionScore(c);
+      if (ts == null || score == null) continue;
+      final dayKey = DateTime(ts.year, ts.month, ts.day);
+      dailyMap.putIfAbsent(dayKey, () => []).add(score.clamp(0.0, 100.0));
+      dailySessionMap.putIfAbsent(dayKey, () => []).add(c);
+    }
+
+    final Map<DateTime, double> dailyAvgs = {
+      for (final entry in dailyMap.entries)
+        entry.key: double.parse(
+          (entry.value.reduce((a, b) => a + b) / entry.value.length)
+              .toStringAsFixed(1),
+        ),
+    };
+
+    // 1. Selected Day End-of-Day Cognitive Final Score
+    final targetDay = DateTime(
+      selectedDailyDate.year,
+      selectedDailyDate.month,
+      selectedDailyDate.day,
+    );
+    double? dailyFinalScore;
+    DateTime? dailyDate;
+    int dailySessionCount = 0;
+    List<CognitiveSubmissionResult> dailySessions = const [];
+
+    if (dailyAvgs.containsKey(targetDay)) {
+      final rawDaySessions = List<CognitiveSubmissionResult>.from(
+        dailySessionMap[targetDay] ?? const [],
+      )..sort((a, b) {
+          final dtA = a.createdAt != null
+              ? (DateTime.tryParse(a.createdAt!) ??
+                  DateTime.fromMillisecondsSinceEpoch(0))
+              : DateTime.fromMillisecondsSinceEpoch(0);
+          final dtB = b.createdAt != null
+              ? (DateTime.tryParse(b.createdAt!) ??
+                  DateTime.fromMillisecondsSinceEpoch(0))
+              : DateTime.fromMillisecondsSinceEpoch(0);
+          return dtA.compareTo(dtB);
+        });
+      dailyDate = targetDay;
+      dailyFinalScore = dailyAvgs[targetDay];
+      dailySessionCount = rawDaySessions.length;
+      dailySessions = rawDaySessions;
+    }
+
+    // 2. Weekly Calendar Window (Mon-Sun), matching Weekly Cognitive Wellness
+    double? weeklyFinalScore;
+    int weeklyActiveDays = 0;
+    final String weeklyRangeLabel = _formatDateRange(weekStart, weekEnd);
+
+    final weekDays = dailyAvgs.keys
+        .where((d) => !d.isBefore(weekStart) && !d.isAfter(weekEnd))
+        .toList();
+    if (weekDays.isNotEmpty) {
+      final total = weekDays.map((d) => dailyAvgs[d]!).reduce((a, b) => a + b);
+      weeklyFinalScore =
+          double.parse((total / weekDays.length).toStringAsFixed(1));
+      weeklyActiveDays = weekDays.length;
+    }
+
+    return _CognitiveScoresSnapshot(
+      dailyFinalScore: dailyFinalScore,
+      dailyDate: dailyDate,
+      dailySessionCount: dailySessionCount,
+      dailySessions: dailySessions,
+      weeklyFinalScore: weeklyFinalScore,
+      weeklyActiveDays: weeklyActiveDays,
+      weeklyRangeLabel: weeklyRangeLabel,
+    );
+  }
+
+  Widget _buildCognitiveFourChartsSection(bool isSi) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final minSelectableDate = today.subtract(const Duration(days: 365));
+
+    final rawSelected = _effectiveCognitiveDailyDate;
+    final selectedDate = DateTime(
+      rawSelected.year,
+      rawSelected.month,
+      rawSelected.day,
+    );
+
+    final int weekOffset = _effectiveCognitiveWeekOffset;
+    final thisMonday = today.subtract(Duration(days: today.weekday - 1));
+    final weekStart = thisMonday.add(Duration(days: weekOffset * 7));
+    final weekEnd = weekStart.add(const Duration(days: 6));
+    final String weekRangeText = weekStart.year == weekEnd.year
+        ? '${_formatDateRange(weekStart, weekEnd)} ${weekEnd.year}'
+        : '${weekStart.day} ${_monthShort(weekStart.month)} ${weekStart.year} – ${weekEnd.day} ${_monthShort(weekEnd.month)} ${weekEnd.year}';
+
+    final historyMap = _cognitiveHistoryByResident ?? const {};
+    final Map<int, _CognitiveScoresSnapshot> snapshots = {
+      for (final r in _residents)
+        r.id: _computeCognitiveSnapshot(
+          r,
+          historyMap[r.id] ?? const [],
+          selectedDate,
+          weekStart,
+          weekEnd,
+        ),
+    };
+
+    final dailyScores =
+        _residents.map((r) => snapshots[r.id]?.dailyFinalScore).toList();
+    final weeklyScores =
+        _residents.map((r) => snapshots[r.id]?.weeklyFinalScore).toList();
+
+    final dailyVals = dailyScores.whereType<double>().toList();
+    final weeklyVals = weeklyScores.whereType<double>().toList();
+    final double? dailyFacilityAvg = dailyVals.isEmpty
+        ? null
+        : dailyVals.reduce((a, b) => a + b) / dailyVals.length;
+    final double? weeklyFacilityAvg = weeklyVals.isEmpty
+        ? null
+        : weeklyVals.reduce((a, b) => a + b) / weeklyVals.length;
+
+    final dailyStats = _emotionalTierStats(dailyScores);
+    final weeklyStats = _emotionalTierStats(weeklyScores);
+
+    String dayNameSi(int weekday) {
+      const names = [
+        'සඳුදා',
+        'අඟහ.',
+        'බදාදා',
+        'බ්‍රහස්.',
+        'සිකු.',
+        'සෙන.',
+        'ඉරිදා',
+      ];
+      return (weekday >= 1 && weekday <= 7) ? names[weekday - 1] : '';
+    }
+
+    String dayNameEn(int weekday) {
+      const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return (weekday >= 1 && weekday <= 7) ? names[weekday - 1] : '';
+    }
+
+    final String rawDayText = isSi
+        ? '${dayNameSi(selectedDate.weekday)}, ${selectedDate.day} ${_monthShort(selectedDate.month)} ${selectedDate.year}'
+        : '${dayNameEn(selectedDate.weekday)}, ${selectedDate.day} ${_monthShort(selectedDate.month)} ${selectedDate.year}';
+
+    final String selectedDateLabel;
+    if (selectedDate == yesterday) {
+      selectedDateLabel = isSi ? 'ඊයේ • $rawDayText' : 'Yesterday • $rawDayText';
+    } else if (selectedDate == today) {
+      selectedDateLabel = isSi ? 'අද • $rawDayText' : 'Today • $rawDayText';
+    } else {
+      selectedDateLabel = rawDayText;
+    }
+
+    final bool canGoPrev = selectedDate.isAfter(minSelectableDate);
+    final bool canGoNext = selectedDate.isBefore(today);
+
+    final dailyDateControl = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: _cogColor.withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _cogColor.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: canGoPrev
+                ? () => setState(
+                      () => _selectedCognitiveDailyDate =
+                          selectedDate.subtract(const Duration(days: 1)),
+                    )
+                : null,
+            icon: Icon(
+              LucideIcons.chevronLeft,
+              size: 16,
+              color: canGoPrev ? _cogColor : const Color(0xFFCBD5E1),
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            tooltip: isSi ? 'පෙර දිනය' : 'Previous day',
+          ),
+          InkWell(
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: selectedDate.isAfter(today)
+                    ? today
+                    : (selectedDate.isBefore(minSelectableDate)
+                        ? minSelectableDate
+                        : selectedDate),
+                firstDate: minSelectableDate,
+                lastDate: today,
+                builder: (ctx, child) {
+                  return Theme(
+                    data: Theme.of(ctx).copyWith(
+                      colorScheme: const ColorScheme.light(
+                        primary: _cogColor,
+                        onPrimary: Colors.white,
+                        surface: Colors.white,
+                        onSurface: Color(0xFF0F172A),
+                      ),
+                    ),
+                    child: child!,
+                  );
+                },
+              );
+              if (picked != null && mounted) {
+                setState(() {
+                  _selectedCognitiveDailyDate =
+                      DateTime(picked.year, picked.month, picked.day);
+                });
+              }
+            },
+            borderRadius: BorderRadius.circular(99),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.calendar, size: 13.5, color: _cogColor),
+                  const SizedBox(width: 6),
+                  Text(
+                    selectedDateLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: _cogColor,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(LucideIcons.chevronDown, size: 13, color: _cogColor),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: canGoNext
+                ? () => setState(
+                      () => _selectedCognitiveDailyDate =
+                          selectedDate.add(const Duration(days: 1)),
+                    )
+                : null,
+            icon: Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: canGoNext ? _cogColor : const Color(0xFFCBD5E1),
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            tooltip: isSi ? 'ඊළඟ දිනය' : 'Next day',
+          ),
+        ],
+      ),
+    );
+
+    const Color weeklyAccent = Color(0xFF2563EB);
+    final latestAssessedDay = _latestAssessedCognitiveDate();
+
+    final bool canGoPrevWeek = weekOffset > -52;
+    final bool canGoNextWeek = weekOffset < 0;
+
+    final weeklyDateControl = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: weeklyAccent.withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: weeklyAccent.withValues(alpha: 0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: canGoPrevWeek
+                ? () => setState(() => _cognitiveWeekOffset = weekOffset - 1)
+                : null,
+            icon: Icon(
+              LucideIcons.chevronLeft,
+              size: 16,
+              color: canGoPrevWeek ? weeklyAccent : const Color(0xFFCBD5E1),
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            tooltip: isSi ? 'පෙර සතිය' : 'Previous week',
+          ),
+          InkWell(
+            onTap: weekOffset != 0
+                ? () => setState(() => _cognitiveWeekOffset = 0)
+                : null,
+            borderRadius: BorderRadius.circular(99),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    LucideIcons.calendar,
+                    size: 13.5,
+                    color: weeklyAccent,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    weekRangeText,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: weeklyAccent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: canGoNextWeek
+                ? () => setState(() => _cognitiveWeekOffset = weekOffset + 1)
+                : null,
+            icon: Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: canGoNextWeek ? weeklyAccent : const Color(0xFFCBD5E1),
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            tooltip: isSi ? 'ඊළඟ සතිය' : 'Next week',
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ------------------------------------------------------------------
+        // SECTION 1 (Charts 1 & 2): Selected Day End-of-Day Cognitive Score
+        // ------------------------------------------------------------------
+        _buildEmotionalPairBanner(
+          title: isSi
+              ? 'දවස අවසාන මතක සුව ලකුණු — දෛනික ප්‍රගතිය'
+              : 'End-of-Day Cognitive Score — Daily Snapshot',
+          subtitle: isSi
+              ? 'තෝරාගත් දිනයේ මතක සුව ඇගයීම් සිදු කළ නේවාසිකයින් පමණක් පෙන්වයි'
+              : 'Shows only residents who completed cognitive assessments on the selected date',
+          dateControl: dailyDateControl,
+          formulaChips: isSi
+              ? const [
+                  '🧭 දිශානතිය',
+                  '🧠 මතකය',
+                  '👁️ අවධානය',
+                  '✨ සිහිකැඳවීම',
+                  '💡 තර්කනය',
+                ]
+              : const [
+                  '🧭 Orientation',
+                  '🧠 Memory',
+                  '👁️ Attention',
+                  '✨ Recall',
+                  '💡 Reasoning',
+                ],
+          checkedLabel: isSi ? 'පරීක්ෂා කළ' : 'Checked',
+          checkedValue: '${dailyVals.length} / ${_residents.length}',
+          avgLabel: isSi ? 'දෛනික සාමාන්‍යය' : 'Daily Avg',
+          avgValue: dailyFacilityAvg != null
+              ? '${dailyFacilityAvg.toStringAsFixed(1)}%'
+              : '--',
+          icon: LucideIcons.brain,
+          accent: _cogColor,
+          secondaryAccent: _metaColor,
+          bgColors: const [
+            Color(0xFFEEF2FF),
+            Color(0xFFF5F7FF),
+            Color(0xFFFFFFFF),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _buildResponsivePairLayout(
+          barCard: _buildCognitiveScoreBarCard(
+            isSi: isSi,
+            title: isSi
+                ? 'දවස අවසාන මතක සුව ලකුණු (%)'
+                : 'End-of-Day Cognitive Final Score (%)',
+            subtitle: isSi
+                ? '$selectedDateLabel දින පරීක්ෂා කළ අය (විස්තර බැලීමට bar මත click කරන්න)'
+                : 'Active elders on $selectedDateLabel (click any bar for summary)',
+            legendLabel: isSi ? 'දෛනික අවසන්' : 'Daily Final',
+            accent: _cogColor,
+            snapshots: snapshots,
+            isWeekly: false,
+            onTapResidentBar: (r, snap) {
+              if (snap.dailySessions.isNotEmpty) {
+                _showCognitiveDaySummaryDialog(
+                  resident: r,
+                  snap: snap,
+                  selectedDateLabel: selectedDateLabel,
+                  isSi: isSi,
+                );
+              }
+            },
+          ),
+          donutCard: _buildEmotionalRiskDonutCard(
+            isSi: isSi,
+            title: isSi
+                ? 'දවස අවසාන අවදානම් සාරාංශය'
+                : 'End-of-Day Risk Summary',
+            subtitle: isSi
+                ? '$selectedDateLabel දිනයේ හොඳ තත්ත්වයේ සහ අවධානය අවශ්‍ය ගණන'
+                : 'Risk breakdown for $selectedDateLabel',
+            stats: dailyStats,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildCognitiveSelectedDaySummaryPanel(
+          isSi: isSi,
+          selectedDateLabel: selectedDateLabel,
+          snapshots: snapshots,
+          latestAssessedDay: latestAssessedDay,
+          selectedDate: selectedDate,
+        ),
+        const SizedBox(height: 32),
+
+        // ------------------------------------------------------------------
+        // SECTION 2 (Charts 3 & 4): Weekly 7-Day Calculated Cognitive Score
+        // ------------------------------------------------------------------
+        _buildEmotionalPairBanner(
+          title: weekOffset == 0
+              ? (isSi
+                  ? 'මේ සතියේ දින 7 මතක සුව ලකුණු — සතිපතා සාරාංශය'
+                  : 'Weekly 7-Day Cognitive Score — Current Week')
+              : (isSi
+                  ? 'පසුගිය සතියේ දින 7 මතක සුව ලකුණු — සතිපතා සාරාංශය'
+                  : 'Weekly 7-Day Cognitive Score — Past Week Summary'),
+          subtitle: isSi
+              ? 'සඳුදා – ඉරිදා සතිය තුළ සිදු කළ දෛනික මතක සුව ලකුණුවලින් ගණනය කළ සාමාන්‍යය'
+              : 'Final cognitive score calculated across all assessed days in the selected Mon–Sun week',
+          dateControl: weeklyDateControl,
+          formulaChips: isSi
+              ? const ['📅 සඳුදා – ඉරිදා සතිය', '📊 දෛනික ලකුණු සාමාන්‍යය']
+              : const ['📅 Mon – Sun Week', '📊 Avg of Daily Finals'],
+          checkedLabel: isSi ? 'පරීක්ෂා කළ' : 'Checked',
+          checkedValue: '${weeklyVals.length} / ${_residents.length}',
+          avgLabel: isSi ? 'සතිපතා සාමාන්‍යය' : 'Weekly Avg',
+          avgValue: weeklyFacilityAvg != null
+              ? '${weeklyFacilityAvg.toStringAsFixed(1)}%'
+              : '--',
+          icon: LucideIcons.calendarDays,
+          accent: weeklyAccent,
+          secondaryAccent: const Color(0xFF4F46E5),
+          bgColors: const [
+            Color(0xFFEFF6FF),
+            Color(0xFFF8FAFF),
+            Color(0xFFFFFFFF),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _buildResponsivePairLayout(
+          barCard: _buildCognitiveScoreBarCard(
+            isSi: isSi,
+            title: isSi
+                ? 'සතියේ දින 7 මතක සුව අවසන් ලකුණු (%)'
+                : 'Weekly 7-Day Cognitive Final Score (%)',
+            subtitle: isSi
+                ? 'දින 7ම ගණනය වී එන සතිපතා මතක සුව ලකුණු'
+                : 'Weekly calculated cognitive wellness score per resident',
+            legendLabel: isSi ? 'දින 7 අවසන්' : '7-Day Final',
+            accent: weeklyAccent,
+            snapshots: snapshots,
+            isWeekly: true,
+          ),
+          donutCard: _buildEmotionalRiskDonutCard(
+            isSi: isSi,
+            title: isSi
+                ? 'සතිපතා දින 7 අවදානම් සාරාංශය'
+                : 'Weekly 7-Day Risk Summary',
+            subtitle: isSi
+                ? 'දින 7 අවසන් ලකුණු අනුව හොඳ තත්ත්වයේ සහ අවධානය අවශ්‍ය ගණන'
+                : 'Risk breakdown from the 7-day weekly final scores',
+            stats: weeklyStats,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCognitiveScoreBarCard({
+    required bool isSi,
+    required String title,
+    required String subtitle,
+    required String legendLabel,
+    required Color accent,
+    required Map<int, _CognitiveScoresSnapshot> snapshots,
+    required bool isWeekly,
+    void Function(
+      _ResidentAnalyticsRow resident,
+      _CognitiveScoresSnapshot snap,
+    )? onTapResidentBar,
+  }) {
+    final chartRows = _residents;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                children: [
+                  _buildLegendDot(legendLabel, accent),
+                  _buildLegendDot(
+                    isSi ? 'අවධානයට (50-69%)' : 'Watch (50-69%)',
+                    _modColor,
+                  ),
+                  _buildLegendDot(
+                    isSi ? 'ඉහළ අවදානම් (<50%)' : 'High (<50%)',
+                    _highColor,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 255,
+            child: chartRows.isEmpty
+                ? Center(
+                    child: Text(
+                      isSi
+                          ? 'පෙන්වීමට දත්ත නොමැත'
+                          : 'No resident data available yet',
+                      style: const TextStyle(color: Color(0xFF64748B)),
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double minWidth =
+                          math.max(constraints.maxWidth, chartRows.length * 56.0);
+                      final double barWidth = chartRows.length > 9 ? 16.0 : 22.0;
+
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: minWidth,
+                          height: 255,
+                          child: BarChart(
+                            BarChartData(
+                              maxY: 100,
+                              minY: 0,
+                              alignment: BarChartAlignment.spaceAround,
+                              groupsSpace: 10,
+                              barTouchData: BarTouchData(
+                                enabled: true,
+                                touchCallback: (event, response) {
+                                  if (event is FlTapUpEvent &&
+                                      response?.spot != null &&
+                                      onTapResidentBar != null) {
+                                    final idx =
+                                        response!.spot!.touchedBarGroupIndex;
+                                    if (idx >= 0 && idx < chartRows.length) {
+                                      final tappedResident = chartRows[idx];
+                                      final tappedSnap =
+                                          snapshots[tappedResident.id];
+                                      if (tappedSnap != null) {
+                                        onTapResidentBar(
+                                          tappedResident,
+                                          tappedSnap,
+                                        );
+                                      }
+                                    }
+                                  }
+                                },
+                                touchTooltipData: BarTouchTooltipData(
+                                  getTooltipColor: (_) =>
+                                      const Color(0xFF0F172A),
+                                  tooltipBorderRadius: BorderRadius.circular(10),
+                                  getTooltipItem:
+                                      (group, groupIndex, rod, rodIndex) {
+                                    final r = chartRows[group.x.toInt()];
+                                    final snap = snapshots[r.id];
+                                    final double? val = isWeekly
+                                        ? snap?.weeklyFinalScore
+                                        : snap?.dailyFinalScore;
+
+                                    String detailLine;
+                                    if (val == null) {
+                                      detailLine = isWeekly
+                                          ? (isSi
+                                              ? 'දින 7 වාර්තා නැත'
+                                              : 'No 7-day data')
+                                          : (isSi
+                                              ? 'මෙදින පරීක්ෂා නැත'
+                                              : 'Not checked this day');
+                                    } else if (isWeekly) {
+                                      final days = snap?.weeklyActiveDays ?? 0;
+                                      final range = snap?.weeklyRangeLabel ?? '';
+                                      detailLine =
+                                          '${val.toStringAsFixed(1)}% (${isSi ? 'දින' : 'Days'} $days/7 • $range)';
+                                    } else if (snap != null &&
+                                        snap.dailyDate != null) {
+                                      final d = snap.dailyDate!;
+                                      final dStr =
+                                          '${d.day} ${_monthShort(d.month)}';
+                                      detailLine =
+                                          '${val.toStringAsFixed(1)}% ($dStr • ${isSi ? 'සැසි' : 'Sessions'} ${snap.dailySessionCount})';
+                                    } else {
+                                      detailLine = '${val.toStringAsFixed(1)}%';
+                                    }
+
+                                    return BarTooltipItem(
+                                      '${r.displayName(isSi)}\n$detailLine',
+                                      const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              gridData: FlGridData(
+                                show: true,
+                                drawVerticalLine: false,
+                                horizontalInterval: 25,
+                                getDrawingHorizontalLine: (v) => FlLine(
+                                  color: const Color(0xFFE2E8F0),
+                                  strokeWidth: 1,
+                                  dashArray: [4, 4],
+                                ),
+                              ),
+                              borderData: FlBorderData(show: false),
+                              titlesData: FlTitlesData(
+                                topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                leftTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 38,
+                                    interval: 25,
+                                    getTitlesWidget: (val, meta) => Text(
+                                      '${val.toInt()}%',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 32,
+                                    getTitlesWidget: (val, meta) {
+                                      final idx = val.toInt();
+                                      if (idx < 0 || idx >= chartRows.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(
+                                          chartRows[idx].shortFirstName(isSi),
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF334155),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              barGroups: List.generate(chartRows.length, (i) {
+                                final r = chartRows[i];
+                                final snap = snapshots[r.id];
+                                final double? val = isWeekly
+                                    ? snap?.weeklyFinalScore
+                                    : snap?.dailyFinalScore;
+                                final Color rodColor = val == null
+                                    ? const Color(0xFFCBD5E1)
+                                    : (val >= 70
+                                        ? accent
+                                        : (val >= 50
+                                            ? _modColor
+                                            : _highColor));
+                                return BarChartGroupData(
+                                  x: i,
+                                  barRods: [
+                                    BarChartRodData(
+                                      toY: val ?? 0,
+                                      color: rodColor,
+                                      width: barWidth,
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(7),
+                                      ),
+                                      backDrawRodData:
+                                          BackgroundBarChartRodData(
+                                        show: true,
+                                        toY: 100,
+                                        color: accent.withValues(alpha: 0.08),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCognitiveSelectedDaySummaryPanel({
+    required bool isSi,
+    required String selectedDateLabel,
+    required Map<int, _CognitiveScoresSnapshot> snapshots,
+    required DateTime? latestAssessedDay,
+    required DateTime selectedDate,
+  }) {
+    final assessed = <({
+      _ResidentAnalyticsRow resident,
+      _CognitiveScoresSnapshot snap,
+    })>[];
+    for (final r in _residents) {
+      final snap = snapshots[r.id];
+      if (snap != null &&
+          snap.dailyFinalScore != null &&
+          snap.dailySessions.isNotEmpty) {
+        assessed.add((resident: r, snap: snap));
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _cogColor.withValues(alpha: 0.22),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _cogColor.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 6,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _cogColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      LucideIcons.clipboardList,
+                      size: 17,
+                      color: _cogColor,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isSi
+                              ? '$selectedDateLabel — මතක සුව පරීක්ෂා කළ නේවාසිකයින්ගේ සාරාංශය'
+                              : '$selectedDateLabel — Cognitive Assessed Residents Summary',
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          isSi
+                              ? 'සවිස්තර සැසි සහ දක්ෂතා වාර්තා බැලීමට කාඩ්පතක් මත click කරන්න'
+                              : 'Click any resident card to view full cognitive session breakdown for this date',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _cogColor.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: _cogColor.withValues(alpha: 0.25)),
+                ),
+                child: Text(
+                  isSi
+                      ? 'සහභාගී වූ: ${assessed.length} / ${_residents.length}'
+                      : 'Active: ${assessed.length} / ${_residents.length}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: _cogColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (assessed.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.calendarX,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          isSi
+                              ? '$selectedDateLabel දිනයේ කිසිදු නේවාසිකයෙකු මතක සුව ඇගයීම් සිදු කර නොමැත. වෙනත් දිනයක් තෝරා බලන්න.'
+                              : 'No residents completed cognitive assessments on $selectedDateLabel. Choose another date above.',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF475569),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (latestAssessedDay != null &&
+                      latestAssessedDay != selectedDate)
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _selectedCognitiveDailyDate = latestAssessedDay;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(99),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _cogColor.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: _cogColor.withValues(alpha: 0.30),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.calendarCheck,
+                              size: 14,
+                              color: _cogColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isSi
+                                  ? 'අවසන් පරීක්ෂණ දිනයට යන්න (${latestAssessedDay.day} ${_monthShort(latestAssessedDay.month)} ${latestAssessedDay.year})'
+                                  : 'Jump to latest assessed day (${latestAssessedDay.day} ${_monthShort(latestAssessedDay.month)} ${latestAssessedDay.year})',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: _cogColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final int cols = constraints.maxWidth >= 980
+                    ? 3
+                    : (constraints.maxWidth >= 620 ? 2 : 1);
+                final double cardW =
+                    (constraints.maxWidth - (cols - 1) * 12) / cols;
+
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: assessed.map((entry) {
+                    final r = entry.resident;
+                    final snap = entry.snap;
+                    final score = snap.dailyFinalScore!;
+                    final Color tierColor = score >= 70
+                        ? _lowColor
+                        : (score >= 50 ? _modColor : _highColor);
+                    final String tierLabel = score >= 70
+                        ? (isSi ? 'හොඳ තත්ත්වයේ' : 'Doing Well')
+                        : (score >= 50
+                            ? (isSi ? 'අවධානයට' : 'Needs Watch')
+                            : (isSi ? 'ඉහළ අවදානම්' : 'High Risk'));
+
+                    double? avgDomain(double? Function(CognitiveSubmissionResult) pick) {
+                      final vals = snap.dailySessions
+                          .map((s) => _normalizePct(pick(s)))
+                          .whereType<double>()
+                          .toList();
+                      if (vals.isEmpty) return null;
+                      return vals.reduce((a, b) => a + b) / vals.length;
+                    }
+
+                    final avgOri = avgDomain((s) => s.orientation);
+                    final avgMem = avgDomain((s) => s.memory);
+                    final avgAtt = avgDomain((s) => s.attention);
+                    final avgRec = avgDomain((s) => s.recall);
+                    final avgRea = avgDomain((s) => s.reasoning);
+
+                    final n = snap.dailySessions.length;
+                    final initials = r.name.trim().isNotEmpty
+                        ? r.name
+                            .trim()
+                            .substring(0, math.min(2, r.name.trim().length))
+                            .toUpperCase()
+                        : 'EL';
+
+                    return SizedBox(
+                      width: cardW,
+                      child: InkWell(
+                        onTap: () => _showCognitiveDaySummaryDialog(
+                          resident: r,
+                          snap: snap,
+                          selectedDateLabel: selectedDateLabel,
+                          isSi: isSi,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF5F7FF),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: tierColor.withValues(alpha: 0.35),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  CarevoraAvatar(
+                                    avatarUrl: r.avatarUrl,
+                                    initials: initials,
+                                    radius: 19,
+                                    backgroundColor:
+                                        _cogColor.withValues(alpha: 0.14),
+                                    foregroundColor: _cogColor,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          r.displayName(isSi),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                        Text(
+                                          isSi
+                                              ? 'කාමර ${r.roomNumber} • සැසි $n'
+                                              : 'Room ${r.roomNumber} • $n ${n == 1 ? 'session' : 'sessions'}',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF64748B),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tierColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '${score.toStringAsFixed(1)}%',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: tierColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  if (avgOri != null)
+                                    _buildMicroMetricBadge(
+                                      '🧭 ${isSi ? 'දිශා' : 'Ori'} ${avgOri.round()}%',
+                                      _cogColor,
+                                    ),
+                                  if (avgMem != null)
+                                    _buildMicroMetricBadge(
+                                      '🧠 ${isSi ? 'මතක' : 'Mem'} ${avgMem.round()}%',
+                                      const Color(0xFF2563EB),
+                                    ),
+                                  if (avgAtt != null)
+                                    _buildMicroMetricBadge(
+                                      '👁️ ${isSi ? 'අවධාන' : 'Att'} ${avgAtt.round()}%',
+                                      _metaColor,
+                                    ),
+                                  if (avgRec != null)
+                                    _buildMicroMetricBadge(
+                                      '✨ ${isSi ? 'සිහි' : 'Rec'} ${avgRec.round()}%',
+                                      _emoColor,
+                                    ),
+                                  if (avgRea != null)
+                                    _buildMicroMetricBadge(
+                                      '💡 ${isSi ? 'තර්ක' : 'Rea'} ${avgRea.round()}%',
+                                      const Color(0xFFD97706),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tierColor.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      tierLabel,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: tierColor,
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        isSi ? 'විස්තර බලන්න' : 'View Summary',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: _cogColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      const Icon(
+                                        LucideIcons.arrowRight,
+                                        size: 12,
+                                        color: _cogColor,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showCognitiveDaySummaryDialog({
+    required _ResidentAnalyticsRow resident,
+    required _CognitiveScoresSnapshot snap,
+    required String selectedDateLabel,
+    required bool isSi,
+  }) {
+    final score = snap.dailyFinalScore ?? 0.0;
+    final Color tierColor =
+        score >= 70 ? _lowColor : (score >= 50 ? _modColor : _highColor);
+    final initials = resident.name.trim().isNotEmpty
+        ? resident.name
+            .trim()
+            .substring(0, math.min(2, resident.name.trim().length))
+            .toUpperCase()
+        : 'EL';
+
+    String formatSessionTime(String? iso) {
+      if (iso == null || iso.isEmpty) return '--:--';
+      final dt = DateTime.tryParse(iso)?.toLocal();
+      if (dt == null) return '--:--';
+      final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+      final minute = dt.minute.toString().padLeft(2, '0');
+      final period = dt.hour >= 12 ? 'PM' : 'AM';
+      return '$hour12:$minute $period';
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          backgroundColor: Colors.white,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header
+                Container(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 16, 18),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFEEF2FF), Color(0xFFFFFFFF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      CarevoraAvatar(
+                        avatarUrl: resident.avatarUrl,
+                        initials: initials,
+                        radius: 24,
+                        backgroundColor: _cogColor.withValues(alpha: 0.14),
+                        foregroundColor: _cogColor,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              resident.displayName(isSi),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isSi
+                                  ? 'කාමර ${resident.roomNumber} • $selectedDateLabel'
+                                  : 'Room ${resident.roomNumber} • $selectedDateLabel',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tierColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: tierColor.withValues(alpha: 0.30),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isSi ? 'දෛනික අවසන්' : 'Daily Avg',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: tierColor,
+                              ),
+                            ),
+                            Text(
+                              '${score.toStringAsFixed(1)}%',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                                color: tierColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: const Icon(
+                          LucideIcons.x,
+                          size: 18,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Sessions list
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isSi
+                              ? 'මෙදින සිදු කළ මතක සුව සැසි (${snap.dailySessions.length})'
+                              : 'Completed Cognitive Sessions (${snap.dailySessions.length})',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ...List.generate(snap.dailySessions.length, (idx) {
+                          final s = snap.dailySessions[idx];
+                          final sScore = _extractCognitiveSessionScore(s) ?? 0.0;
+                          final Color sColor = sScore >= 70
+                              ? _lowColor
+                              : (sScore >= 50 ? _modColor : _highColor);
+                          final riskRaw =
+                              (s.riskLevel ?? s.mlPrediction ?? '').trim();
+                          final ori = _normalizePct(s.orientation);
+                          final mem = _normalizePct(s.memory);
+                          final att = _normalizePct(s.attention);
+                          final rec = _normalizePct(s.recall);
+                          final rea = _normalizePct(s.reasoning);
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _cogColor.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            isSi
+                                                ? 'සැසිය #${idx + 1}'
+                                                : 'Session #${idx + 1}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: _cogColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          formatSessionTime(s.createdAt),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (riskRaw.isNotEmpty) ...[
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: sColor.withValues(
+                                                alpha: 0.12,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                            ),
+                                            child: Text(
+                                              riskRaw,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: sColor,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                        ],
+                                        Text(
+                                          '${sScore.toStringAsFixed(1)}%',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w900,
+                                            color: sColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                if (s.assessedBy != null &&
+                                    s.assessedBy!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    isSi
+                                        ? 'පරීක්ෂා කළේ: ${s.assessedBy}'
+                                        : 'Assessed by: ${s.assessedBy}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF64748B),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    if (ori != null)
+                                      _buildMicroMetricBadge(
+                                        '🧭 ${isSi ? 'දිශානතිය' : 'Orientation'}: ${ori.round()}%',
+                                        _cogColor,
+                                      ),
+                                    if (mem != null)
+                                      _buildMicroMetricBadge(
+                                        '🧠 ${isSi ? 'මතකය' : 'Memory'}: ${mem.round()}%',
+                                        const Color(0xFF2563EB),
+                                      ),
+                                    if (att != null)
+                                      _buildMicroMetricBadge(
+                                        '👁️ ${isSi ? 'අවධානය' : 'Attention'}: ${att.round()}%',
+                                        _metaColor,
+                                      ),
+                                    if (rec != null)
+                                      _buildMicroMetricBadge(
+                                        '✨ ${isSi ? 'සිහිකැඳවීම' : 'Recall'}: ${rec.round()}%',
+                                        _emoColor,
+                                      ),
+                                    if (rea != null)
+                                      _buildMicroMetricBadge(
+                                        '💡 ${isSi ? 'තර්කනය' : 'Reasoning'}: ${rea.round()}%',
+                                        const Color(0xFFD97706),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildEmotionalFourChartsSection(bool isSi) {
