@@ -1,6 +1,7 @@
 package com.carevora.service;
 
 import com.carevora.dto.ApiResponse;
+import com.carevora.dto.auth.ChangePasswordRequest;
 import com.carevora.dto.auth.FaceLoginRequest;
 import com.carevora.dto.auth.FacilityAccessRequest;
 import com.carevora.dto.auth.LoginRequest;
@@ -113,6 +114,33 @@ public class AuthService {
 
         LoginResponse response = buildLoginResponse(user, null);
         return ApiResponse.ok(response, "Face profile saved successfully");
+    }
+
+    @Transactional
+    public ApiResponse<Void> changePassword(ChangePasswordRequest request) {
+        User user = SecurityUtils.getCurrentUser(userRepository)
+                .orElseThrow(() -> new BadRequestException("User session expired or not authenticated"));
+
+        if (user.getRole() != UserRole.ELDER && user.getRole() != UserRole.CAREGIVER) {
+            throw new BadRequestException("Password update is available for Elder and Caregiver accounts.");
+        }
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("Current password is incorrect.");
+        }
+
+        String trimmedNew = request.getNewPassword() == null ? "" : request.getNewPassword().trim();
+        if (trimmedNew.length() < 6) {
+            throw new BadRequestException("New password must be at least 6 characters.");
+        }
+
+        if (passwordEncoder.matches(trimmedNew, user.getPasswordHash())) {
+            throw new BadRequestException("New password must be different from your current password.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(trimmedNew));
+        userRepository.save(user);
+        return ApiResponse.ok(null, "Password updated successfully");
     }
 
     @Transactional

@@ -619,6 +619,59 @@ class AuthNotifier extends ChangeNotifier {
     }
   }
 
+  Future<({bool success, String? message})> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final token = _state.token;
+    if (token == null || token.isEmpty) {
+      return (
+        success: false,
+        message: 'Please sign in with a live backend account to update your password.',
+      );
+    }
+
+    try {
+      final uri = Uri.parse('$baseUrl/api/auth/change-password');
+      final response = await http
+          .post(
+            uri,
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'currentPassword': currentPassword,
+              'newPassword': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      Map<String, dynamic>? decoded;
+      try {
+        final raw = jsonDecode(response.body);
+        if (raw is Map<String, dynamic>) decoded = raw;
+      } catch (_) {}
+
+      if (response.statusCode == 200) {
+        return (
+          success: true,
+          message: decoded?['message']?.toString() ??
+              'Password updated successfully.',
+        );
+      }
+
+      final errMsg = decoded?['message']?.toString() ??
+          'Could not update password. Please check your current password.';
+      return (success: false, message: errMsg);
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Could not reach the server. Please ensure the backend is running.',
+      );
+    }
+  }
+
   void _startLockoutCountdown(int seconds) {
     _lockoutTimer?.cancel();
     _lockoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {

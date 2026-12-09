@@ -1,6 +1,7 @@
 package com.carevora.controller;
 
 import com.carevora.dto.ApiResponse;
+import com.carevora.dto.auth.ChangePasswordRequest;
 import com.carevora.dto.auth.FaceLoginRequest;
 import com.carevora.dto.auth.FacilityAccessRequest;
 import com.carevora.dto.auth.LoginRequest;
@@ -39,6 +40,12 @@ public class AuthController {
     @Operation(summary = "Register or update face profile for the currently authenticated user")
     public ResponseEntity<ApiResponse<LoginResponse>> enrollFace(@Valid @RequestBody FaceLoginRequest request) {
         return ResponseEntity.ok(authService.enrollFaceForCurrentUser(request));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Update password for the currently authenticated Elder or Caregiver")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        return ResponseEntity.ok(authService.changePassword(request));
     }
 
     @PostMapping("/register")
