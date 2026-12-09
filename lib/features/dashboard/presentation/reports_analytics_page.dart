@@ -1127,91 +1127,291 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     final emoStats = _riskBreakdownForLens(_AnalyticsLens.emotional);
     final metaStats = _riskBreakdownForLens(_AnalyticsLens.metabolic);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 1060
-            ? 4
-            : (constraints.maxWidth >= 640 ? 2 : 1);
-        final cardWidth = (constraints.maxWidth - (cols - 1) * 14) / cols;
+    final now = DateTime.now();
+    final endDay = DateTime(now.year, now.month, now.day);
+    final startDay = endDay.subtract(const Duration(days: 7));
+    final weekRangeLabel =
+        '${startDay.day} ${_monthShort(startDay.month)} – ${endDay.day} ${_monthShort(endDay.month)} ${endDay.year}';
 
-        return Wrap(
-          spacing: 14,
-          runSpacing: 14,
-          children: [
-            // Card 1: Composite Wellness Index Gauge
-            SizedBox(
-              width: cardWidth,
-              child: _buildCompositeGaugeCard(comp, isSi),
-            ),
-            // Card 2: Cognitive Domain Pulse
-            SizedBox(
-              width: cardWidth,
-              child: _buildDomainPulseCard(
-                title: isSi ? 'මතක සෞඛ්‍යය' : 'Cognitive Health',
-                subtitle: isSi
-                    ? 'පරීක්ෂා කළ: ${_residents.length - cogStats.unscreened} / ${_residents.length}'
-                    : 'Checked: ${_residents.length - cogStats.unscreened} of ${_residents.length}',
-                metricValue: cogAvg != null ? '${cogAvg.toStringAsFixed(1)}%' : '--',
-                metricCaption: isSi ? 'සාමාන්‍ය ලකුණු' : 'Avg Score',
-                icon: LucideIcons.brain,
-                accent: _cogColor,
-                high: cogStats.high,
-                mod: cogStats.mod,
-                low: cogStats.low,
-                isActive: _lens == _AnalyticsLens.cognitive,
-                onTap: () => setState(() => _lens = _AnalyticsLens.cognitive),
-                isSi: isSi,
-              ),
-            ),
-            // Card 3: Emotional Domain Pulse
-            SizedBox(
-              width: cardWidth,
-              child: _buildDomainPulseCard(
-                title: isSi ? 'මානසික සුවය' : 'Emotional Health',
-                subtitle: isSi
-                    ? 'පරීක්ෂා කළ: ${_residents.length - emoStats.unscreened} / ${_residents.length}'
-                    : 'Checked: ${_residents.length - emoStats.unscreened} of ${_residents.length}',
-                metricValue: emoAvg != null ? '${emoAvg.toStringAsFixed(1)}%' : '--',
-                metricCaption: isSi ? 'සාමාන්‍ය ලකුණු' : 'Avg Score',
-                icon: LucideIcons.heartPulse,
-                accent: _emoColor,
-                high: emoStats.high,
-                mod: emoStats.mod,
-                low: emoStats.low,
-                isActive: _lens == _AnalyticsLens.emotional,
-                onTap: () => setState(() => _lens = _AnalyticsLens.emotional),
-                isSi: isSi,
-              ),
-            ),
-            // Card 4: Metabolic Domain Pulse
-            SizedBox(
-              width: cardWidth,
-              child: _buildDomainPulseCard(
-                title: isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic Health',
-                subtitle: _isLoadingMetabolic
-                    ? (isSi ? 'වාර්තා ලබාගනිමින්...' : 'Loading checkups...')
-                    : (isSi
-                        ? 'පරීක්ෂා කළ: $_metabolicScreenedCount / ${_residents.length}'
-                        : 'Checked: $_metabolicScreenedCount of ${_residents.length} ($_totalMetabolicScreenings checks)'),
-                metricValue: metaAvg != null ? '${metaAvg.toStringAsFixed(0)}%' : '--',
-                metricCaption: isSi ? 'සෞඛ්‍ය ලකුණු' : 'Health Score',
-                icon: LucideIcons.activity,
-                accent: _metaColor,
-                high: metaStats.high,
-                mod: metaStats.mod,
-                low: metaStats.low,
-                isActive: _lens == _AnalyticsLens.metabolic,
-                onTap: () => setState(() => _lens = _AnalyticsLens.metabolic),
-                isSi: isSi,
-              ),
-            ),
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildWeeklyOverallBanner(
+          score: comp,
+          weekRangeLabel: weekRangeLabel,
+          isSi: isSi,
+        ),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols = constraints.maxWidth >= 1060
+                ? 4
+                : (constraints.maxWidth >= 640 ? 2 : 1);
+            final cardWidth = (constraints.maxWidth - (cols - 1) * 14) / cols;
+
+            return Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                // Card 1: Composite Wellness Index Gauge
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildCompositeGaugeCard(comp, weekRangeLabel, isSi),
+                ),
+                // Card 2: Cognitive Domain Pulse
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildDomainPulseCard(
+                    title: isSi ? 'මතක සෞඛ්‍යය' : 'Cognitive Health',
+                    subtitle: isSi
+                        ? 'පරීක්ෂා කළ: ${_residents.length - cogStats.unscreened} / ${_residents.length}'
+                        : 'Checked: ${_residents.length - cogStats.unscreened} of ${_residents.length}',
+                    metricValue: cogAvg != null ? '${cogAvg.toStringAsFixed(1)}%' : '--',
+                    metricCaption: isSi ? 'සාමාන්‍ය ලකුණු' : 'Avg Score',
+                    icon: LucideIcons.brain,
+                    accent: _cogColor,
+                    high: cogStats.high,
+                    mod: cogStats.mod,
+                    low: cogStats.low,
+                    isActive: _lens == _AnalyticsLens.cognitive,
+                    onTap: () => setState(() => _lens = _AnalyticsLens.cognitive),
+                    isSi: isSi,
+                  ),
+                ),
+                // Card 3: Emotional Domain Pulse
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildDomainPulseCard(
+                    title: isSi ? 'මානසික සුවය' : 'Emotional Health',
+                    subtitle: isSi
+                        ? 'පරීක්ෂා කළ: ${_residents.length - emoStats.unscreened} / ${_residents.length}'
+                        : 'Checked: ${_residents.length - emoStats.unscreened} of ${_residents.length}',
+                    metricValue: emoAvg != null ? '${emoAvg.toStringAsFixed(1)}%' : '--',
+                    metricCaption: isSi ? 'සාමාන්‍ය ලකුණු' : 'Avg Score',
+                    icon: LucideIcons.heartPulse,
+                    accent: _emoColor,
+                    high: emoStats.high,
+                    mod: emoStats.mod,
+                    low: emoStats.low,
+                    isActive: _lens == _AnalyticsLens.emotional,
+                    onTap: () => setState(() => _lens = _AnalyticsLens.emotional),
+                    isSi: isSi,
+                  ),
+                ),
+                // Card 4: Metabolic Domain Pulse
+                SizedBox(
+                  width: cardWidth,
+                  child: _buildDomainPulseCard(
+                    title: isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic Health',
+                    subtitle: _isLoadingMetabolic
+                        ? (isSi ? 'වාර්තා ලබාගනිමින්...' : 'Loading checkups...')
+                        : (isSi
+                            ? 'පරීක්ෂා කළ: $_metabolicScreenedCount / ${_residents.length}'
+                            : 'Checked: $_metabolicScreenedCount of ${_residents.length} ($_totalMetabolicScreenings checks)'),
+                    metricValue: metaAvg != null ? '${metaAvg.toStringAsFixed(0)}%' : '--',
+                    metricCaption: isSi ? 'සෞඛ්‍ය ලකුණු' : 'Health Score',
+                    icon: LucideIcons.activity,
+                    accent: _metaColor,
+                    high: metaStats.high,
+                    mod: metaStats.mod,
+                    low: metaStats.low,
+                    isActive: _lens == _AnalyticsLens.metabolic,
+                    onTap: () => setState(() => _lens = _AnalyticsLens.metabolic),
+                    isSi: isSi,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
-  Widget _buildCompositeGaugeCard(double? score, bool isSi) {
+  Widget _buildWeeklyOverallBanner({
+    required double? score,
+    required String weekRangeLabel,
+    required bool isSi,
+  }) {
+    final pct = (score ?? 0.0).clamp(0.0, 100.0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF5F3FF), Color(0xFFFFFFFF), Color(0xFFF0FDFA)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF818CF8).withValues(alpha: 0.45), width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF4F46E5).withValues(alpha: 0.07),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 760;
+          final leftInfo = Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(LucideIcons.calendarRange, size: 19, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isSi
+                          ? 'සමස්ත සෞඛ්‍ය ලකුණු — සියලුම නේවාසිකයින්ගේ සති 1 සාමාන්‍යය'
+                          : 'Overall Health Score — All Residents 1-Week Average',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isSi
+                          ? 'සියලුම නේවාසිකයින් ${_residents.length} දෙනාගේ අවසන් දින 7 ($weekRangeLabel) සාමාන්‍ය අගය'
+                          : 'Combined 7-day average across all ${_residents.length} residents from $weekRangeLabel',
+                      style: const TextStyle(
+                        fontSize: 11.8,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF475569),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+          final rightPills = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFC7D2FE)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.calendar, size: 13.5, color: Color(0xFF4F46E5)),
+                    const SizedBox(width: 6),
+                    Text(
+                      weekRangeLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF3730A3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(LucideIcons.users, size: 13.5, color: Color(0xFF64748B)),
+                    const SizedBox(width: 5),
+                    Text(
+                      isSi ? 'නේවාසිකයින් ${_residents.length}' : '${_residents.length} Elders',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1E293B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      isSi ? 'සතියේ සාමාන්‍යය' : 'Weekly Avg',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.88),
+                      ),
+                    ),
+                    Text(
+                      score != null ? '${pct.toStringAsFixed(0)}%' : '--',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+          if (isWide) {
+            return Row(
+              children: [
+                Expanded(child: leftInfo),
+                const SizedBox(width: 14),
+                rightPills,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              leftInfo,
+              const SizedBox(height: 10),
+              rightPills,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCompositeGaugeCard(double? score, String weekRangeLabel, bool isSi) {
     final pct = (score ?? 0.0).clamp(0.0, 100.0);
     final Color ringColor = score == null
         ? const Color(0xFF94A3B8)
@@ -1305,12 +1505,21 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                   const SizedBox(height: 6),
                   Text(
                     isSi
-                        ? 'නේවාසිකයින් ${_residents.length} • අංශ 3ම'
-                        : '${_residents.length} residents • All 3 areas',
+                        ? 'නේවාසිකයින් ${_residents.length} • සති 1 සාමාන්‍යය'
+                        : '${_residents.length} elders • 1-Week Avg',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF475569),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    weekRangeLabel,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF4F46E5),
                     ),
                   ),
                 ],

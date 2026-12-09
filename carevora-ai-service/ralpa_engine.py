@@ -197,10 +197,12 @@ class RALPAEngine:
         current_scores: Dict[str, Any],
         extracted_history_scores: List[float],
         raw_features: Optional[Dict[str, Any]] = None,
+        history_sessions: Optional[List[Dict[str, Any]]] = None,
     ) -> pd.DataFrame:
         """
         Constructs the exact 149-column feature vector required by the Colab models:
         19 base features + 18*7 historical lag/mean/std/deviation features + 4 composites.
+        Uses real per-session multimodal scores when supplied in history_sessions.
         """
         raw = raw_features or {}
         q_score = current_scores.get("questionnaire", 85.0)
@@ -264,27 +266,36 @@ class RALPAEngine:
             "wellness_baseline_deviation": float(raw.get("wellness_baseline_deviation", wellness_dev)),
         }
 
-        # 2. Reconstruct synthetic/historical timeline for feature engineering
-        # Build timeline DataFrame containing history sessions + current session
+        # 2. Reconstruct historical timeline using real per-session modalities when available
         hist_rows = []
         for i, h_risk in enumerate(extracted_history_scores):
             h_well = 100.0 - h_risk
+            sess = history_sessions[i] if (history_sessions and i < len(history_sessions)) else {}
+            hq = self._safe_float(sess.get("questionnaire"), h_well)
+            hf = self._safe_float(sess.get("facial"), h_well)
+            hv = self._safe_float(sess.get("vocal"), h_well)
+            hs = self._safe_float(sess.get("social"), h_well)
+
+            hf_happy = float(np.clip(hf / 100.0, 0.0, 1.0))
+            hf_sad = float(np.clip((100.0 - hf) / 100.0 * 0.5, 0.0, 1.0))
+            hf_neutral = max(0.0, 1.0 - hf_happy - hf_sad)
+
             hist_rows.append({
                 "visit_month": i + 1,
-                "facial_happy_prob": np.clip(h_well / 100.0, 0.0, 1.0),
-                "facial_sad_prob": np.clip(h_risk / 200.0, 0.0, 1.0),
-                "facial_neutral_prob": max(0.0, 1.0 - (h_well / 100.0) - (h_risk / 200.0)),
-                "vocal_positive_score": np.clip(h_well / 100.0, 0.0, 1.0),
-                "vocal_stress_score": np.clip(h_risk / 100.0, 0.0, 1.0),
-                "vocal_energy_score": np.clip(h_well / 100.0, 0.0, 1.0),
+                "facial_happy_prob": hf_happy,
+                "facial_sad_prob": hf_sad,
+                "facial_neutral_prob": hf_neutral,
+                "vocal_positive_score": float(np.clip(hv / 100.0, 0.0, 1.0)),
+                "vocal_stress_score": float(np.clip((100.0 - hv) / 100.0, 0.0, 1.0)),
+                "vocal_energy_score": float(np.clip(hv / 100.0, 0.0, 1.0)),
                 "speech_rate_words_per_sec": speech_rate,
                 "response_latency_sec": resp_latency,
-                "questionnaire_loneliness_score_0_10": np.clip(h_risk / 10.0, 0.0, 10.0),
-                "emotional_wellness_score_0_10": np.clip(h_well / 10.0, 0.0, 10.0),
-                "social_isolation_score_0_10": np.clip(h_risk / 10.0, 0.0, 10.0),
+                "questionnaire_loneliness_score_0_10": float(np.clip((100.0 - hq) / 10.0, 0.0, 10.0)),
+                "emotional_wellness_score_0_10": float(np.clip(hq / 10.0, 0.0, 10.0)),
+                "social_isolation_score_0_10": float(np.clip((100.0 - hs) / 10.0, 0.0, 10.0)),
                 "family_contacts_per_week": family_contacts,
                 "social_interactions_per_week": social_interactions,
-                "activity_participation_score_0_10": np.clip(h_well / 10.0, 0.0, 10.0),
+                "activity_participation_score_0_10": float(np.clip(hs / 10.0, 0.0, 10.0)),
                 "conversation_minutes_per_assessment": conv_mins,
                 "social_baseline_deviation": 0.0,
                 "positive_emotion_baseline_deviation": 0.0,
@@ -378,27 +389,46 @@ class RALPAEngine:
         fused_wellness = float(np.clip(fused_wellness, 0.0, 100.0))
         current_risk_score = round(100.0 - fused_wellness, 1)
 
-        # 2. Extract and sanitize historical session scores
+        # 2. Extract and sanitize historical session scores (supports scalar or rich multimodal dicts)
         extracted_risk_scores: List[float] = []
+        extracted_history_sessions: List[Dict[str, Any]] = []
         if history_scores and isinstance(history_scores, list):
             for item in history_scores:
                 is_explicit_risk = False
+                sess_meta: Dict[str, Any] = {}
                 if isinstance(item, dict):
+                    for mod_key in ("questionnaire", "facial", "vocal", "social"):
+                        if item.get(mod_key) is not None:
+                            try:
+                                mv = float(item[mod_key])
+                                if not (np.isnan(mv) or np.isinf(mv)):
+                                    sess_meta[mod_key] = float(np.clip(mv, 0.0, 100.0))
+                            except (ValueError, TypeError):
+                                pass
                     if "risk" in item:
                         score_val = item["risk"]
                         is_explicit_risk = True
-                    else:
+                    elif "score" in item or "wellness" in item:
                         score_val = item.get("score", item.get("wellness", 50.0))
+                    elif sess_meta:
+                        w_sum = 0.0
+                        w_tot = 0.0
+                        for mk, mw in self.weights.items():
+                            if mk in sess_meta:
+                                w_sum += sess_meta[mk] * mw
+                                w_tot += mw
+                        score_val = (w_sum / w_tot) if w_tot > 0 else 50.0
+                    else:
+                        score_val = 50.0
                 else:
                     score_val = item
                 try:
                     f = float(score_val)
                     if not (np.isnan(f) or np.isinf(f)):
                         clamped = float(np.clip(f, 0.0, 100.0))
-                        if is_explicit_risk or score_domain == "risk":
-                            extracted_risk_scores.append(clamped)
-                        else:
-                            extracted_risk_scores.append(round(100.0 - clamped, 1))
+                        risk_val = clamped if (is_explicit_risk or score_domain == "risk") else round(100.0 - clamped, 1)
+                        extracted_risk_scores.append(risk_val)
+                        extracted_history_sessions.append(sess_meta)
                 except (ValueError, TypeError):
                     continue
 
@@ -433,7 +463,7 @@ class RALPAEngine:
                     "a resident-specific baseline and detect trajectory drift."
                 ),
                 "contributing_factors": self._calculate_contributing_factors(
-                    q_score, facial_score, vocal_score, social_score, 0.0
+                    q_score, facial_score, vocal_score, social_score, 0.0, modality_availability
                 ),
                 "recommendations": self._generate_recommendations(current_risk_score, "BASELINE_ESTABLISHING"),
                 "model_metadata": {
@@ -478,6 +508,7 @@ class RALPAEngine:
                     },
                     extracted_history_scores=extracted_risk_scores,
                     raw_features=raw_features,
+                    history_sessions=extracted_history_sessions,
                 )
 
                 # High-risk model prediction (4 models ensemble)
@@ -518,12 +549,16 @@ class RALPAEngine:
                 ml_eval["inference_error"] = str(e)
 
         # 6. Harmonize RALPA Physical Slope with Colab Trajectory Classification
-        # If ML model predicted deteriorating or RALPA slope indicates sustained deterioration
-        if (ml_trajectory_class == "deteriorating") or (slope > 1.2 or deviation > 10.0):
+        # Sustained longitudinal slope/deviation takes precedence over conflicting ML flip
+        if (slope > 1.2 or deviation > 10.0) or (
+            ml_trajectory_class == "deteriorating" and slope >= -0.5 and deviation >= -3.0
+        ):
             trajectory = "DETERIORATING"
             trajectory_label = "Deteriorating / Increasing Risk"
             risk_level = "HIGH" if (ml_is_high_risk or current_risk_score >= 60.0) else "MODERATE"
-        elif (ml_trajectory_class == "improving") or (slope < -1.2 or deviation < -10.0):
+        elif (slope < -1.2 or deviation < -10.0) or (
+            ml_trajectory_class == "improving" and slope <= 0.5 and deviation <= 3.0
+        ):
             trajectory = "IMPROVING"
             trajectory_label = "Improving Wellness Trajectory"
             risk_level = "LOW"
@@ -532,9 +567,15 @@ class RALPAEngine:
             trajectory_label = "Stable Within Personal Baseline"
             risk_level = "HIGH" if (ml_is_high_risk and current_risk_score >= 65.0) else ("MODERATE" if current_risk_score >= 45.0 else "LOW")
 
-        # 7. 14-Day Trajectory Projection (and 7-Day for legacy test suite)
+        # 7. 14-Day Trajectory Projection (directionally consistent with declared trajectory)
+        effective_slope = float(slope)
+        if trajectory == "DETERIORATING" and effective_slope <= 0.0:
+            effective_slope = max(0.5, abs(effective_slope) * 0.5)
+        elif trajectory == "IMPROVING" and effective_slope >= 0.0:
+            effective_slope = min(-0.5, -abs(effective_slope) * 0.5)
+
         forecast_14_days = [
-            round(float(np.clip(current_risk_score + (day * slope * 0.4), 0.0, 100.0)), 1)
+            round(float(np.clip(current_risk_score + (day * effective_slope * 0.4), 0.0, 100.0)), 1)
             for day in range(1, 15)
         ]
         forecast_7_days = forecast_14_days[:7]
@@ -560,7 +601,7 @@ class RALPAEngine:
             "forecast_7_days": forecast_7_days,
             "ml_models_evaluation": ml_eval,
             "contributing_factors": self._calculate_contributing_factors(
-                q_score, facial_score, vocal_score, social_score, deviation
+                q_score, facial_score, vocal_score, social_score, deviation, modality_availability
             ),
             "recommendations": self._generate_recommendations(current_risk_score, trajectory),
             "model_metadata": {
@@ -580,45 +621,84 @@ class RALPAEngine:
         vocal_score: float,
         social_score: float,
         baseline_deviation: float,
+        modality_availability: Optional[Dict[str, bool]] = None,
     ) -> list:
         """
-        Explainable indicators combining multimodal observation weights and baseline deviation.
-        Aligned with Table 3:1 and Section 3.4 (Feature Importance & Explainability).
+        Explainable indicators combining multimodal observation weights, deficit attribution,
+        and baseline deviation. Aligned with Table 3:1 and Section 3.4 (Feature Importance & Explainability).
         """
+        avail = modality_availability or {
+            "questionnaire": True,
+            "social": True,
+            "facial": True,
+            "vocal": True,
+        }
+
+        # Dynamic risk-contribution weighting: combines domain priority with observed risk severity (100 - score)
+        raw_impacts = {
+            "questionnaire": self.weights["questionnaire"] * max(100.0 - q_score, 8.0),
+            "social": self.weights["social"] * max(100.0 - social_score, 8.0),
+            "facial": (self.weights["facial"] * max(100.0 - facial_score, 8.0)) if avail.get("facial", True) else (self.weights["facial"] * 8.0),
+            "vocal": (self.weights["vocal"] * max(100.0 - vocal_score, 8.0)) if avail.get("vocal", True) else (self.weights["vocal"] * 8.0),
+            "drift": max(0.0, baseline_deviation) * 0.25 if abs(baseline_deviation) > 0.0 else 0.0,
+        }
+        total_impact = sum(raw_impacts.values()) or 1.0
+
+        def pct(k: str) -> float:
+            return round((raw_impacts[k] / total_impact) * 100.0, 1)
+
         return [
             {
                 "title": "Questionnaire Self-Report",
                 "category": "Standardized Questionnaire",
                 "raw_score": round(q_score, 1),
-                "weight_percentage": 40.0,
+                "weight_percentage": pct("questionnaire"),
+                "model_weight_percentage": 40.0,
+                "is_observed": bool(avail.get("questionnaire", True)),
                 "description": "Standardized loneliness and social connection assessment responses.",
             },
             {
                 "title": "Social-Behavioral Participation",
                 "category": "Behavioral Indicators",
                 "raw_score": round(social_score, 1),
-                "weight_percentage": 25.0,
+                "weight_percentage": pct("social"),
+                "model_weight_percentage": 25.0,
+                "is_observed": bool(avail.get("social", True)),
                 "description": "Interaction frequency, lounge presence, and group activity logs.",
             },
             {
                 "title": "Facial Affect Expression",
                 "category": "Facial Affect (FER-2013)",
                 "raw_score": round(facial_score, 1),
-                "weight_percentage": 20.0,
-                "description": "PyTorch CNN affective valence and facial composure features.",
+                "weight_percentage": pct("facial"),
+                "model_weight_percentage": 20.0,
+                "is_observed": bool(avail.get("facial", True)),
+                "description": (
+                    "PyTorch CNN affective valence and facial composure features."
+                    if avail.get("facial", True)
+                    else "Facial affect check not recorded in latest session (imputed baseline)."
+                ),
             },
             {
                 "title": "Vocal Acoustic Modulation",
                 "category": "Vocal Prosody",
                 "raw_score": round(vocal_score, 1),
-                "weight_percentage": 15.0,
-                "description": "Speech rate, fundamental frequency variation, and conversational cadence.",
+                "weight_percentage": pct("vocal"),
+                "model_weight_percentage": 15.0,
+                "is_observed": bool(avail.get("vocal", True)),
+                "description": (
+                    "Speech rate, fundamental frequency variation, and conversational cadence."
+                    if avail.get("vocal", True)
+                    else "Vocal recording not included in latest session (imputed baseline)."
+                ),
             },
             {
                 "title": "Historical Baseline Drift",
                 "category": "Longitudinal Deviation (RALPA)",
                 "raw_score": round(abs(baseline_deviation), 1),
-                "weight_percentage": 0.0,
+                "weight_percentage": pct("drift"),
+                "model_weight_percentage": 0.0,
+                "is_observed": abs(baseline_deviation) > 0.0,
                 "description": f"Resident personal baseline deviation: {baseline_deviation:+.1f} points.",
             },
         ]

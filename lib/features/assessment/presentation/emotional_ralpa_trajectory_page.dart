@@ -58,6 +58,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
 
   Map<String, dynamic>? _liveRalpaTrajectory;
   List<Map<String, dynamic>> _residentAssessments = [];
+  List<SocialAuditRecord> _residentSocialAudits = [];
   bool _isLoading = false;
   bool _isLoadingResidents = true;
 
@@ -198,15 +199,21 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
         residentId: parsedId,
         token: authState.token,
       );
+      final auditsFuture = SocialAuditService.fetchAuditHistory(
+        residentId: parsedId,
+        token: authState.token,
+      );
 
-      final results = await Future.wait([trajFuture, assessmentsFuture]);
+      final results = await Future.wait([trajFuture, assessmentsFuture, auditsFuture]);
       final traj = results[0] as Map<String, dynamic>?;
       final assessments = (results[1] as List<Map<String, dynamic>>?) ?? [];
+      final audits = (results[2] as List<SocialAuditRecord>?) ?? [];
 
       if (mounted) {
         setState(() {
           _liveRalpaTrajectory = traj;
           _residentAssessments = assessments;
+          _residentSocialAudits = audits;
           _isLoading = false;
         });
       }
@@ -225,6 +232,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
       _selectedResident = r;
       _liveRalpaTrajectory = null;
       _residentAssessments = [];
+      _residentSocialAudits = [];
     });
     _fetchLiveResidentData(r);
   }
@@ -300,17 +308,38 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
                 chronologicalAssessments.length)
             : (resident.emotionalScore != null ? (100.0 - resident.emotionalScore!).clamp(0.0, 100.0) : 48.0));
 
-    // Real current and baseline social isolation (100 - socialScore)
-    final double currentIsolation = _residentAssessments.isNotEmpty
-        ? (100.0 - ((_residentAssessments.first['socialScore'] as num?)?.toDouble() ?? 60.0)).clamp(0.0, 100.0)
-        : (resident.socialScore != null ? (100.0 - resident.socialScore!).clamp(0.0, 100.0) : 42.0);
+    // Real current and baseline social isolation (100 - socialScore) from Social Audits / Resident profile
+    final List<double> chronologicalSocialScores = [];
+    if (_residentSocialAudits.isNotEmpty) {
+      final sortedAudits = List<SocialAuditRecord>.from(_residentSocialAudits)
+        ..sort((a, b) => a.auditDate.compareTo(b.auditDate));
+      for (final audit in sortedAudits) {
+        if (audit.socialScore != null) {
+          chronologicalSocialScores.add(audit.socialScore!.clamp(0.0, 100.0));
+        }
+      }
+    } else {
+      for (final a in chronologicalAssessments) {
+        final sVal = (a['socialScore'] as num?)?.toDouble();
+        if (sVal != null) {
+          chronologicalSocialScores.add(sVal.clamp(0.0, 100.0));
+        }
+      }
+      if (chronologicalSocialScores.isEmpty && resident.socialScore != null) {
+        chronologicalSocialScores.add(resident.socialScore!.clamp(0.0, 100.0));
+      }
+    }
 
-    final double baselineIsolation = chronologicalAssessments.isNotEmpty
-        ? (chronologicalAssessments
-                .map((a) => (100.0 - ((a['socialScore'] as num?)?.toDouble() ?? 60.0)).clamp(0.0, 100.0))
+    final bool hasSocialAuditData = chronologicalSocialScores.isNotEmpty;
+    final double currentIsolation = hasSocialAuditData
+        ? (100.0 - chronologicalSocialScores.last).clamp(0.0, 100.0)
+        : 0.0;
+    final double baselineIsolation = hasSocialAuditData
+        ? (chronologicalSocialScores
+                .map((s) => (100.0 - s).clamp(0.0, 100.0))
                 .reduce((a, b) => a + b) /
-            chronologicalAssessments.length)
-        : currentIsolation;
+            chronologicalSocialScores.length)
+        : 0.0;
 
     final double deltaLoneliness = (_liveRalpaTrajectory?['baseline_deviation'] as num?)?.toDouble() ??
         (currentLoneliness - baselineLoneliness);
@@ -370,7 +399,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
             ResponsiveBuilder(
               mobile: (context) => Column(
                 children: [
-                  _buildBaselineDeviationCard(resident, chronologicalAssessments.length, baselineLoneliness, currentLoneliness, baselineIsolation, currentIsolation, deltaLoneliness, deltaIsolation, trendSlope),
+                  _buildBaselineDeviationCard(resident, chronologicalAssessments.length, baselineLoneliness, currentLoneliness, baselineIsolation, currentIsolation, hasSocialAuditData, deltaLoneliness, deltaIsolation, trendSlope),
                   const SizedBox(height: 20),
                   _buildAlgorithmicBenchmarkCard(),
                 ],
@@ -380,7 +409,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
                 children: [
                   Expanded(
                     flex: 55,
-                    child: _buildBaselineDeviationCard(resident, chronologicalAssessments.length, baselineLoneliness, currentLoneliness, baselineIsolation, currentIsolation, deltaLoneliness, deltaIsolation, trendSlope),
+                    child: _buildBaselineDeviationCard(resident, chronologicalAssessments.length, baselineLoneliness, currentLoneliness, baselineIsolation, currentIsolation, hasSocialAuditData, deltaLoneliness, deltaIsolation, trendSlope),
                   ),
                   const SizedBox(width: 20),
                   Expanded(flex: 45, child: _buildAlgorithmicBenchmarkCard()),
@@ -705,6 +734,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
     double currentLoneliness,
     double baselineIsolation,
     double currentIsolation,
+    bool hasSocialAuditData,
     double deltaLoneliness,
     double deltaIsolation,
     double trendSlope,
@@ -752,6 +782,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
                   baseline: baselineIsolation,
                   current: currentIsolation,
                   delta: deltaIsolation,
+                  hasData: hasSocialAuditData,
                 ),
               ),
             ],
@@ -787,8 +818,9 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
     required double baseline,
     required double current,
     required double delta,
+    bool hasData = true,
   }) {
-    final isSurge = delta > 8.0;
+    final isSurge = hasData && delta > 8.0;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -805,25 +837,31 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${current.toInt()}%',
+                hasData ? '${current.toInt()}%' : 'Not Audited',
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: hasData ? 20 : 14,
                   fontWeight: FontWeight.w800,
-                  color: isSurge ? AppColors.riskHigh : AppColors.navy,
+                  color: !hasData ? AppColors.muted : (isSurge ? AppColors.riskHigh : AppColors.navy),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isSurge ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7),
+                  color: !hasData
+                      ? const Color(0xFFF1F5F9)
+                      : (isSurge ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7)),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  delta >= 0 ? '+${delta.toInt()} drift' : '${delta.toInt()} drift',
+                  !hasData
+                      ? 'Pending'
+                      : (delta >= 0 ? '+${delta.toInt()} drift' : '${delta.toInt()} drift'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: isSurge ? AppColors.riskHigh : const Color(0xFF166534),
+                    color: !hasData
+                        ? AppColors.muted
+                        : (isSurge ? AppColors.riskHigh : const Color(0xFF166534)),
                   ),
                 ),
               ),
@@ -831,7 +869,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
           ),
           const SizedBox(height: 4),
           Text(
-            'Baseline: ${baseline.toInt()}%',
+            hasData ? 'Baseline: ${baseline.toInt()}%' : 'Submit Caregiver Social Audit',
             style: const TextStyle(fontSize: 10, color: AppColors.muted),
           ),
         ],
@@ -1089,7 +1127,7 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
             runSpacing: 6,
             children: [
               _buildSpecChip('Prediction Mode', _liveRalpaTrajectory?['prediction_mode']?.toString() ?? 'REAL_TIME'),
-              _buildSpecChip('Inference Confidence', '${((_liveRalpaTrajectory?['confidenceScore'] as num? ?? 0.89) * 100).toInt()}%'),
+              _buildSpecChip('Inference Confidence', '${(((_liveRalpaTrajectory?['confidence_score'] ?? _liveRalpaTrajectory?['confidenceScore']) as num? ?? 0.89) * 100).toInt()}%'),
               _buildSpecChip('Longitudinal Slope', '${trendSlope >= 0 ? '+' : ''}${trendSlope.toStringAsFixed(2)} pts/period'),
             ],
           ),
@@ -1120,7 +1158,17 @@ class _EmotionalRalpaTrajectoryPageState extends ConsumerState<EmotionalRalpaTra
     final Map<String, double> factorWeights = {};
 
     final mlFactors = _liveRalpaTrajectory?['contributing_factors'];
-    if (mlFactors is Map) {
+    if (mlFactors is List) {
+      for (final f in mlFactors) {
+        if (f is Map) {
+          final title = f['title']?.toString().trim();
+          final weight = (f['weight_percentage'] as num?)?.toDouble() ?? (f['score'] as num?)?.toDouble();
+          if (title != null && title.isNotEmpty && weight != null && weight > 0) {
+            factorWeights[title] = weight;
+          }
+        }
+      }
+    } else if (mlFactors is Map) {
       if (mlFactors['facial_affect_weight'] != null) {
         factorWeights['Facial Affective Flattening'] = (mlFactors['facial_affect_weight'] as num).toDouble();
       }

@@ -27,6 +27,8 @@ class EmotionalAssessmentHistoryItem {
   final DateTime? createdAt;
   final double? overallScore;
   final double? emotionalScore;
+  final double? multimodalScore;
+  final double? questionnaireScore;
   final double? socialScore;
   final double? facialScore;
   final double? vocalScore;
@@ -48,6 +50,8 @@ class EmotionalAssessmentHistoryItem {
     this.createdAt,
     this.overallScore,
     this.emotionalScore,
+    this.multimodalScore,
+    this.questionnaireScore,
     this.socialScore,
     this.facialScore,
     this.vocalScore,
@@ -63,6 +67,8 @@ class EmotionalAssessmentHistoryItem {
     this.voiceCheckIncluded = false,
     this.answers,
   });
+
+  double? get effectiveFinalScore => multimodalScore ?? overallScore ?? emotionalScore;
 
   factory EmotionalAssessmentHistoryItem.fromJson(Map<String, dynamic> json) {
     DateTime? dt;
@@ -82,14 +88,56 @@ class EmotionalAssessmentHistoryItem {
     final rawEmo = (json['emotionalScore'] as num?)?.toDouble() ?? rawOverall;
     final rawSocial = (json['socialScore'] as num?)?.toDouble() ?? 80.0;
 
+    double? qScore = (json['questionnaireScore'] as num?)?.toDouble() ??
+        (json['questionnaireWellness'] as num?)?.toDouble() ??
+        rawOverall;
+    double? parsedFacial = (json['facialScore'] as num?)?.toDouble();
+    double? parsedVocal = (json['vocalScore'] as num?)?.toDouble();
+    bool hasFacialFactor = json['facialCheckIncluded'] == true || json['hasFacialActivity'] == true;
+    bool hasVoiceFactor = json['voiceCheckIncluded'] == true || json['hasVoiceSession'] == true;
+
+    final factors = json['contributingFactors'];
+    if (factors is List) {
+      for (final f in factors) {
+        if (f is Map) {
+          final cat = (f['category'] ?? '').toString().trim().toLowerCase();
+          final sc = (f['score'] as num?)?.toDouble();
+          if (sc == null) continue;
+          if (cat == 'questionnaire') {
+            qScore = sc;
+          } else if (cat == 'facial') {
+            parsedFacial = sc;
+            hasFacialFactor = true;
+          } else if (cat == 'voice' || cat == 'vocal') {
+            parsedVocal = sc;
+            hasVoiceFactor = true;
+          }
+        }
+      }
+    }
+
+    final double? multimodalFinalScore = (json['wellnessScore'] as num?)?.toDouble() ??
+        (qScore != null
+            ? double.parse(
+                ((0.50 * qScore) +
+                        (0.30 * (hasFacialFactor ? (parsedFacial ?? 0.0) : 0.0)) +
+                        (0.20 * (hasVoiceFactor ? (parsedVocal ?? 0.0) : 0.0)))
+                    .clamp(0.0, 100.0)
+                    .toStringAsFixed(1),
+              )
+            : rawEmo);
+
+    final effectiveScoreForRisk = multimodalFinalScore ?? rawEmo;
+
     final rawLoneliness = (json['lonelinessScore'] as num?)?.toInt() ??
-        (rawEmo != null ? (100.0 - rawEmo).round().clamp(5, 95) : 35);
+        (effectiveScoreForRisk != null ? (100.0 - effectiveScoreForRisk).round().clamp(5, 95) : 35);
 
     final rawIsolation = (json['isolationScore'] as num?)?.toInt() ??
-        (rawSocial != null ? (100.0 - rawSocial).round().clamp(5, 95) : 30);
+        (100.0 - rawSocial).round().clamp(5, 95);
 
-    final rawRisk = json['riskLevel']?.toString() ??
-        (rawLoneliness >= 65 ? 'High Risk' : (rawLoneliness >= 40 ? 'Moderate Risk' : 'Low Risk'));
+    final String rawRisk = effectiveScoreForRisk != null
+        ? (rawLoneliness >= 65 ? 'High Risk' : (rawLoneliness >= 40 ? 'Moderate Risk' : 'Low Risk'))
+        : (json['riskLevel']?.toString() ?? 'Low Risk');
 
     final rawStatus = json['status']?.toString() ?? 'Completed';
     final rawTraj = json['trajectory']?.toString() ?? 'STABLE';
@@ -98,9 +146,9 @@ class EmotionalAssessmentHistoryItem {
         json['primaryEmotion']?.toString() ??
         'Peaceful / Calm';
     if (emotion.isEmpty || emotion == 'null') {
-      if ((rawEmo ?? 70.0) < 50.0) {
+      if ((effectiveScoreForRisk ?? 70.0) < 50.0) {
         emotion = 'Sad / Affect Flattening';
-      } else if ((rawEmo ?? 70.0) >= 80.0) {
+      } else if ((effectiveScoreForRisk ?? 70.0) >= 80.0) {
         emotion = 'Cheerful / Uplifted';
       } else {
         emotion = 'Peaceful / Calm';
@@ -113,9 +161,11 @@ class EmotionalAssessmentHistoryItem {
       createdAt: dt ?? DateTime.now(),
       overallScore: rawOverall,
       emotionalScore: rawEmo,
+      multimodalScore: multimodalFinalScore,
+      questionnaireScore: qScore,
       socialScore: rawSocial,
-      facialScore: (json['facialScore'] as num?)?.toDouble(),
-      vocalScore: (json['vocalScore'] as num?)?.toDouble(),
+      facialScore: parsedFacial,
+      vocalScore: parsedVocal,
       primaryEmotion: emotion,
       lonelinessScore: rawLoneliness,
       isolationScore: rawIsolation,
@@ -124,8 +174,8 @@ class EmotionalAssessmentHistoryItem {
       trajectory: rawTraj,
       assessedBy: json['assessedBy']?.toString() ?? 'Care Specialist',
       encouragingMessage: json['encouragingMessage']?.toString(),
-      facialCheckIncluded: json['facialCheckIncluded'] as bool? ?? false,
-      voiceCheckIncluded: json['voiceCheckIncluded'] as bool? ?? false,
+      facialCheckIncluded: hasFacialFactor,
+      voiceCheckIncluded: hasVoiceFactor,
       answers: json['answers'] as List<dynamic>?,
     );
   }
@@ -2129,8 +2179,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
     final double? latestCogVal =
         completedCog.isNotEmpty ? completedCog.first.acrfScore : r.cognitiveScore;
     final double? latestEmoVal = _residentEmotionalHistory.isNotEmpty
-        ? (_residentEmotionalHistory.first.overallScore ??
-            _residentEmotionalHistory.first.emotionalScore)
+        ? _residentEmotionalHistory.first.effectiveFinalScore
         : r.emotionalScore;
     final int gameSessions = _memoryGameProgress?.totalCompletedSessions ?? 0;
 
@@ -2498,8 +2547,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
             : (isSi ? 'මතක AI' : 'Cognitive AI'));
 
     // 2. Emotional status tag
-    final String emoTag = r.emotionalScore != null
-        ? '${r.emotionalScore!.toStringAsFixed(1)}%'
+    final double? tabEmoVal = _residentEmotionalHistory.isNotEmpty
+        ? _residentEmotionalHistory.first.effectiveFinalScore
+        : r.emotionalScore;
+    final String emoTag = tabEmoVal != null
+        ? '${tabEmoVal.toStringAsFixed(1)}%'
         : (isSi ? 'ස්ථාවරයි' : (r.currentStatus ?? 'Stable'));
 
     // 3. Metabolic status tag
@@ -3580,7 +3632,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       statusColor = AppColors.muted;
     } else if (completedAssessments.isNotEmpty) {
       final latestRecord = completedAssessments.first;
-      final sc = latestRecord.overallScore ?? latestRecord.emotionalScore;
+      final sc = latestRecord.effectiveFinalScore;
       if (sc != null) {
         scoreDisplay = '${sc.toStringAsFixed(1)}%';
         emoScorePct = sc;
@@ -3775,6 +3827,53 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                               color: emoBarColor,
                             ),
                           ),
+                          if (completedAssessments.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Builder(
+                              builder: (_) {
+                                final latestRec = completedAssessments.first;
+                                final qVal = latestRec.questionnaireScore ??
+                                    latestRec.overallScore ??
+                                    latestRec.emotionalScore;
+                                final fVal = latestRec.facialCheckIncluded
+                                    ? (latestRec.facialScore ?? 0.0)
+                                    : null;
+                                final vVal = latestRec.voiceCheckIncluded
+                                    ? (latestRec.vocalScore ?? 0.0)
+                                    : null;
+                                return Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    _buildResidentMetaChip(
+                                      icon: LucideIcons.clipboardList,
+                                      label: isSi
+                                          ? 'ප්‍රශ්නාවලිය (50%): ${qVal != null ? '${qVal.round()}%' : '--'}'
+                                          : 'Survey (50%): ${qVal != null ? '${qVal.round()}%' : '--'}',
+                                      bg: Colors.white,
+                                      fg: const Color(0xFF4F46E5),
+                                    ),
+                                    _buildResidentMetaChip(
+                                      icon: LucideIcons.smile,
+                                      label: isSi
+                                          ? 'මුහුණ (30%): ${fVal != null ? '${fVal.round()}%' : 'නැත (0%)'}'
+                                          : 'Facial (30%): ${fVal != null ? '${fVal.round()}%' : '0%'}',
+                                      bg: Colors.white,
+                                      fg: const Color(0xFFDB2777),
+                                    ),
+                                    _buildResidentMetaChip(
+                                      icon: LucideIcons.mic,
+                                      label: isSi
+                                          ? 'හඬ (20%): ${vVal != null ? '${vVal.round()}%' : 'නැත (0%)'}'
+                                          : 'Voice (20%): ${vVal != null ? '${vVal.round()}%' : '0%'}',
+                                      bg: Colors.white,
+                                      fg: const Color(0xFF0D9488),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
                         ],
                       ],
                     ),
@@ -3912,8 +4011,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   EmotionalShapExplanationCard(
                     riskLevel: riskLevelDisplay,
                     wellnessScore: completedAssessments.isNotEmpty
-                        ? (completedAssessments.first.overallScore ??
-                            completedAssessments.first.emotionalScore)
+                        ? completedAssessments.first.effectiveFinalScore
                         : r.emotionalScore,
                     isCompact: true,
                     isSinhala: isSi,
@@ -6379,7 +6477,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                         ? 'පරීක්ෂාව #${_residentEmotionalHistory.length - index}'
                         : 'Assessment #${_residentEmotionalHistory.length - index}');
 
-                final double scoreVal = item.overallScore ?? item.emotionalScore ?? 0.0;
+                final double scoreVal = item.effectiveFinalScore ?? 0.0;
                 final String scoreText = '${scoreVal.toStringAsFixed(1)}%';
 
                 final bool isExpanded = _expandedEmotionalHistoryIndex == index;
@@ -7033,7 +7131,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   strings.emotionalWellnessScore,
                   hasEmotional
                       ? (((completedEmotional.isNotEmpty
-                              ? (completedEmotional.first.overallScore ?? completedEmotional.first.emotionalScore)
+                              ? completedEmotional.first.effectiveFinalScore
                               : (myRecord.lastAssessmentDate != null ? myRecord.emotionalScore : null)) ?? 0.0) / 100.0)
                       : null,
                   const Color(0xFFEC4899),

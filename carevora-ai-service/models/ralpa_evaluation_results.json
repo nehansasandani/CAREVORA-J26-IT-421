@@ -1,0 +1,153 @@
+{
+  "validation_strategy": "5-Fold GroupKFold (Resident-Independent, N=120 residents, 960 longitudinal test points)",
+  "baseline_comparison": [
+    {
+      "model": "1. Non-Personalized ML (Static Multimodal)",
+      "accuracy": 90.12,
+      "precision": 86.63,
+      "recall": 73.64,
+      "f1_score": 79.61,
+      "roc_auc": 0.9334,
+      "trajectory_accuracy": 77.26,
+      "trajectory_macro_f1": 76.48,
+      "mae": 3.628,
+      "rmse": 4.761
+    },
+    {
+      "model": "2. Population-Level Model (Cohort Avg)",
+      "accuracy": 89.29,
+      "precision": 84.95,
+      "recall": 71.82,
+      "f1_score": 77.83,
+      "roc_auc": 0.935,
+      "trajectory_accuracy": 78.21,
+      "trajectory_macro_f1": 77.21,
+      "mae": 3.629,
+      "rmse": 4.755
+    },
+    {
+      "model": "3. Current-State Prediction Model",
+      "accuracy": 88.1,
+      "precision": 79.13,
+      "recall": 74.09,
+      "f1_score": 76.53,
+      "roc_auc": 0.9153,
+      "trajectory_accuracy": 72.26,
+      "trajectory_macro_f1": 71.03,
+      "mae": 3.991,
+      "rmse": 5.158
+    },
+    {
+      "model": "4. Proposed RALPA (Baseline + Deviation + Trend)",
+      "accuracy": 92.98,
+      "precision": 87.1,
+      "recall": 85.91,
+      "f1_score": 86.5,
+      "roc_auc": 0.9705,
+      "trajectory_accuracy": 86.9,
+      "trajectory_macro_f1": 86.24,
+      "mae": 3.521,
+      "rmse": 4.555
+    }
+  ],
+  "ablation_study": [
+    {
+      "model": "Ablation A: Current State Only",
+      "accuracy": 88.1,
+      "precision": 79.13,
+      "recall": 74.09,
+      "f1_score": 76.53,
+      "roc_auc": 0.9153,
+      "trajectory_accuracy": 72.26,
+      "trajectory_macro_f1": 71.03,
+      "mae": 3.991,
+      "rmse": 5.158
+    },
+    {
+      "model": "Ablation B: + Multimodal Fusion",
+      "accuracy": 89.05,
+      "precision": 82.99,
+      "recall": 73.18,
+      "f1_score": 77.78,
+      "roc_auc": 0.9183,
+      "trajectory_accuracy": 74.05,
+      "trajectory_macro_f1": 72.96,
+      "mae": 4.09,
+      "rmse": 5.297
+    },
+    {
+      "model": "Ablation C: + Resident-Specific Baseline",
+      "accuracy": 90.83,
+      "precision": 82.65,
+      "recall": 82.27,
+      "f1_score": 82.46,
+      "roc_auc": 0.9674,
+      "trajectory_accuracy": 85.36,
+      "trajectory_macro_f1": 84.42,
+      "mae": 3.857,
+      "rmse": 5.021
+    },
+    {
+      "model": "Ablation D: + Temporal Trend (Full RALPA)",
+      "accuracy": 92.98,
+      "precision": 87.1,
+      "recall": 85.91,
+      "f1_score": 86.5,
+      "roc_auc": 0.9705,
+      "trajectory_accuracy": 86.9,
+      "trajectory_macro_f1": 86.24,
+      "mae": 3.521,
+      "rmse": 4.555
+    }
+  ],
+  "top_feature_importances": [
+    {
+      "feature": "true_risk_score_0_100_vs_hist",
+      "importance_pct": 11.51
+    },
+    {
+      "feature": "wellness_baseline_deviation",
+      "importance_pct": 5.04
+    },
+    {
+      "feature": "true_risk_score_0_100_lag1",
+      "importance_pct": 5.04
+    },
+    {
+      "feature": "social_isolation_score_0_10_lag1",
+      "importance_pct": 4.86
+    },
+    {
+      "feature": "vocal_positive_score_vs_hist",
+      "importance_pct": 4.77
+    },
+    {
+      "feature": "social_baseline_deviation",
+      "importance_pct": 3.74
+    },
+    {
+      "feature": "social_isolation_score_0_10",
+      "importance_pct": 3.47
+    },
+    {
+      "feature": "conversation_minutes_per_assessment",
+      "importance_pct": 3.3
+    },
+    {
+      "feature": "true_risk_score_0_100_delta1",
+      "importance_pct": 3.27
+    },
+    {
+      "feature": "true_risk_score_0_100_expmean",
+      "importance_pct": 3.12
+    },
+    {
+      "feature": "social_isolation_score_0_10_vs_hist",
+      "importance_pct": 3.06
+    },
+    {
+      "feature": "vocal_positive_score",
+      "importance_pct": 2.89
+    }
+  ]
+}
