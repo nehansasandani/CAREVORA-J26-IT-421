@@ -1697,10 +1697,16 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
   // ------------------------------------------------------------------ form
 
   Widget _formCard() {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: _cardDecoration,
-      child: Column(
+    return Material(
+      color: AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Screening inputs', style: AppTextStyles.h3),
@@ -1756,6 +1762,7 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
             ),
           ]),
         ],
+        ),
       ),
     );
   }
@@ -1839,22 +1846,25 @@ class _MetabolicHealthPageState extends ConsumerState<MetabolicHealthPage> {
     final hasValues = fields.any((f) => _num[f.key]!.text.isNotEmpty);
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        // A plain key: a PageStorageKey here is shared with the TextFields' scroll state
-        // inside the tile and makes them read the tile's bool as a scroll offset.
-        key: ValueKey('lab-$title-$_residentId-$_formVersion'),
-        initiallyExpanded: hasValues,
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        title: Text(title, style: AppTextStyles.h4.copyWith(fontSize: 14)),
-        subtitle: Text(subtitle, style: AppTextStyles.caption),
-        // Top padding keeps the first row's floating labels inside the tile's clip area.
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Align(alignment: Alignment.centerLeft, child: _fieldWrap(fields)),
-          ),
-        ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: ExpansionTile(
+          // A plain key: a PageStorageKey here is shared with the TextFields' scroll state
+          // inside the tile and makes them read the tile's bool as a scroll offset.
+          key: ValueKey('lab-$title-$_residentId-$_formVersion'),
+          initiallyExpanded: hasValues,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          title: Text(title, style: AppTextStyles.h4.copyWith(fontSize: 14)),
+          subtitle: Text(subtitle, style: AppTextStyles.caption),
+          // Top padding keeps the first row's floating labels inside the tile's clip area.
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(alignment: Alignment.centerLeft, child: _fieldWrap(fields)),
+            ),
+          ],
+        ),
       ),
     );
   }
