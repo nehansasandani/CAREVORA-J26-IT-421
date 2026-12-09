@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
@@ -36,7 +37,25 @@ class CaregiverWeeklyCognitiveWellnessView extends StatefulWidget {
 class _CaregiverWeeklyCognitiveWellnessViewState
     extends State<CaregiverWeeklyCognitiveWellnessView> {
   final TextEditingController _searchController = TextEditingController();
+  ScrollController? _residentStripController;
   String _searchQuery = '';
+
+  ScrollController get _stripController =>
+      _residentStripController ??= ScrollController();
+
+  void _scrollResidentStrip(double delta) {
+    final ctrl = _stripController;
+    if (!ctrl.hasClients) return;
+    final target = (ctrl.offset + delta).clamp(
+      0.0,
+      ctrl.position.maxScrollExtent,
+    );
+    ctrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   bool _isLoadingResidents = true;
   bool _isLoadingHistory = false;
@@ -59,6 +78,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
   @override
   void dispose() {
     _searchController.dispose();
+    _residentStripController?.dispose();
     super.dispose();
   }
 
@@ -982,114 +1002,185 @@ class _CaregiverWeeklyCognitiveWellnessViewState
           ),
         ),
 
-        // Quick Clickable Resident Selector Strip
+        // Quick Clickable Resident Selector Strip with Left/Right Scroll Arrows
         if (filteredResidents.isNotEmpty) ...[
           const SizedBox(height: 12),
           SizedBox(
             height: 46,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: filteredResidents.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, idx) {
-                final r = filteredResidents[idx];
-                final isSelected = activeResident?.id == r.id;
-                final dispName = _displayName(r.name);
-                final initials = r.name.trim().isNotEmpty
-                    ? r.name
-                        .trim()
-                        .substring(0, math.min(2, r.name.trim().length))
-                        .toUpperCase()
-                    : 'EL';
-                final scorePct = _normalizePct(r.cognitiveScore);
+            child: Row(
+              children: [
+                _buildStripArrowButton(
+                  icon: LucideIcons.chevronLeft,
+                  tooltip: widget.isSinhala ? 'වමට යන්න' : 'Scroll left',
+                  onTap: () => _scrollResidentStrip(-280),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.trackpad,
+                      },
+                    ),
+                    child: ListView.separated(
+                      controller: _stripController,
+                      scrollDirection: Axis.horizontal,
+                      itemCount: filteredResidents.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, idx) {
+                        final r = filteredResidents[idx];
+                        final isSelected = activeResident?.id == r.id;
+                        final dispName = _displayName(r.name);
+                        final initials = r.name.trim().isNotEmpty
+                            ? r.name
+                                .trim()
+                                .substring(
+                                  0,
+                                  math.min(2, r.name.trim().length),
+                                )
+                                .toUpperCase()
+                            : 'EL';
+                        final scorePct = _normalizePct(r.cognitiveScore);
 
-                return InkWell(
-                  onTap: () => _selectResident(r),
-                  borderRadius: BorderRadius.circular(99),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? const Color(0xFF4F46E5)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: isSelected
-                            ? const Color(0xFF4F46E5)
-                            : const Color(0xFFDDD2FB),
-                        width: 1.2,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF4F46E5)
-                                    .withValues(alpha: 0.22),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CarevoraAvatar(
-                          avatarUrl: r.avatarUrl,
-                          initials: initials,
-                          radius: 14,
-                          backgroundColor: isSelected
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : const Color(0xFFEDE9FE),
-                          foregroundColor: isSelected
-                              ? Colors.white
-                              : const Color(0xFF4F46E5),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          dispName,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? Colors.white : AppColors.navy,
-                          ),
-                        ),
-                        if (scorePct != null) ...[
-                          const SizedBox(width: 7),
-                          Container(
+                        return InkWell(
+                          onTap: () => _selectResident(r),
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
+                              horizontal: 10,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? Colors.white.withValues(alpha: 0.2)
-                                  : const Color(0xFFEEF2FF),
+                                  ? const Color(0xFF4F46E5)
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              '${scorePct.round()}%',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                              border: Border.all(
                                 color: isSelected
-                                    ? Colors.white
-                                    : const Color(0xFF4F46E5),
+                                    ? const Color(0xFF4F46E5)
+                                    : const Color(0xFFDDD2FB),
+                                width: 1.2,
                               ),
+                              boxShadow: isSelected
+                                  ? [
+                                      BoxShadow(
+                                        color: const Color(0xFF4F46E5)
+                                            .withValues(alpha: 0.22),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CarevoraAvatar(
+                                  avatarUrl: r.avatarUrl,
+                                  initials: initials,
+                                  radius: 14,
+                                  backgroundColor: isSelected
+                                      ? Colors.white.withValues(alpha: 0.22)
+                                      : const Color(0xFFEDE9FE),
+                                  foregroundColor: isSelected
+                                      ? Colors.white
+                                      : const Color(0xFF4F46E5),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  dispName,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : AppColors.navy,
+                                  ),
+                                ),
+                                if (scorePct != null) ...[
+                                  const SizedBox(width: 7),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? Colors.white.withValues(alpha: 0.2)
+                                          : const Color(0xFFEEF2FF),
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      '${scorePct.round()}%',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : const Color(0xFF4F46E5),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                        ],
-                      ],
+                        );
+                      },
                     ),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 8),
+                _buildStripArrowButton(
+                  icon: LucideIcons.chevronRight,
+                  tooltip: widget.isSinhala ? 'දකුණට යන්න' : 'Scroll right',
+                  onTap: () => _scrollResidentStrip(280),
+                ),
+              ],
             ),
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildStripArrowButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(99),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFFDDD2FB),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: const Color(0xFF4F46E5),
+          ),
+        ),
+      ),
     );
   }
 
