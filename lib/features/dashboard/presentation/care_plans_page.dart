@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/sinhala_name_transliterator.dart';
@@ -57,6 +58,36 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
   bool _showCognitiveHistory = false;
   bool _showSessionHistory = false;
   Set<String>? _checkedCognitivePlanActions;
+  bool? _checklistLoadedFromPrefs;
+
+  String _cognitiveChecklistPrefsKey() {
+    final now = DateTime.now();
+    final y = now.year.toString();
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return 'carevora_cog_plan_checked_$y-$m-$d';
+  }
+
+  Future<void> _loadCheckedCognitiveActions() async {
+    _checklistLoadedFromPrefs = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_cognitiveChecklistPrefsKey()) ?? const [];
+      if (!mounted) return;
+      setState(() {
+        final merged = <String>{...?_checkedCognitivePlanActions, ...saved};
+        _checkedCognitivePlanActions = merged;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveCheckedCognitiveActions() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = (_checkedCognitivePlanActions ?? const <String>{}).toList();
+      await prefs.setStringList(_cognitiveChecklistPrefsKey(), list);
+    } catch (_) {}
+  }
 
   @override
   void initState() {
@@ -69,6 +100,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
         _searchQuery = _searchController.text;
       });
     });
+    _loadCheckedCognitiveActions();
     _loadInitialData();
   }
 
@@ -2223,6 +2255,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
         break;
     }
 
+    if (_checklistLoadedFromPrefs != true) {
+      _loadCheckedCognitiveActions();
+    }
     final checkedSet = _checkedCognitivePlanActions ??= <String>{};
     final int doneCount = [
       for (int i = 0; i < recActions.length; i++)
@@ -2232,17 +2267,84 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     final int gameSessionsCount =
         _memoryGameProgress?.totalCompletedSessions ?? 0;
 
+    // Real next review target date computed from latest assessment date + risk cadence
+    final int cadenceDays = rec.category == CognitiveRiskCategory.high
+        ? 7
+        : (rec.category == CognitiveRiskCategory.moderate ? 14 : 30);
+    final DateTime? parsedAssessedAt = cog.assessmentDate != null
+        ? DateTime.tryParse(cog.assessmentDate!)?.toLocal()
+        : null;
+    final DateTime? nextReviewDate =
+        parsedAssessedAt?.add(Duration(days: cadenceDays));
+
+    const monthNames = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    String formatShortDay(DateTime dt) =>
+        '${dt.day.toString().padLeft(2, '0')} ${monthNames[dt.month - 1]} ${dt.year}';
+
+    final String nextReviewDateText = nextReviewDate != null
+        ? formatShortDay(nextReviewDate)
+        : reviewCadence;
+
+    String? reviewCountdownLabel;
+    Color reviewCountdownBg = const Color(0xFFCCFBF1);
+    Color reviewCountdownFg = const Color(0xFF0F766E);
+    if (nextReviewDate != null) {
+      final now = DateTime.now();
+      final todayOnly = DateTime(now.year, now.month, now.day);
+      final targetOnly =
+          DateTime(nextReviewDate.year, nextReviewDate.month, nextReviewDate.day);
+      final diffDays = targetOnly.difference(todayOnly).inDays;
+      if (diffDays < 0) {
+        reviewCountdownLabel = isSi
+            ? 'දින ${diffDays.abs()}ක් පමාවී ඇත'
+            : '${diffDays.abs()}d overdue';
+        reviewCountdownBg = const Color(0xFFFEE2E2);
+        reviewCountdownFg = const Color(0xFFB91C1C);
+      } else if (diffDays == 0) {
+        reviewCountdownLabel = isSi ? 'අද නියමිතයි' : 'Due today';
+        reviewCountdownBg = const Color(0xFFFEF3C7);
+        reviewCountdownFg = const Color(0xFFB45309);
+      } else if (diffDays <= 3) {
+        reviewCountdownLabel =
+            isSi ? 'තව දින $diffDaysක්' : 'Due in ${diffDays}d';
+        reviewCountdownBg = const Color(0xFFFEF3C7);
+        reviewCountdownFg = const Color(0xFFB45309);
+      } else {
+        reviewCountdownLabel =
+            isSi ? 'තව දින $diffDaysක්' : 'In $diffDays days';
+      }
+    }
+
+    final double progressRatio = recActions.isEmpty
+        ? 0.0
+        : (doneCount / recActions.length).clamp(0.0, 1.0);
+    final bool allDone =
+        recActions.isNotEmpty && doneCount == recActions.length;
+
+    final actionMetaIcons = const [
+      LucideIcons.heartHandshake,
+      LucideIcons.brain,
+      LucideIcons.users,
+      LucideIcons.activity,
+    ];
+    final actionCategoryLabels = isSi
+        ? const ['දෛනික සත්කාර', 'මතක අභ්‍යාස', 'සමාජ සම්බන්ධතා', 'නිරීක්ෂණය']
+        : const ['Routine Care', 'Brain Activity', 'Social & Hobbies', 'Monitoring'];
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF8FF),
+        color: const Color(0xFFFAF9FF),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE6DFFA), width: 1.3),
+        border: Border.all(color: const Color(0xFFE4DDFB), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: const Color(0xFF4F46E5).withValues(alpha: 0.09),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -2251,223 +2353,367 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. UNIFIED AURORA HERO HEADER (With Live Animated Mind-Orbit Emblem)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF312E81),
-                    Color(0xFF6D28D9),
-                    Color(0xFF0D9488),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            // 1. FLAGSHIP AURORA HERO HEADER (Depth Glows + Orbit Emblem + Live Progress Ring + CTA)
+            Stack(
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0xFF2E2A78),
+                          Color(0xFF5B21B6),
+                          Color(0xFF0D9488),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isCompact = constraints.maxWidth < 700;
+                // Soft Ambient Radial Highlights (zero clutter, high polish)
+                Positioned(
+                  right: -40,
+                  top: -55,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 210,
+                      height: 210,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(0xFF5EEAD4).withValues(alpha: 0.24),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 160,
+                  bottom: -80,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 220,
+                      height: 220,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(0xFFA78BFA).withValues(alpha: 0.22),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 22,
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isCompact = constraints.maxWidth < 760;
 
-                  final leftHero = Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      const _AnimatedMindOrbitEmblem(size: 60),
-                      const SizedBox(width: 16),
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                      final leftHero = Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const _AnimatedMindOrbitEmblem(size: 62),
+                          const SizedBox(width: 16),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      isSi
+                                          ? 'මතක සත්කාර සැලසුම'
+                                          : 'Cognitive Care Plan',
+                                      style: const TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                        letterSpacing: -0.35,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 3.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: rec.badgeBg,
+                                        borderRadius: BorderRadius.circular(99),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black
+                                                .withValues(alpha: 0.12),
+                                            blurRadius: 6,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            rec.icon,
+                                            size: 12,
+                                            color: rec.badgeColor,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            _localizeRiskLabel(
+                                              rec.categoryLabel,
+                                              isSi,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: rec.badgeColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
                                 Text(
-                                  isSi
-                                      ? 'මතක සත්කාර සැලසුම'
-                                      : 'Cognitive Care Plan',
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    letterSpacing: -0.3,
+                                  recTitle,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withValues(alpha: 0.92),
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 3.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: rec.badgeBg,
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        rec.icon,
-                                        size: 12,
-                                        color: rec.badgeColor,
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    _buildHeroGlassPill(
+                                      icon: LucideIcons.sparkles,
+                                      iconColor: const Color(0xFF5EEAD4),
+                                      label: isSi
+                                          ? 'අවසන් ලකුණු: $accuracyStr'
+                                          : 'Latest Score: $accuracyStr',
+                                    ),
+                                    _buildHeroGlassPill(
+                                      icon: LucideIcons.clock,
+                                      iconColor:
+                                          Colors.white.withValues(alpha: 0.85),
+                                      label: dateStr,
+                                    ),
+                                    if (focusSkill != null)
+                                      _buildHeroGlassPill(
+                                        icon: LucideIcons.target,
+                                        iconColor: const Color(0xFFFDE68A),
+                                        label: isSi
+                                            ? 'අවධානය: ${focusSkill.$2} (${focusSkill.$3.round()}%)'
+                                            : 'Focus: ${focusSkill.$2} (${focusSkill.$3.round()}%)',
                                       ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        _localizeRiskLabel(
-                                          rec.categoryLabel,
-                                          isSi,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: rec.badgeColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              recTitle,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.90),
+                          ),
+                        ],
+                      );
+
+                      final rightCluster = Wrap(
+                        spacing: 12,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          // Frosted Care Completion Ring Pill
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.26),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.28),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                SizedBox(
+                                  width: 34,
+                                  height: 34,
+                                  child: Stack(
+                                    alignment: Alignment.center,
                                     children: [
-                                      const Icon(
-                                        LucideIcons.sparkles,
-                                        size: 12,
-                                        color: Color(0xFF5EEAD4),
+                                      CircularProgressIndicator(
+                                        value: progressRatio,
+                                        strokeWidth: 3.8,
+                                        strokeCap: StrokeCap.round,
+                                        backgroundColor: Colors.white
+                                            .withValues(alpha: 0.22),
+                                        color: allDone
+                                            ? const Color(0xFF6EE7B7)
+                                            : const Color(0xFF5EEAD4),
                                       ),
-                                      const SizedBox(width: 5),
                                       Text(
-                                        isSi
-                                            ? 'අවසන් ලකුණු: $accuracyStr'
-                                            : 'Latest Score: $accuracyStr',
+                                        '${(progressRatio * 100).round()}%',
                                         style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w900,
                                           color: Colors.white,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.clock,
-                                        size: 11.5,
+                                const SizedBox(width: 10),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      isSi ? 'අද ප්‍රගතිය' : "Today's Plan",
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
                                         color:
-                                            Colors.white.withValues(alpha: 0.85),
+                                            Colors.white.withValues(alpha: 0.8),
                                       ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        dateStr,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color:
-                                              Colors.white.withValues(alpha: 0.90),
-                                        ),
+                                    ),
+                                    Text(
+                                      isSi
+                                          ? '$doneCount / ${recActions.length} සම්පූර්ණයි'
+                                          : '$doneCount of ${recActions.length} done',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: () =>
+                                context.go('/dashboard/cognitive/session'),
+                            icon: const Icon(LucideIcons.barChart2, size: 15),
+                            label: Text(
+                              isSi
+                                  ? 'සතිපතා මතක වාර්තාව'
+                                  : 'Weekly Cognitive Report',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF312E81),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 13,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+
+                      if (isCompact) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            leftHero,
+                            const SizedBox(height: 16),
+                            rightCluster,
                           ],
-                        ),
-                      ),
-                    ],
-                  );
+                        );
+                      }
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(child: leftHero),
+                          const SizedBox(width: 16),
+                          rightCluster,
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
 
-                  final reportBtn = ElevatedButton.icon(
-                    onPressed: () =>
-                        context.go('/dashboard/cognitive/session'),
-                    icon: const Icon(LucideIcons.barChart2, size: 15),
-                    label: Text(
-                      isSi ? 'සතිපතා මතක වාර්තාව' : 'Weekly Cognitive Report',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+            // 2. SMART AT-A-GLANCE CARE SNAPSHOT STRIP
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFEDE9FE), width: 1.1),
+                ),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  _buildSmartSnapshotPill(
+                    icon: LucideIcons.shieldCheck,
+                    iconBg: rec.badgeBg,
+                    iconColor: rec.badgeColor,
+                    label: isSi ? 'මතක තත්ත්වය' : 'Cognitive Status',
+                    value: '$accuracyStr • ${_localizeRiskLabel(rec.categoryLabel, isSi)}',
+                  ),
+                  if (focusSkill != null)
+                    _buildSmartSnapshotPill(
+                      icon: LucideIcons.crosshair,
+                      iconBg: const Color(0xFFEEF2FF),
+                      iconColor: const Color(0xFF4F46E5),
+                      label: isSi ? 'ප්‍රධාන ඉලක්ක අංශය' : 'Primary Focus Skill',
+                      value: '${focusSkill.$2} (${focusSkill.$3.round()}%)',
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF312E81),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                  );
-
-                  if (isCompact) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        leftHero,
-                        const SizedBox(height: 14),
-                        reportBtn,
-                      ],
-                    );
-                  }
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: leftHero),
-                      const SizedBox(width: 16),
-                      reportBtn,
-                    ],
-                  );
-                },
+                  _buildSmartSnapshotPill(
+                    icon: LucideIcons.gamepad2,
+                    iconBg: const Color(0xFFF3E8FF),
+                    iconColor: const Color(0xFF7C3AED),
+                    label: isSi ? 'නිර්දේශිත ක්‍රීඩාව' : 'Recommended Game',
+                    value: gameSessionsCount > 0
+                        ? '$recommendedGame • $gameSessionsCount'
+                        : recommendedGame,
+                  ),
+                  _buildSmartSnapshotPill(
+                    icon: LucideIcons.calendarCheck,
+                    iconBg: const Color(0xFFCCFBF1),
+                    iconColor: const Color(0xFF0F766E),
+                    label: isSi ? 'මීළඟ සමාලෝචනය' : 'Next Review Target',
+                    value: reviewCountdownLabel != null
+                        ? '$nextReviewDateText ($reviewCountdownLabel)'
+                        : nextReviewDateText,
+                  ),
+                ],
               ),
             ),
 
-            // 2. UNIFIED COHESIVE WHITE-ON-LAVENDER BODY (Equal Heights & Zero Clashing Colors!)
+            // 3. COHESIVE TWO-COLUMN CARE WORKSPACE (Zero Awkward Empty Gaps!)
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -2475,14 +2721,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                 children: [
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final bool isTwoCol = constraints.maxWidth >= 820;
-                      final double progressRatio = recActions.isEmpty
-                          ? 0.0
-                          : (doneCount / recActions.length).clamp(0.0, 1.0);
-                      final bool allDone =
-                          recActions.isNotEmpty && doneCount == recActions.length;
+                      final bool isTwoCol = constraints.maxWidth >= 840;
 
-                      // LEFT CARD: Pure White Daily Care Checklist
+                      // LEFT CARD: Smart Interactive Care Checklist
                       final checklistCard = Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(20),
@@ -2490,15 +2731,17 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFE8E1FA),
-                            width: 1.2,
+                            color: allDone
+                                ? const Color(0xFF99F6E4)
+                                : const Color(0xFFE6DFFA),
+                            width: 1.25,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: const Color(0xFF4F46E5)
-                                  .withValues(alpha: 0.04),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
+                                  .withValues(alpha: 0.045),
+                              blurRadius: 16,
+                              offset: const Offset(0, 5),
                             ),
                           ],
                         ),
@@ -2506,20 +2749,41 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(9),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFEEF2FF),
-                                    borderRadius: BorderRadius.circular(10),
+                                    gradient: LinearGradient(
+                                      colors: allDone
+                                          ? const [
+                                              Color(0xFF0D9488),
+                                              Color(0xFF10B981),
+                                            ]
+                                          : const [
+                                              Color(0xFF4F46E5),
+                                              Color(0xFF7C3AED),
+                                            ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: (allDone
+                                                ? const Color(0xFF0D9488)
+                                                : const Color(0xFF4F46E5))
+                                            .withValues(alpha: 0.24),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 3),
+                                      ),
+                                    ],
                                   ),
                                   child: const Icon(
                                     LucideIcons.listChecks,
-                                    size: 17,
-                                    color: Color(0xFF4F46E5),
+                                    size: 18,
+                                    color: Colors.white,
                                   ),
                                 ),
-                                const SizedBox(width: 11),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -2530,8 +2794,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                             ? 'දෛනික සත්කාරක පියවර'
                                             : "Today's Care Checklist",
                                         style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w900,
                                           color: AppColors.navy,
                                         ),
                                       ),
@@ -2547,27 +2811,58 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     ],
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 11,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: allDone
-                                        ? const Color(0xFFDCFCE7)
-                                        : const Color(0xFFEEF2FF),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Text(
-                                    isSi
-                                        ? '$doneCount / ${recActions.length} සම්පූර්ණයි'
-                                        : '$doneCount / ${recActions.length} done',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
+                                const SizedBox(width: 8),
+                                // Quick Mark All / Reset toggle pill
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      if (allDone) {
+                                        for (int i = 0;
+                                            i < recActions.length;
+                                            i++) {
+                                          checkedSet
+                                              .remove('${resident.id}:$i');
+                                        }
+                                      } else {
+                                        for (int i = 0;
+                                            i < recActions.length;
+                                            i++) {
+                                          checkedSet.add('${resident.id}:$i');
+                                        }
+                                      }
+                                    });
+                                    _saveCheckedCognitiveActions();
+                                  },
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: allDone
-                                          ? const Color(0xFF15803D)
-                                          : const Color(0xFF4F46E5),
+                                          ? const Color(0xFFF1F5F9)
+                                          : const Color(0xFFEEF2FF),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: allDone
+                                            ? const Color(0xFFCBD5E1)
+                                            : const Color(0xFFC7D2FE),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      allDone
+                                          ? (isSi ? 'නැවත සකසන්න' : 'Reset')
+                                          : (isSi
+                                              ? 'සියල්ල සලකුණු'
+                                              : 'Mark all'),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: allDone
+                                            ? const Color(0xFF475569)
+                                            : const Color(0xFF4F46E5),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -2582,33 +2877,79 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 height: 1.45,
                               ),
                             ),
-                            const SizedBox(height: 12),
-
-                            // Smooth Slim Progress Bar
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: LinearProgressIndicator(
-                                value: progressRatio,
-                                minHeight: 6,
-                                backgroundColor: const Color(0xFFEDE9FE),
-                                color: allDone
-                                    ? const Color(0xFF0D9488)
-                                    : const Color(0xFF4F46E5),
-                              ),
-                            ),
                             const SizedBox(height: 14),
 
-                            // Clean Equal-Height Interactive Rows
+                            // Smart Progress Header + Animated Bar
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  allDone
+                                      ? (isSi
+                                          ? '🎉 අද දවසේ සියලු සත්කාර සම්පූර්ණයි!'
+                                          : '🎉 All care steps completed for today!')
+                                      : (isSi
+                                          ? 'දෛනික ප්‍රගතිය'
+                                          : 'Daily Completion'),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: allDone
+                                        ? const Color(0xFF0F766E)
+                                        : AppColors.navy,
+                                  ),
+                                ),
+                                Text(
+                                  '$doneCount / ${recActions.length} • ${(progressRatio * 100).round()}%',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: allDone
+                                        ? const Color(0xFF0D9488)
+                                        : const Color(0xFF4F46E5),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween<double>(
+                                  begin: 0,
+                                  end: progressRatio,
+                                ),
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic,
+                                builder: (context, val, _) {
+                                  return LinearProgressIndicator(
+                                    value: val,
+                                    minHeight: 7,
+                                    backgroundColor: const Color(0xFFEDE9FE),
+                                    color: allDone
+                                        ? const Color(0xFF0D9488)
+                                        : const Color(0xFF4F46E5),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 15),
+
+                            // Rich Interactive Checklist Tiles
                             for (int i = 0; i < recActions.length; i++) ...[
                               Builder(
                                 builder: (context) {
                                   final actionKey = '${resident.id}:$i';
                                   final isChecked =
                                       checkedSet.contains(actionKey);
+                                  final catIcon =
+                                      actionMetaIcons[i % actionMetaIcons.length];
+                                  final catLabel = actionCategoryLabels[
+                                      i % actionCategoryLabels.length];
                                   return Padding(
                                     padding: EdgeInsets.only(
                                       bottom:
-                                          i < recActions.length - 1 ? 9 : 0,
+                                          i < recActions.length - 1 ? 10 : 0,
                                     ),
                                     child: InkWell(
                                       onTap: () {
@@ -2619,33 +2960,47 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                             checkedSet.add(actionKey);
                                           }
                                         });
+                                        _saveCheckedCognitiveActions();
                                       },
-                                      borderRadius: BorderRadius.circular(13),
+                                      borderRadius: BorderRadius.circular(14),
                                       child: AnimatedContainer(
                                         duration:
-                                            const Duration(milliseconds: 160),
+                                            const Duration(milliseconds: 180),
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 13,
-                                          vertical: 11,
+                                          horizontal: 14,
+                                          vertical: 12,
                                         ),
                                         decoration: BoxDecoration(
+                                          gradient: isChecked
+                                              ? const LinearGradient(
+                                                  colors: [
+                                                    Color(0xFFF0FDFA),
+                                                    Color(0xFFECFDF5),
+                                                  ],
+                                                )
+                                              : null,
                                           color: isChecked
-                                              ? const Color(0xFFF0FDFA)
+                                              ? null
                                               : const Color(0xFFFAF9FF),
                                           borderRadius:
-                                              BorderRadius.circular(13),
+                                              BorderRadius.circular(14),
                                           border: Border.all(
                                             color: isChecked
                                                 ? const Color(0xFF5EEAD4)
-                                                : const Color(0xFFEAE4FB),
+                                                : const Color(0xFFE9E3FA),
                                             width: isChecked ? 1.4 : 1.0,
                                           ),
                                         ),
                                         child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.center,
                                           children: [
-                                            Container(
-                                              width: 24,
-                                              height: 24,
+                                            AnimatedContainer(
+                                              duration: const Duration(
+                                                milliseconds: 180,
+                                              ),
+                                              width: 28,
+                                              height: 28,
                                               alignment: Alignment.center,
                                               decoration: BoxDecoration(
                                                 color: isChecked
@@ -2658,40 +3013,121 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                       : const Color(0xFFC7D2FE),
                                                   width: 1.5,
                                                 ),
+                                                boxShadow: isChecked
+                                                    ? [
+                                                        BoxShadow(
+                                                          color: const Color(
+                                                            0xFF0D9488,
+                                                          ).withValues(
+                                                            alpha: 0.22,
+                                                          ),
+                                                          blurRadius: 6,
+                                                          offset: const Offset(
+                                                            0,
+                                                            2,
+                                                          ),
+                                                        ),
+                                                      ]
+                                                    : null,
                                               ),
                                               child: isChecked
                                                   ? const Icon(
                                                       Icons.check_rounded,
-                                                      size: 14,
+                                                      size: 15,
                                                       color: Colors.white,
                                                     )
-                                                  : Text(
-                                                      '${i + 1}',
-                                                      style: const TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color:
-                                                            Color(0xFF4F46E5),
+                                                  : Icon(
+                                                      catIcon,
+                                                      size: 13.5,
+                                                      color: const Color(
+                                                        0xFF4F46E5,
                                                       ),
                                                     ),
                                             ),
                                             const SizedBox(width: 12),
                                             Expanded(
-                                              child: Text(
-                                                recActions[i],
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isChecked
-                                                      ? const Color(0xFF0F766E)
-                                                      : AppColors.navy,
-                                                  decoration: isChecked
-                                                      ? TextDecoration
-                                                          .lineThrough
-                                                      : TextDecoration.none,
-                                                  height: 1.35,
-                                                ),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Text(
+                                                        isSi
+                                                            ? 'පියවර ${i + 1}'
+                                                            : 'Step ${i + 1}',
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: isChecked
+                                                              ? const Color(
+                                                                  0xFF0D9488,
+                                                                )
+                                                              : const Color(
+                                                                  0xFF6366F1,
+                                                                ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 1.5,
+                                                        ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: isChecked
+                                                              ? const Color(
+                                                                  0xFFCCFBF1,
+                                                                )
+                                                              : const Color(
+                                                                  0xFFEEF2FF,
+                                                                ),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(6),
+                                                        ),
+                                                        child: Text(
+                                                          catLabel,
+                                                          style: TextStyle(
+                                                            fontSize: 9.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: isChecked
+                                                                ? const Color(
+                                                                    0xFF0F766E,
+                                                                  )
+                                                                : const Color(
+                                                                    0xFF4F46E5,
+                                                                  ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    recActions[i],
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: isChecked
+                                                          ? const Color(
+                                                              0xFF0F766E,
+                                                            )
+                                                          : AppColors.navy,
+                                                      decoration: isChecked
+                                                          ? TextDecoration
+                                                              .lineThrough
+                                                          : TextDecoration.none,
+                                                      height: 1.35,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                             const SizedBox(width: 8),
@@ -2699,7 +3135,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                               isChecked
                                                   ? LucideIcons.checkCircle2
                                                   : LucideIcons.circle,
-                                              size: 16,
+                                              size: 18,
                                               color: isChecked
                                                   ? const Color(0xFF0D9488)
                                                   : const Color(0xFFD1D5DB),
@@ -2716,21 +3152,25 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                         ),
                       );
 
-                      // RIGHT CARD: Unified Pure-White Care Guide (Brain Activity + Review Schedule)
-                      final careGuideCard = Container(
+                      // RIGHT COLUMN: Two Distinct Purpose-Built Cards (Brain Activity + Follow-up Schedule)
+                      final brainActivityCard = Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFFFFF), Color(0xFFF6F4FF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFE8E1FA),
-                            width: 1.2,
+                            color: const Color(0xFFDDD6FE),
+                            width: 1.25,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: const Color(0xFF4F46E5)
-                                  .withValues(alpha: 0.04),
+                                  .withValues(alpha: 0.05),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -2738,238 +3178,378 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            // Top Half: Suggested Brain Activity
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            Row(
                               children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEEF2FF),
-                                        borderRadius: BorderRadius.circular(10),
+                                Container(
+                                  padding: const EdgeInsets.all(9),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF4F46E5),
+                                        Color(0xFF7C3AED),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.gamepad2,
+                                    size: 17,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isSi
+                                            ? 'නිර්දේශිත මතක ක්‍රියාකාරකම'
+                                            : 'Suggested Brain Activity',
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.navy,
+                                        ),
                                       ),
-                                      child: const Icon(
-                                        LucideIcons.gamepad2,
-                                        size: 17,
+                                      Text(
+                                        isSi
+                                            ? 'වඩාත් ගැළපෙන දෛනික පුහුණුව'
+                                            : 'Tailored daily recall exercise',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (gameSessionsCount > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEEF2FF),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: const Color(0xFFC7D2FE),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      isSi
+                                          ? 'වාර $gameSessionsCount'
+                                          : '$gameSessionsCount done',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
                                         color: Color(0xFF4F46E5),
                                       ),
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            isSi
-                                                ? 'නිර්දේශිත මතක ක්‍රියාකාරකම'
-                                                : 'Suggested Brain Activity',
-                                            style: const TextStyle(
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppColors.navy,
-                                            ),
-                                          ),
-                                          Text(
-                                            isSi
-                                                ? 'වඩාත් ගැළපෙන දෛනික පුහුණුව'
-                                                : 'Tailored daily recall exercise',
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              color: AppColors.muted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 13),
+                            // Spotlight Activity Box
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(13),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: const Color(0xFFE5DEFF),
                                 ),
-                                const SizedBox(height: 12),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFF4F46E5),
-                                            Color(0xFF6D28D9),
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            LucideIcons.sparkles,
-                                            size: 12,
-                                            color: Colors.white,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            recommendedGame,
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (focusSkill != null)
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
+                                          horizontal: 11,
                                           vertical: 5,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF5F3FF),
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              Color(0xFF4F46E5),
+                                              Color(0xFF6D28D9),
+                                            ],
+                                          ),
                                           borderRadius:
                                               BorderRadius.circular(99),
-                                          border: Border.all(
-                                            color: const Color(0xFFDDD6FE),
-                                          ),
                                         ),
-                                        child: Text(
-                                          isSi
-                                              ? 'ඉලක්ක අංශය: ${focusSkill.$2}'
-                                              : 'Focus: ${focusSkill.$2}',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF4F46E5),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  gameReason,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.body,
-                                    height: 1.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFAF9FF),
-                                    borderRadius: BorderRadius.circular(11),
-                                    border: Border.all(
-                                      color: const Color(0xFFEAE4FB),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.target,
-                                        size: 14,
-                                        color: Color(0xFF4F46E5),
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Expanded(
-                                        child: Text(
-                                          practiceGoal,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.navy,
-                                          ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              LucideIcons.sparkles,
+                                              size: 12,
+                                              color: Colors.white,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              recommendedGame,
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      if (gameSessionsCount > 0)
+                                      if (focusSkill != null)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 2.5,
+                                            horizontal: 10,
+                                            vertical: 5,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFFEEF2FF),
+                                            color: const Color(0xFFF5F3FF),
                                             borderRadius:
                                                 BorderRadius.circular(99),
+                                            border: Border.all(
+                                              color: const Color(0xFFDDD6FE),
+                                            ),
                                           ),
                                           child: Text(
                                             isSi
-                                                ? 'වාර $gameSessionsCount'
-                                                : '$gameSessionsCount done',
+                                                ? 'ඉලක්කය: ${focusSkill.$2}'
+                                                : 'Focus: ${focusSkill.$2}',
                                             style: const TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w800,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
                                               color: Color(0xFF4F46E5),
                                             ),
                                           ),
                                         ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
-
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 16),
-                              child: Divider(
-                                height: 1,
-                                color: Color(0xFFEDE9FE),
+                                  const SizedBox(height: 9),
+                                  Text(
+                                    gameReason,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.body,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-
-                            // Bottom Half: Follow-up & Review Schedule
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFCCFBF1),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: const Icon(
-                                        LucideIcons.calendarClock,
-                                        size: 17,
-                                        color: Color(0xFF0F766E),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2FF)
+                                    .withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: const Color(0xFFD9D6FE),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.target,
+                                    size: 14,
+                                    color: Color(0xFF4F46E5),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      practiceGoal,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.navy,
                                       ),
                                     ),
-                                    const SizedBox(width: 10),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      final followUpCard = Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFFFFF), Color(0xFFF0FDFA)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFF99F6E4),
+                            width: 1.25,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0D9488)
+                                  .withValues(alpha: 0.05),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(9),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF0D9488),
+                                        Color(0xFF14B8A6),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.calendarClock,
+                                    size: 17,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isSi
+                                            ? 'මීළඟ සමාලෝචන කාලසටහන'
+                                            : 'Follow-up & Review',
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: AppColors.navy,
+                                        ),
+                                      ),
+                                      Text(
+                                        reviewCadence,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF0F766E),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (reviewCountdownLabel != null)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: reviewCountdownBg,
+                                      borderRadius: BorderRadius.circular(99),
+                                    ),
+                                    child: Text(
+                                      reviewCountdownLabel,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: reviewCountdownFg,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (nextReviewDate != null) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFCCFBF1),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            isSi
-                                                ? 'මීළඟ සමාලෝචන කාලසටහන'
-                                                : 'Follow-up & Review',
+                                            isSi ? 'අවසන් පරීක්ෂාව' : 'Last Check',
                                             style: const TextStyle(
-                                              fontSize: 14.5,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.muted,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            parsedAssessedAt != null
+                                                ? formatShortDay(
+                                                    parsedAssessedAt,
+                                                  )
+                                                : dateStr,
+                                            style: const TextStyle(
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w800,
                                               color: AppColors.navy,
                                             ),
                                           ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      LucideIcons.arrowRight,
+                                      size: 14,
+                                      color: Color(0xFF0D9488),
+                                    ),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
                                           Text(
-                                            reviewCadence,
+                                            isSi
+                                                ? 'මීළඟ දිනය'
+                                                : 'Next Review',
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF0F766E),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            nextReviewDateText,
                                             style: const TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w900,
                                               color: Color(0xFF0F766E),
                                             ),
                                           ),
@@ -2978,16 +3558,111 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 9),
-                                Text(
-                                  escalationNote,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.body,
-                                    height: 1.4,
-                                  ),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Text(
+                              escalationNote,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.body,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            // Caregiver Comfort Cues (Tailored micro-pills)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFCCFBF1),
                                 ),
-                              ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isSi
+                                        ? 'සත්කාරක උපදෙස් සටහන'
+                                        : 'Caregiver Support Cues',
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F766E),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: (rec.category ==
+                                            CognitiveRiskCategory.high
+                                        ? (isSi
+                                            ? const [
+                                                '🗣️ සෙමින් හා පැහැදිලිව කතා කරන්න',
+                                                '🕰️ ස්ථාවර කාලසටහන',
+                                                '🩺 වෛද්‍ය උපදෙස්',
+                                              ]
+                                            : const [
+                                                '🗣️ Calm, clear cues',
+                                                '🕰️ Steady routine',
+                                                '🩺 Doctor check-in',
+                                              ])
+                                        : (rec.category ==
+                                                CognitiveRiskCategory.moderate
+                                            ? (isSi
+                                                ? const [
+                                                    '💬 සුහද කතාබහ',
+                                                    '🧩 දිනපතා මතක ක්‍රීඩා',
+                                                    '💧 ජලය හා විවේකය',
+                                                  ]
+                                                : const [
+                                                    '💬 Warm conversation',
+                                                    '🧩 Short brain games',
+                                                    '💧 Hydration & rest',
+                                                  ])
+                                            : (isSi
+                                                ? const [
+                                                    '📚 කියවීම හා විනෝදාංශ',
+                                                    '🤝 මිතුරු හමුවීම්',
+                                                    '🌟 දෛනික දිරිමත් කිරීම',
+                                                  ]
+                                                : const [
+                                                    '📚 Reading & hobbies',
+                                                    '🤝 Social connection',
+                                                    '🌟 Celebrate daily wins',
+                                                  ])))
+                                        .map(
+                                          (cue) => Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8.5,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF0FDFA),
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                              border: Border.all(
+                                                color: const Color(0xFF99F6E4),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              cue,
+                                              style: const TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF0F766E),
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -3000,7 +3675,18 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                             children: [
                               Expanded(flex: 7, child: checklistCard),
                               const SizedBox(width: 16),
-                              Expanded(flex: 5, child: careGuideCard),
+                              Expanded(
+                                flex: 5,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    brainActivityCard,
+                                    const SizedBox(height: 14),
+                                    Expanded(child: followUpCard),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         );
@@ -3010,24 +3696,233 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                         children: [
                           checklistCard,
                           const SizedBox(height: 14),
-                          careGuideCard,
+                          brainActivityCard,
+                          const SizedBox(height: 14),
+                          followUpCard,
                         ],
                       );
                     },
                   ),
                   const SizedBox(height: 16),
 
-                  // 3. UNIFIED LIGHT "DAILY CARE RHYTHM" TIMELINE CARD (No Heavy Dark Brick!)
+                  // 4. SMART "DAILY COGNITIVE CARE RHYTHM" TIMELINE CARD
                   _CognitiveCareRhythmBanner(
                     category: rec.category,
                     recommendedGame: recommendedGame,
                     isSinhala: isSi,
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 5. CARE PLAN QUICK FOOTER BAR (Completes bottom cleanly with useful shortcuts)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFF5F3FF), Color(0xFFF0FDFA)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(0xFFE4DDFB),
+                        width: 1.1,
+                      ),
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFDDD6FE),
+                                ),
+                              ),
+                              child: const Icon(
+                                LucideIcons.sparkles,
+                                size: 15,
+                                color: Color(0xFF4F46E5),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                isSi
+                                    ? 'නිතිපතා ආදරණීය සත්කාර සහ සුහද කතාබහ නේවාසිකයාගේ මතක ශක්තිය රැකගැනීමට උපකාරී වේ.'
+                                    : 'Gentle daily routines and warm social connection nurture lasting cognitive strength.',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  context.go('/dashboard/residents'),
+                              icon: const Icon(LucideIcons.users, size: 14),
+                              label: Text(
+                                isSi ? 'නේවාසික විස්තර' : 'Resident Directory',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF4F46E5),
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(
+                                  color: Color(0xFFC7D2FE),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                  vertical: 9,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                              ),
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: () =>
+                                  context.go('/dashboard/cognitive/session'),
+                              icon: const Icon(
+                                LucideIcons.barChart2,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                isSi ? 'සතිපතා වාර්තාව' : 'Weekly Report',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF4F46E5),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                  vertical: 9,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeroGlassPill({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: iconColor),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmartSnapshotPill({
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAF9FF),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFEDE9FE)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 13.5, color: iconColor),
+          ),
+          const SizedBox(width: 9),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                ),
+              ),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -5585,15 +6480,17 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
+                  ),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(
                   LucideIcons.heartHandshake,
                   size: 17,
-                  color: Color(0xFF4F46E5),
+                  color: Colors.white,
                 ),
               ),
               const SizedBox(width: 11),
@@ -5607,7 +6504,7 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                           : 'Daily Cognitive Care Rhythm',
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w900,
                         color: AppColors.navy,
                       ),
                     ),
@@ -5623,7 +6520,71 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                   ],
                 ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4.5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: const Color(0xFFC7D2FE)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0D9488),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      phases[activePhase].title,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF4F46E5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
+          ),
+          const SizedBox(height: 14),
+          // Sleek 3-Step Day Progress Bar
+          Row(
+            children: List.generate(phases.length, (idx) {
+              final isPast = idx < activePhase;
+              final isNow = idx == activePhase;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: idx < phases.length - 1 ? 8 : 0,
+                  ),
+                  child: Container(
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(99),
+                      gradient: isNow
+                          ? const LinearGradient(
+                              colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
+                            )
+                          : null,
+                      color: isNow
+                          ? null
+                          : (isPast
+                              ? const Color(0xFF99F6E4)
+                              : const Color(0xFFEDE9FE)),
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
           const SizedBox(height: 14),
           LayoutBuilder(
