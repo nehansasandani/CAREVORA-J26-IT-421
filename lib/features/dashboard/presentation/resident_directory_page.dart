@@ -3443,60 +3443,68 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                     ),
                   ],
 
-                  // 4. Plain-Language Caregiver Care Tip (No AI Jargon)
+                  // 4. Concise SHAP AI Explanation (when assessed) or Caregiver Tip (when unassessed)
                   const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: tipBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: tipBorder),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(9),
+                  if (hasCompletedScore)
+                    CognitiveShapExplanationCard(
+                      riskLevel: riskLevelDisplay,
+                      acrfScore: scorePercent,
+                      isCompact: true,
+                      isSinhala: isSi,
+                    )
+                  else
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: tipBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tipBorder),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              LucideIcons.heartHandshake,
+                              size: 15,
+                              color: tipAccent,
+                            ),
                           ),
-                          child: Icon(
-                            LucideIcons.heartHandshake,
-                            size: 15,
-                            color: tipAccent,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isSi ? 'සත්කාරක උපදෙස' : 'Caregiver Tip',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: tipAccent,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isSi ? 'සත්කාරක උපදෙස' : 'Caregiver Tip',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: tipAccent,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                caregiverTipText,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: tipAccent.withValues(alpha: 0.92),
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w500,
+                                const SizedBox(height: 3),
+                                Text(
+                                  caregiverTipText,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: tipAccent.withValues(alpha: 0.92),
+                                    height: 1.4,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
 
                   const SizedBox(height: 16),
                   const Divider(height: 1, color: AppColors.border),

@@ -134,14 +134,6 @@ class DesktopSidebar extends ConsumerWidget {
                   ),
                   _buildNavItem(
                     context,
-                    icon: LucideIcons.utensils,
-                    label: strings.isSinhala
-                        ? 'දාන හා පරිත්‍යාග'
-                        : 'Dana & Alms',
-                    route: '/dashboard/dana-bookings',
-                  ),
-                  _buildNavItem(
-                    context,
                     icon: LucideIcons.brain,
                     label: authState.isCaregiver
                         ? (strings.isSinhala ? 'මතක සුවතාවය' : 'Cognitive Wellness')
@@ -232,6 +224,14 @@ class DesktopSidebar extends ConsumerWidget {
                           : 'Emotional RALPA Trajectory',
                       route: '/dashboard/emotional-ralpa-trajectory',
                     ),
+                  _buildNavItem(
+                    context,
+                    icon: LucideIcons.utensils,
+                    label: strings.isSinhala
+                        ? 'දාන හා පරිත්‍යාග'
+                        : 'Meals & Donations',
+                    route: '/dashboard/dana-bookings',
+                  ),
                   _buildNavItem(
                     context,
                     icon: LucideIcons.phoneCall,
