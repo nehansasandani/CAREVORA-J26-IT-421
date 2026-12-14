@@ -17,6 +17,7 @@ import '../../assessment/application/cognitive_assessment_service.dart';
 import '../../assessment/application/emotional_assessment_service.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../metabolic/application/metabolic_risk_service.dart';
+import '../../lab_scanner/presentation/widgets/lab_scanner_integration_widgets.dart';
 
 List<({DateTime timestamp, double score})> _collectLast7DaysPoints(
   Iterable<({DateTime? timestamp, double? score})> entries, {
@@ -854,6 +855,13 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                     if (_lens == _AnalyticsLens.all) ...[
                       const SizedBox(height: 22),
                       _buildResidentClinicalMatrix(isSi),
+                      if (auth.role != UserRole.elder) ...[
+                        const SizedBox(height: 22),
+                        FacilityLabAnalyticsSection(
+                          isSinhala: isSi,
+                          token: auth.token,
+                        ),
+                      ],
                     ],
                   ],
                 ],

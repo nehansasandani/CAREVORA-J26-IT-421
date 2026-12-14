@@ -26,6 +26,7 @@ import '../../features/assessment/presentation/elder_recommendations_page.dart';
 import '../../features/assessment/presentation/resident_social_audit_detail_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../../features/metabolic/presentation/metabolic_health_page.dart';
+import '../../features/lab_scanner/presentation/lab_scanner_page.dart';
 import '../../features/dashboard/presentation/emotional_wellness_games_page.dart';
 import '../../features/assessment/presentation/emotional_ralpa_trajectory_page.dart';
 import '../../features/dashboard/presentation/elder_interactive_home_page.dart';
@@ -175,6 +176,16 @@ class AppRouter {
                 initialResidentId: idParam != null ? int.tryParse(idParam) : null,
                 startNew: state.uri.queryParameters['new'] == '1',
                 showHistory: state.uri.queryParameters['history'] == '1',
+              );
+            },
+          ),
+          GoRoute(
+            path: '/dashboard/lab-scanner',
+            builder: (context, state) {
+              final idParam = state.uri.queryParameters['residentId'];
+              return LabScannerPage(
+                key: ValueKey(state.uri.toString()),
+                initialResidentId: idParam != null ? int.tryParse(idParam) : null,
               );
             },
           ),

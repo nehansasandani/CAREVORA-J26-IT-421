@@ -20,6 +20,7 @@ import '../../assessment/application/care_plans_service.dart';
 import '../../assessment/application/memory_game_service.dart';
 import '../../assessment/domain/cognitive_scoring.dart';
 import '../../metabolic/application/metabolic_risk_service.dart';
+import '../../lab_scanner/presentation/widgets/lab_scanner_integration_widgets.dart';
 
 class EmotionalAssessmentHistoryItem {
   final String id;
@@ -2476,8 +2477,15 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           _buildCognitiveTabContent(r),
         ] else if (_selectedResidentWellnessTab == 1) ...[
           _buildEmotionalTabContent(r),
-        ] else ...[
+        ] else if (_selectedResidentWellnessTab == 2) ...[
           _buildMetabolicTabContent(r),
+        ] else ...[
+          ResidentLabReportTabView(
+            residentId: r.id,
+            residentName: r.name,
+            isSinhala: ref.watch(languageProvider).isSinhala,
+            token: ref.read(authProvider).state.token,
+          ),
         ],
         if (_showEmotionalHistoryView) ...[
           const SizedBox(height: 24),
@@ -2607,6 +2615,19 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           tagFg: const Color(0xFF047857),
         );
 
+        final isElder = ref.read(authProvider).state.role == UserRole.elder;
+        final labBtn = _buildDomainTabButton(
+          index: 3,
+          title: isSi ? 'රසායනාගාර වාර්තා' : 'Lab Reports (OCR)',
+          subtitle: isSi ? 'රුධිර පරීක්ෂණ සහ Hybrid AI' : 'OCR Biomarkers & Hybrid AI',
+          icon: LucideIcons.scanText,
+          primaryColor: const Color(0xFF0D9488),
+          activeGradient: const [Color(0xFF0F766E), Color(0xFF14B8A6)],
+          tag: isSi ? 'OCR ස්කෑන්' : 'OCR AI',
+          tagBg: const Color(0xFFCCFBF1),
+          tagFg: const Color(0xFF0F766E),
+        );
+
         if (isStacked) {
           return Column(
             children: [
@@ -2615,6 +2636,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
               emoBtn,
               const SizedBox(height: 10),
               metBtn,
+              if (!isElder) ...[
+                const SizedBox(height: 10),
+                labBtn,
+              ],
             ],
           );
         }
@@ -2622,10 +2647,14 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         return Row(
           children: [
             Expanded(child: cogBtn),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(child: emoBtn),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(child: metBtn),
+            if (!isElder) ...[
+              const SizedBox(width: 12),
+              Expanded(child: labBtn),
+            ],
           ],
         );
       },

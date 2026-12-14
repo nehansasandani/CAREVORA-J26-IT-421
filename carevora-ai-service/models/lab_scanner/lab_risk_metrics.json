@@ -1,0 +1,93 @@
+{
+  "version": "carevora_lab_hybrid_v1",
+  "trained_at": "2026-12-14T07:23:15.350262+00:00",
+  "architecture": "Hybrid Clinical Guidelines (ADA, AHA/ACC, Hepatic, KDIGO CKD-EPI 2021) + Gradient Boosting Ensemble",
+  "training_samples": 4000,
+  "test_samples": 1000,
+  "domains": {
+    "glycemic": {
+      "accuracy": 0.98,
+      "macro_f1": 0.9758,
+      "macro_roc_auc": 0.9983,
+      "test_samples": 1000,
+      "features": [
+        "age",
+        "sex_female",
+        "fasting_glucose",
+        "hba1c",
+        "random_glucose",
+        "triglycerides",
+        "hdl"
+      ],
+      "class_distribution_test": {
+        "low": 156,
+        "watch": 289,
+        "high": 555
+      }
+    },
+    "cardiovascular": {
+      "accuracy": 0.991,
+      "macro_f1": 0.99,
+      "macro_roc_auc": 0.9999,
+      "test_samples": 1000,
+      "features": [
+        "age",
+        "sex_female",
+        "total_cholesterol",
+        "hdl",
+        "ldl",
+        "triglycerides",
+        "non_hdl",
+        "tg_hdl_ratio",
+        "fasting_glucose",
+        "hba1c"
+      ],
+      "class_distribution_test": {
+        "low": 79,
+        "watch": 528,
+        "high": 393
+      }
+    },
+    "liver": {
+      "accuracy": 0.956,
+      "macro_f1": 0.9189,
+      "macro_roc_auc": 0.9928,
+      "test_samples": 1000,
+      "features": [
+        "age",
+        "sex_female",
+        "alt",
+        "ast",
+        "ggt",
+        "ast_alt_ratio",
+        "triglycerides",
+        "fasting_glucose"
+      ],
+      "class_distribution_test": {
+        "low": 172,
+        "watch": 744,
+        "high": 84
+      }
+    },
+    "kidney": {
+      "accuracy": 0.939,
+      "macro_f1": 0.9406,
+      "macro_roc_auc": 0.9926,
+      "test_samples": 1000,
+      "features": [
+        "age",
+        "sex_female",
+        "creatinine",
+        "urea",
+        "egfr",
+        "fasting_glucose",
+        "hba1c"
+      ],
+      "class_distribution_test": {
+        "low": 285,
+        "watch": 464,
+        "high": 251
+      }
+    }
+  }
+}

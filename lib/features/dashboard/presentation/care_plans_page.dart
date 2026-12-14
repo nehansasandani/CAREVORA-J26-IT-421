@@ -16,6 +16,7 @@ import '../../assessment/application/care_plans_service.dart';
 import '../../assessment/application/cognitive_assessment_service.dart';
 import '../../assessment/application/memory_game_service.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../lab_scanner/presentation/widgets/lab_scanner_integration_widgets.dart';
 
 class CarePlansPage extends ConsumerStatefulWidget {
   final int? initialResidentId;
@@ -1670,6 +1671,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               _buildCognitiveWellnessCard(resident),
               _buildEmotionalWellnessCard(),
               _buildMetabolicWellnessCard(),
+              CarePlanLabProtocolCard(
+                residentId: resident.id,
+                residentName: resident.name,
+                isSinhala: ref.watch(languageProvider).isSinhala,
+                token: ref.read(authProvider).state.token,
+              ),
             ],
           ),
         ],
@@ -1711,10 +1718,14 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: _buildCognitiveDomainCard(resident)),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(child: _buildEmotionalDomainCard()),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(child: _buildMetabolicDomainCard()),
+              if (ref.read(authProvider).state.role != UserRole.elder) ...[
+                const SizedBox(width: 12),
+                Expanded(child: _buildLabScannerDomainCard()),
+              ],
             ],
           );
         } else {
@@ -1725,6 +1736,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               _buildEmotionalDomainCard(),
               const SizedBox(height: 12),
               _buildMetabolicDomainCard(),
+              if (ref.read(authProvider).state.role != UserRole.elder) ...[
+                const SizedBox(height: 12),
+                _buildLabScannerDomainCard(),
+              ],
             ],
           );
         }
@@ -1832,6 +1847,30 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
           ? 'ජීව දත්ත, රුධිර සීනි සහ නින්ද නිරීක්ෂණය'
           : 'Vitals tracking, glucose & sleep telemetry',
       tagText: isSi ? 'සංවේදක සම්බන්ධතාව' : 'Non-invasive Sync',
+    );
+  }
+
+  Widget _buildLabScannerDomainCard() {
+    final isSi = ref.watch(languageProvider).isSinhala;
+    final isSelected = _selectedDomainIndex == 3;
+
+    return _buildDomainCardContainer(
+      index: 3,
+      isSelected: isSelected,
+      isSi: isSi,
+      accentColor: const Color(0xFF0D9488),
+      selectedBgColor: const Color(0xFFF0FDFA),
+      iconBgColor: const Color(0xFFCCFBF1),
+      iconColor: const Color(0xFF0D9488),
+      icon: LucideIcons.scanText,
+      title: isSi ? 'රසායනාගාර සත්කාර' : 'Lab Care Plan (OCR)',
+      badgeLabel: isSi ? 'Hybrid AI' : 'OCR + AI',
+      badgeBg: const Color(0xFFCCFBF1),
+      badgeColor: const Color(0xFF0F766E),
+      subtitle: isSi
+          ? 'රුධිර වාර්තා අවදානම්, ආහාර සහ පිරික්සුම් ලැයිස්තුව'
+          : 'OCR blood biomarker risks, diet & checklist',
+      tagText: isSi ? 'පුද්ගලික සත්කාර ලැයිස්තුව' : 'Lab Action Checklist',
     );
   }
 
@@ -2020,12 +2059,18 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
           : 'Emotional Care Protocol & Interventions';
       domainColor = const Color(0xFFDB2777);
       domainIcon = LucideIcons.heartHandshake;
-    } else {
+    } else if (_selectedDomainIndex == 2) {
       domainName = isSi
           ? 'ශරීර සෞඛ්‍ය නිරීක්ෂණ සැලසුම'
           : 'Metabolic Health Telemetry Protocol';
       domainColor = const Color(0xFFD97706);
       domainIcon = LucideIcons.activity;
+    } else {
+      domainName = isSi
+          ? 'රසායනාගාර සත්කාර සහ ආහාර සැලසුම'
+          : 'Clinical Lab & Biomarker Care Protocol';
+      domainColor = const Color(0xFF0D9488);
+      domainIcon = LucideIcons.scanText;
     }
 
     return Container(

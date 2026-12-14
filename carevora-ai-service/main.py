@@ -21,6 +21,7 @@ from cognitive_engine import CognitiveEngine, CognitiveValidationError
 from carevora_risk.predictor import RiskPredictor
 from face_auth import extract_face_embedding, decode_base64_image
 from behaviour_analyzer import behaviour_router
+from lab_scanner import lab_scanner_router
 
 app = FastAPI(
     title="CAREVORA AI/ML Microservice",
@@ -712,6 +713,8 @@ def extract_face_embedding_base64(req: FaceEmbeddingBase64Request):
 
 # Mount independent MediaPipe + OpenCV AI Behaviour Analysis module
 app.include_router(behaviour_router)
+# Mount independent Lab Report Scanner (OCR + Hybrid Clinical/ML Risk Engine)
+app.include_router(lab_scanner_router)
 
 
 if __name__ == "__main__":

@@ -158,6 +158,14 @@ class DesktopSidebar extends ConsumerWidget {
                     ),
                   _buildNavItem(
                     context,
+                    icon: LucideIcons.scanText,
+                    label: strings.isSinhala
+                        ? 'රසායනාගාර වාර්තා'
+                        : 'Lab Report Scanner',
+                    route: '/dashboard/lab-scanner',
+                  ),
+                  _buildNavItem(
+                    context,
                     icon: LucideIcons.bell,
                     label: strings.isSinhala ? 'දැනුම්දීම්' : strings.alertsAndNotifications,
                     route: '/dashboard/alerts',
@@ -661,6 +669,7 @@ class DesktopSidebar extends ConsumerWidget {
     if (icon == LucideIcons.heart) return const Color(0xFFF43F5E); // vivid pink heart
     if (icon == LucideIcons.brain || icon == LucideIcons.gamepad2) return const Color(0xFFF59E0B); // golden puzzle/game
     if (icon == LucideIcons.activity) return const Color(0xFFE11D48); // magenta pulse wave
+    if (icon == LucideIcons.scanText) return const Color(0xFF0D9488); // clinical teal OCR scanner
     if (icon == LucideIcons.barChart3 || icon == LucideIcons.trendingUp) return const Color(0xFF6366F1); // indigo bar chart
     if (icon == LucideIcons.calendar || icon == LucideIcons.phoneCall) return const Color(0xFF8B5CF6);
     if (icon == LucideIcons.bookOpen || icon == LucideIcons.helpCircle || icon == LucideIcons.stethoscope) return const Color(0xFF3B82F6);
