@@ -37,6 +37,8 @@ class _LabScannerPageState extends ConsumerState<LabScannerPage> {
   List<LabResidentOption> _residents = const [];
   int? _selectedResidentId;
   String _selectedSex = 'female';
+  bool _ageFromOcr = false;
+  bool _sexFromOcr = false;
 
   // Active tab: 0 = New Lab Scan, 1 = History & Trends
   int _activeTab = 0;
@@ -241,6 +243,8 @@ class _LabScannerPageState extends ConsumerState<LabScannerPage> {
       engine: 'carevora_parser',
       detectedCount: sample.detectedCount,
       panelsDetected: sample.items.map((e) => e.panel).toSet().toList(),
+      extractedAge: sample.extractedAge,
+      extractedSex: sample.extractedSex,
       biomarkers: sample.biomarkers,
       items: sample.items,
       warnings: sample.warnings,
@@ -269,9 +273,23 @@ class _LabScannerPageState extends ConsumerState<LabScannerPage> {
             : item.value.toString();
       }
     }
+    bool ageDetected = false;
+    bool sexDetected = false;
+    if (ocr.extractedAge != null) {
+      _ageController.text = ocr.extractedAge.toString();
+      ageDetected = true;
+    } else if (_selectedResidentId != null) {
+      _syncResidentDemographics(_selectedResidentId!);
+    }
+    if (ocr.extractedSex == 'male' || ocr.extractedSex == 'female') {
+      _selectedSex = ocr.extractedSex!;
+      sexDetected = true;
+    }
     setState(() {
       _ocrResult = ocr;
       _ocrItemsByKey = byKey;
+      _ageFromOcr = ageDetected;
+      _sexFromOcr = sexDetected;
       _extractingOcr = false;
     });
   }
@@ -285,10 +303,15 @@ class _LabScannerPageState extends ConsumerState<LabScannerPage> {
       _sourceFileName = null;
       _ocrResult = null;
       _ocrItemsByKey = {};
+      _ageFromOcr = false;
+      _sexFromOcr = false;
       _activeReport = null;
       _errorMessage = null;
       _showRawOcr = false;
     });
+    if (_selectedResidentId != null) {
+      _syncResidentDemographics(_selectedResidentId!);
+    }
   }
 
   Map<String, double> _collectEnteredBiomarkers() {
@@ -993,16 +1016,30 @@ class _LabScannerPageState extends ConsumerState<LabScannerPage> {
                       label: Text(isSi ? 'කාන්තා' : 'Female'),
                       selected: _selectedSex == 'female',
                       selectedColor: AppColors.primarySoft,
-                      onSelected: (_) => setState(() => _selectedSex = 'female'),
+                      onSelected: (_) => setState(() {
+                        _selectedSex = 'female';
+                        _sexFromOcr = false;
+                      }),
                     ),
                     ChoiceChip(
                       label: Text(isSi ? 'පිරිමි' : 'Male'),
                       selected: _selectedSex == 'male',
                       selectedColor: AppColors.primarySoft,
-                      onSelected: (_) => setState(() => _selectedSex = 'male'),
+                      onSelected: (_) => setState(() {
+                        _selectedSex = 'male';
+                        _sexFromOcr = false;
+                      }),
                     ),
                   ],
                 ),
+                if (_ageFromOcr || _sexFromOcr)
+                  _miniBadge(
+                    isSi
+                        ? 'OCR මගින් ලබාගත්: ${_ageFromOcr ? 'වයස' : ''}${_ageFromOcr && _sexFromOcr ? ' & ' : ''}${_sexFromOcr ? 'ස්ත්‍රී/පුරුෂ' : ''}'
+                        : 'OCR Auto-filled: ${_ageFromOcr ? 'Age' : ''}${_ageFromOcr && _sexFromOcr ? ' & ' : ''}${_sexFromOcr ? 'Sex' : ''}',
+                    const Color(0xFF6D28D9),
+                    const Color(0xFFEDE9FE),
+                  ),
               ],
             ),
           ),

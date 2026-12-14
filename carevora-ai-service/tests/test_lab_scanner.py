@@ -44,6 +44,7 @@ def _render_synthetic_lab_image(lines: list[str]) -> bytes:
 def test_sri_lankan_synonyms_and_si_conversions():
     text = """
     DURDANS DIAGNOSTICS LABORATORY
+    Patient Age / Sex: 72 Yrs / Male
     Fasting Blood Sugar (FBS)   6.8 mmol/L   3.9 - 5.5
     HbA1c                       48 mmol/mol  < 39
     Total Cholesterol           5.8 mmol/L   < 5.2
@@ -60,6 +61,8 @@ def test_sri_lankan_synonyms_and_si_conversions():
     vals = parsed["biomarkers"]
 
     assert parsed["detected_count"] == 11
+    assert parsed["extracted_age"] == 72
+    assert parsed["extracted_sex"] == "male"
     assert 120.0 <= vals["fasting_glucose"] <= 125.0  # 6.8 * 18.0182 = 122.5
     assert 6.3 <= vals["hba1c"] <= 6.8  # (48 / 10.929) + 2.15 = 6.5
     assert 140.0 <= vals["ldl"] <= 152.0  # 3.8 * 38.67 = 146.9

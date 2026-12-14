@@ -266,6 +266,8 @@ class LabOcrExtractResult {
   final String engine;
   final int detectedCount;
   final List<String> panelsDetected;
+  final int? extractedAge;
+  final String? extractedSex;
   final Map<String, double> biomarkers;
   final List<LabOcrItem> items;
   final List<String> warnings;
@@ -277,6 +279,8 @@ class LabOcrExtractResult {
     required this.engine,
     required this.detectedCount,
     required this.panelsDetected,
+    this.extractedAge,
+    this.extractedSex,
     required this.biomarkers,
     required this.items,
     required this.warnings,
@@ -295,6 +299,8 @@ class LabOcrExtractResult {
       engine: json['engine']?.toString() ?? 'rapidocr',
       detectedCount: (json['detected_count'] as num?)?.toInt() ?? bioMap.length,
       panelsDetected: (json['panels_detected'] as List? ?? const []).map((e) => e.toString()).toList(),
+      extractedAge: (json['extracted_age'] as num?)?.toInt(),
+      extractedSex: json['extracted_sex']?.toString().toLowerCase(),
       biomarkers: bioMap,
       items: (json['items'] as List? ?? const [])
           .whereType<Map>()
@@ -312,6 +318,8 @@ class LabSampleReport {
   final String titleSi;
   final String rawText;
   final int detectedCount;
+  final int? extractedAge;
+  final String? extractedSex;
   final Map<String, double> biomarkers;
   final List<LabOcrItem> items;
   final List<String> warnings;
@@ -322,6 +330,8 @@ class LabSampleReport {
     required this.titleSi,
     required this.rawText,
     required this.detectedCount,
+    this.extractedAge,
+    this.extractedSex,
     required this.biomarkers,
     required this.items,
     required this.warnings,
@@ -339,6 +349,8 @@ class LabSampleReport {
       titleSi: json['title_si']?.toString() ?? json['title']?.toString() ?? '',
       rawText: json['raw_text']?.toString() ?? '',
       detectedCount: (json['detected_count'] as num?)?.toInt() ?? bioMap.length,
+      extractedAge: (json['extracted_age'] as num?)?.toInt(),
+      extractedSex: json['extracted_sex']?.toString().toLowerCase(),
       biomarkers: bioMap,
       items: (json['items'] as List? ?? const [])
           .whereType<Map>()

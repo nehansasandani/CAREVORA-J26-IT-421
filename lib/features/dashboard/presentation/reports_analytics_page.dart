@@ -860,6 +860,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                         FacilityLabAnalyticsSection(
                           isSinhala: isSi,
                           token: auth.token,
+                          facilityName: facilityName,
+                          allowedResidentIds: _residents.map((r) => r.id).toSet(),
                         ),
                       ],
                     ],

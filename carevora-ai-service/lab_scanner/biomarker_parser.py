@@ -392,6 +392,88 @@ def _extract_value_from_tail(tail: str, spec: BiomarkerSpec) -> Optional[Tuple[f
     return None
 
 
+def extract_demographics_from_lines(lines: List[OcrLine]) -> Dict[str, Any]:
+    """
+    Extract patient Age and Sex from Sri Lankan & international lab report headers,
+    e.g. 'Age / Sex: 72 Yrs / Male', 'Age: 66Y  Gender: Female', 'Sex: F', 'Age/Gender: 68/M'.
+    """
+    extracted_age: Optional[int] = None
+    extracted_sex: Optional[str] = None
+
+    combined_patterns_age_sex = (
+        re.compile(
+            r"\bage\s*[/&,\-\s]*\s*(?:sex|gender)\s*[:=\-]?\s*(\d{2,3})\s*(?:yrs?|years?|y)?\s*[/,\-\s]+\s*(male|female|m|f)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"\b(?:sex|gender)\s*[/&,\-\s]*\s*age\s*[:=\-]?\s*(male|female|m|f)\s*[/,\-\s]+\s*(\d{2,3})\s*(?:yrs?|years?|y)?\b",
+            re.IGNORECASE,
+        ),
+    )
+    age_only_re = re.compile(
+        r"\bage\s*[:=\-]?\s*(\d{2,3})\s*(?:yrs?|years?|y\b)?",
+        re.IGNORECASE,
+    )
+    sex_only_re = re.compile(
+        r"\b(?:sex|gender)\s*[:=\-]?\s*(male|female|m|f)\b",
+        re.IGNORECASE,
+    )
+    slash_sex_re = re.compile(r"/\s*(male|female)\b", re.IGNORECASE)
+
+    def _norm_sex(raw: str) -> Optional[str]:
+        s = raw.strip().lower()
+        if s in ("m", "male"):
+            return "male"
+        if s in ("f", "female"):
+            return "female"
+        return None
+
+    for line in lines[:20]:
+        text = line.text.strip()
+        if not text:
+            continue
+
+        # 1. Combined Age / Sex patterns first
+        m1 = combined_patterns_age_sex[0].search(text)
+        if m1:
+            age_cand = int(m1.group(1))
+            if 18 <= age_cand <= 120 and extracted_age is None:
+                extracted_age = age_cand
+            sex_cand = _norm_sex(m1.group(2))
+            if sex_cand and extracted_sex is None:
+                extracted_sex = sex_cand
+
+        m2 = combined_patterns_age_sex[1].search(text)
+        if m2:
+            sex_cand = _norm_sex(m2.group(1))
+            if sex_cand and extracted_sex is None:
+                extracted_sex = sex_cand
+            age_cand = int(m2.group(2))
+            if 18 <= age_cand <= 120 and extracted_age is None:
+                extracted_age = age_cand
+
+        # 2. Separate Age or Sex fields
+        if extracted_age is None:
+            ma = age_only_re.search(text)
+            if ma:
+                age_cand = int(ma.group(1))
+                if 18 <= age_cand <= 120:
+                    extracted_age = age_cand
+
+        if extracted_sex is None:
+            ms = sex_only_re.search(text) or slash_sex_re.search(text)
+            if ms:
+                extracted_sex = _norm_sex(ms.group(1))
+
+        if extracted_age is not None and extracted_sex is not None:
+            break
+
+    return {
+        "extracted_age": extracted_age,
+        "extracted_sex": extracted_sex,
+    }
+
+
 def parse_biomarkers_from_lines(lines: List[OcrLine]) -> Dict[str, Any]:
     """
     Parse structured clinical biomarkers from OCR lines.
@@ -479,12 +561,15 @@ def parse_biomarkers_from_lines(lines: List[OcrLine]) -> Dict[str, Any]:
     # Order results cleanly according to BIOMARKER_SPECS order
     ordered_items = [extracted[s.key] for s in BIOMARKER_SPECS if s.key in extracted]
     flat_values = {item["key"]: item["value"] for item in ordered_items}
+    demographics = extract_demographics_from_lines(lines)
 
     return {
         "biomarkers": flat_values,
         "items": ordered_items,
         "detected_count": len(ordered_items),
         "panels_detected": sorted({item["panel"] for item in ordered_items}),
+        "extracted_age": demographics["extracted_age"],
+        "extracted_sex": demographics["extracted_sex"],
         "warnings": warnings,
     }
 

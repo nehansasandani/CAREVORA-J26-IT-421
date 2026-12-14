@@ -551,15 +551,21 @@ class _CarePlanLabProtocolCardState extends State<CarePlanLabProtocolCard> {
 
 /// ---------------------------------------------------------------------------
 /// 3. ANALYTICS DASHBOARD — Facility-Wide Lab Report & Biomarker Analytics
+///    Strictly scoped to the logged-in Elder Care Home & matched to Carevora's
+///    lavender-indigo-teal executive dashboard theme.
 /// ---------------------------------------------------------------------------
 class FacilityLabAnalyticsSection extends StatefulWidget {
   final bool isSinhala;
   final String? token;
+  final String? facilityName;
+  final Set<int>? allowedResidentIds;
 
   const FacilityLabAnalyticsSection({
     super.key,
     required this.isSinhala,
     this.token,
+    this.facilityName,
+    this.allowedResidentIds,
   });
 
   @override
@@ -569,6 +575,11 @@ class FacilityLabAnalyticsSection extends StatefulWidget {
 class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSection> {
   bool _loading = true;
   LabFacilitySummary? _summary;
+  String _rowFilter = 'ALL'; // ALL | SCANNED | UNSCANNED
+
+  static const Color _brandPurple = AppColors.primary;
+  static const Color _brandIndigo = Color(0xFF4F46E5);
+  static const Color _brandTeal = Color(0xFF0D9488);
 
   @override
   void initState() {
@@ -594,15 +605,87 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
     });
   }
 
+  /// Apply client-side Elder Care Home scope safeguard on top of backend scoping,
+  /// so counts, averages, donut chart, and resident rows always match this exact home.
+  LabFacilitySummary? _scopedSummary() {
+    final raw = _summary;
+    if (raw == null) return null;
+    final allowed = widget.allowedResidentIds;
+    if (allowed == null || allowed.isEmpty) return raw;
+
+    final filtered = raw.residentSnapshots
+        .where((s) => allowed.contains(s.residentId))
+        .toList();
+
+    int low = 0, watch = 0, high = 0, critical = 0, scanned = 0;
+    double scoreSum = 0;
+    int scoreCount = 0;
+
+    for (final snap in filtered) {
+      final tier = snap.overallRiskTier.toUpperCase();
+      if (tier == 'UNSCANNED') continue;
+      scanned++;
+      if (snap.wellnessScore != null) {
+        scoreSum += snap.wellnessScore!;
+        scoreCount++;
+      }
+      switch (tier) {
+        case 'CRITICAL':
+          critical++;
+          break;
+        case 'HIGH':
+          high++;
+          break;
+        case 'WATCH':
+          watch++;
+          break;
+        default:
+          low++;
+      }
+    }
+
+    return LabFacilitySummary(
+      totalResidents: filtered.length,
+      scannedResidents: scanned,
+      totalReports: scanned == raw.scannedResidents ? raw.totalReports : scanned,
+      averageWellnessScore: scoreCount > 0 ? double.parse((scoreSum / scoreCount).toStringAsFixed(1)) : null,
+      lowRiskCount: low,
+      watchRiskCount: watch,
+      highRiskCount: high,
+      criticalRiskCount: critical,
+      abnormalBiomarkerCounts: scanned > 0 ? raw.abnormalBiomarkerCounts : const {},
+      residentSnapshots: filtered,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSi = widget.isSinhala;
+    final scoped = _scopedSummary();
+    final unscannedCount = scoped != null ? (scoped.totalResidents - scoped.scannedResidents).clamp(0, 9999) : 0;
+
     return Container(
       padding: const EdgeInsets.all(22),
-      decoration: _cardDeco(),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF5F3FF), Color(0xFFFFFFFF), Color(0xFFF0FDFA)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFDDD6FE), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: _brandPurple.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Executive themed header row
           Wrap(
             spacing: 12,
             runSpacing: 10,
@@ -615,24 +698,62 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFCCFBF1),
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: const LinearGradient(
+                        colors: [_brandPurple, _brandIndigo],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(13),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _brandPurple.withValues(alpha: 0.24),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                    child: const Icon(LucideIcons.scanText, color: Color(0xFF0D9488), size: 22),
+                    child: const Icon(LucideIcons.scanText, color: Colors.white, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        isSi ? 'රසායනාගාර වාර්තා සහ ජෛව දර්ශක විශ්ලේෂණය' : 'Clinical Lab Report & Biomarker Analytics',
-                        style: AppTextStyles.h3.copyWith(fontSize: 17),
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            isSi ? 'රසායනාගාර වාර්තා විශ්ලේෂණය (OCR)' : 'Clinical Lab & Biomarker Analytics',
+                            style: const TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          if (widget.facilityName != null && widget.facilityName!.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                widget.facilityName!,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _brandPurple,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         isSi
-                            ? 'OCR රසායනාගාර ස්කෑන් සහ Hybrid AI අවදානම් දත්ත මත පදනම්ව'
-                            : 'Live facility insights from Lab Report Scanner (OCR + Hybrid Clinical/ML Engine)',
-                        style: AppTextStyles.caption,
+                            ? 'මෙම වැඩිහිටි නිවාසයේ නේවාසිකයන්ගේ OCR රුධිර වාර්තා සහ Hybrid AI අවදානම් දත්ත'
+                            : 'Scoped to your elder care home residents • OCR Biomarkers + Hybrid Clinical/ML Engine',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                       ),
                     ],
                   ),
@@ -640,17 +761,44 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
               ),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  if (scoped != null && unscannedCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
+                      ),
+                      child: Text(
+                        isSi ? 'තවම ස්කෑන් නොකළ: $unscannedCount' : '$unscannedCount not scanned yet',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ),
                   IconButton(
                     onPressed: _load,
                     tooltip: isSi ? 'නැවුම් කරන්න' : 'Refresh',
-                    icon: const Icon(LucideIcons.refreshCw, size: 18),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    icon: const Icon(LucideIcons.refreshCw, size: 16, color: _brandIndigo),
                   ),
                   ElevatedButton.icon(
                     onPressed: () => context.go('/dashboard/lab-scanner'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D9488),
+                      backgroundColor: _brandPurple,
                       foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                      textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
                     ),
                     icon: const Icon(LucideIcons.scanLine, size: 15),
                     label: Text(isSi ? 'වාර්තා ස්කෑන් කරන්න' : 'Open Lab Scanner'),
@@ -662,24 +810,24 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
           const SizedBox(height: 18),
           if (_loading)
             const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
-          else if (_summary == null || _summary!.scannedResidents == 0)
+          else if (scoped == null || scoped.totalResidents == 0)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.flaskConical, color: Color(0xFF0D9488), size: 28),
+                  const Icon(LucideIcons.flaskConical, color: _brandPurple, size: 26),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Text(
                       isSi
-                          ? 'තවම කිසිදු නේවාසිකයෙකුගේ රසායනාගාර වාර්තාවක් ස්කෑන් කර නැත. Lab Report Scanner පිටුවෙන් පළමු වාර්තාව ස්කෑන් කළ පසු ප්‍රස්ථාර මෙහි දිස්වේ.'
-                          : 'No lab reports have been scanned across the facility yet. Scan a resident lab report to populate live biomarker risk charts here.',
+                          ? 'මෙම වැඩිහිටි නිවාසයේ නේවාසිකයන් සඳහා තවම රසායනාගාර වාර්තා දත්ත නොමැත.'
+                          : 'No lab scan data is available for this elder care home yet.',
                       style: const TextStyle(fontSize: 13, color: AppColors.body),
                     ),
                   ),
@@ -687,7 +835,7 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
               ),
             )
           else
-            _buildSummaryBody(_summary!, isSi),
+            _buildSummaryBody(scoped, isSi),
         ],
       ),
     );
@@ -698,143 +846,215 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
     final topAbnormals = s.abnormalBiomarkerCounts.entries.take(5).toList();
     final maxAbnormal = topAbnormals.isNotEmpty ? topAbnormals.first.value : 1;
 
+    final visibleSnapshots = switch (_rowFilter) {
+      'SCANNED' => s.residentSnapshots.where((r) => r.overallRiskTier != 'UNSCANNED').toList(),
+      'UNSCANNED' => s.residentSnapshots.where((r) => r.overallRiskTier == 'UNSCANNED').toList(),
+      _ => s.residentSnapshots,
+    };
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // KPI Strip
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            _kpiBox(
-              isSi ? 'ස්කෑන් කළ නේවාසිකයන්' : 'Residents Scanned',
-              '${s.scannedResidents} / ${s.totalResidents}',
-              const Color(0xFF4F46E5),
-              LucideIcons.users,
-            ),
-            _kpiBox(
-              isSi ? 'සාමාන්‍ය සෞඛ්‍ය ලකුණු' : 'Avg Lab Wellness',
-              s.averageWellnessScore != null ? '${s.averageWellnessScore!.toStringAsFixed(1)}%' : '--',
-              const Color(0xFF0D9488),
-              LucideIcons.heartPulse,
-            ),
-            _kpiBox(
-              isSi ? 'ඉහළ / හදිසි අවදානම්' : 'High / Critical Flags',
-              '$highPlusCrit',
-              highPlusCrit > 0 ? const Color(0xFFEF4444) : const Color(0xFF059669),
-              LucideIcons.alertTriangle,
-            ),
-            _kpiBox(
-              isSi ? 'මුළු වාර්තා ගණන' : 'Total Lab Reports',
-              '${s.totalReports}',
-              const Color(0xFF7C3AED),
-              LucideIcons.fileText,
-            ),
-          ],
+        // 4 Carevora-themed KPI Bento Cards with top accent bar
+        LayoutBuilder(
+          builder: (ctx, c) {
+            final cols = c.maxWidth >= 900 ? 4 : (c.maxWidth >= 520 ? 2 : 1);
+            final cardW = (c.maxWidth - (cols - 1) * 14) / cols;
+            return Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                SizedBox(
+                  width: cardW,
+                  child: _themedKpiCard(
+                    label: isSi ? 'ස්කෑන් කළ නේවාසිකයන්' : 'Residents Scanned',
+                    value: '${s.scannedResidents} / ${s.totalResidents}',
+                    caption: isSi ? 'මෙම නිවාසය තුළ' : 'In your care home',
+                    accent: _brandPurple,
+                    icon: LucideIcons.users,
+                  ),
+                ),
+                SizedBox(
+                  width: cardW,
+                  child: _themedKpiCard(
+                    label: isSi ? 'සාමාන්‍ය සෞඛ්‍ය ලකුණු' : 'Avg Lab Wellness',
+                    value: s.averageWellnessScore != null ? '${s.averageWellnessScore!.toStringAsFixed(1)}%' : '--',
+                    caption: isSi ? 'Hybrid AI සාමාන්‍යය' : 'Hybrid AI average',
+                    accent: _brandTeal,
+                    icon: LucideIcons.heartPulse,
+                  ),
+                ),
+                SizedBox(
+                  width: cardW,
+                  child: _themedKpiCard(
+                    label: isSi ? 'ඉහළ / හදිසි අවදානම්' : 'High / Critical Flags',
+                    value: '$highPlusCrit',
+                    caption: highPlusCrit > 0
+                        ? (isSi ? 'වෛද්‍ය අවධානය අවශ්‍යයි' : 'Needs clinical review')
+                        : (isSi ? 'සියල්ල ස්ථාවරයි' : 'All clear currently'),
+                    accent: highPlusCrit > 0 ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+                    icon: LucideIcons.alertTriangle,
+                  ),
+                ),
+                SizedBox(
+                  width: cardW,
+                  child: _themedKpiCard(
+                    label: isSi ? 'මුළු වාර්තා ගණන' : 'Total Lab Reports',
+                    value: '${s.totalReports}',
+                    caption: isSi ? 'OCR සුරැකි වාර්තා' : 'Saved OCR scans',
+                    accent: _brandIndigo,
+                    icon: LucideIcons.fileText,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 18),
+
         // Risk Distribution Donut + Top Abnormal Biomarkers
         LayoutBuilder(
           builder: (ctx, c) {
             final sideBySide = c.maxWidth >= 780;
             final donutCard = Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAFAFD),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    isSi ? 'අවදානම් මට්ටම් ව්‍යාප්තිය' : 'Lab Risk Tier Distribution',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.navy),
-                  ),
-                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      SizedBox(
-                        width: 140,
-                        height: 140,
-                        child: PieChart(
-                          PieChartData(
-                            centerSpaceRadius: 34,
-                            sectionsSpace: 2,
-                            sections: [
-                              if (s.lowRiskCount > 0)
-                                PieChartSectionData(
-                                  value: s.lowRiskCount.toDouble(),
-                                  color: const Color(0xFF059669),
-                                  title: '${s.lowRiskCount}',
-                                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
-                                  radius: 34,
-                                ),
-                              if (s.watchRiskCount > 0)
-                                PieChartSectionData(
-                                  value: s.watchRiskCount.toDouble(),
-                                  color: const Color(0xFFD97706),
-                                  title: '${s.watchRiskCount}',
-                                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
-                                  radius: 34,
-                                ),
-                              if (s.highRiskCount > 0)
-                                PieChartSectionData(
-                                  value: s.highRiskCount.toDouble(),
-                                  color: const Color(0xFFEF4444),
-                                  title: '${s.highRiskCount}',
-                                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
-                                  radius: 34,
-                                ),
-                              if (s.criticalRiskCount > 0)
-                                PieChartSectionData(
-                                  value: s.criticalRiskCount.toDouble(),
-                                  color: const Color(0xFF991B1B),
-                                  title: '${s.criticalRiskCount}',
-                                  titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
-                                  radius: 34,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _legendRow(isSi ? 'අඩු අවදානම්' : 'Low Risk', s.lowRiskCount, const Color(0xFF059669)),
-                            _legendRow(isSi ? 'අවධානය' : 'Watch', s.watchRiskCount, const Color(0xFFD97706)),
-                            _legendRow(isSi ? 'ඉහළ අවදානම්' : 'High Risk', s.highRiskCount, const Color(0xFFEF4444)),
-                            _legendRow(isSi ? 'හදිසි අවදානම්' : 'Critical', s.criticalRiskCount, const Color(0xFF991B1B)),
-                          ],
-                        ),
+                      const Icon(LucideIcons.pieChart, size: 16, color: _brandPurple),
+                      const SizedBox(width: 8),
+                      Text(
+                        isSi ? 'අවදානම් මට්ටම් ව්‍යාප්තිය' : 'Lab Risk Tier Distribution',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF0F172A)),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  if (s.scannedResidents == 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Center(
+                        child: Text(
+                          isSi ? 'තවම ස්කෑන් කළ වාර්තා නොමැත' : 'Scan a resident report to populate risk distribution.',
+                          style: AppTextStyles.caption,
+                        ),
+                      ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 144,
+                          height: 144,
+                          child: PieChart(
+                            PieChartData(
+                              centerSpaceRadius: 36,
+                              sectionsSpace: 2,
+                              sections: [
+                                if (s.lowRiskCount > 0)
+                                  PieChartSectionData(
+                                    value: s.lowRiskCount.toDouble(),
+                                    color: const Color(0xFF10B981),
+                                    title: '${s.lowRiskCount}',
+                                    titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                                    radius: 34,
+                                  ),
+                                if (s.watchRiskCount > 0)
+                                  PieChartSectionData(
+                                    value: s.watchRiskCount.toDouble(),
+                                    color: const Color(0xFFF59E0B),
+                                    title: '${s.watchRiskCount}',
+                                    titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                                    radius: 34,
+                                  ),
+                                if (s.highRiskCount > 0)
+                                  PieChartSectionData(
+                                    value: s.highRiskCount.toDouble(),
+                                    color: const Color(0xFFEF4444),
+                                    title: '${s.highRiskCount}',
+                                    titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                                    radius: 34,
+                                  ),
+                                if (s.criticalRiskCount > 0)
+                                  PieChartSectionData(
+                                    value: s.criticalRiskCount.toDouble(),
+                                    color: const Color(0xFF991B1B),
+                                    title: '${s.criticalRiskCount}',
+                                    titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                                    radius: 34,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _legendRow(isSi ? 'අඩු අවදානම්' : 'Low Risk', s.lowRiskCount, const Color(0xFF10B981)),
+                              _legendRow(isSi ? 'අවධානය' : 'Watch', s.watchRiskCount, const Color(0xFFF59E0B)),
+                              _legendRow(isSi ? 'ඉහළ අවදානම්' : 'High Risk', s.highRiskCount, const Color(0xFFEF4444)),
+                              _legendRow(isSi ? 'හදිසි අවදානම්' : 'Critical', s.criticalRiskCount, const Color(0xFF991B1B)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             );
 
             final abnormalCard = Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAFAFD),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    isSi ? 'වැඩිපුරම හමු වූ අසාමාන්‍ය අගයන්' : 'Most Frequent Abnormal Biomarkers',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.navy),
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.activity, size: 16, color: _brandIndigo),
+                      const SizedBox(width: 8),
+                      Text(
+                        isSi ? 'වැඩිපුරම හමු වූ අසාමාන්‍ය අගයන්' : 'Most Frequent Abnormal Biomarkers',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF0F172A)),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   if (topAbnormals.isEmpty)
-                    Text(
-                      isSi ? 'අසාමාන්‍ය අගයන් කිසිවක් වාර්තා වී නැත.' : 'No abnormal biomarkers flagged across scanned residents.',
-                      style: AppTextStyles.caption,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F3FF),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(LucideIcons.checkCircle2, size: 18, color: Color(0xFF10B981)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              isSi
+                                  ? 'ස්කෑන් කළ නේවාසිකයන් අතර අසාමාන්‍ය රසායනාගාර අගයන් කිසිවක් වාර්තා වී නැත.'
+                                  : 'No abnormal biomarkers flagged across scanned residents in your care home.',
+                              style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+                            ),
+                          ),
+                        ],
+                      ),
                     )
                   else
                     ...topAbnormals.map((e) => Padding(
@@ -845,22 +1065,22 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Text(e.key, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.navy)),
+                                    child: Text(e.key, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
                                   ),
                                   Text(
                                     '${e.value} ${isSi ? 'දෙනෙක්' : 'residents'}',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFD97706)),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _brandPurple),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(5),
+                                borderRadius: BorderRadius.circular(6),
                                 child: LinearProgressIndicator(
-                                  value: (e.value / maxAbnormal).clamp(0.1, 1.0),
+                                  value: (e.value / maxAbnormal).clamp(0.12, 1.0),
                                   minHeight: 7,
-                                  backgroundColor: const Color(0xFFFEF3C7),
-                                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFD97706)),
+                                  backgroundColor: AppColors.primarySoft,
+                                  valueColor: const AlwaysStoppedAnimation<Color>(_brandPurple),
                                 ),
                               ),
                             ],
@@ -890,88 +1110,228 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
           },
         ),
         const SizedBox(height: 18),
-        // Resident Lab Risk Priority Matrix
-        Text(
-          isSi ? 'නේවාසිකයන් අනුව රසායනාගාර අවදානම් තත්ත්වය' : 'Resident Clinical Lab Priority Matrix',
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.navy),
-        ),
-        const SizedBox(height: 10),
-        ...s.residentSnapshots.take(8).map((snap) {
-          final tColor = LabRiskTheme.tierColor(snap.overallRiskTier);
-          final tBg = LabRiskTheme.tierBg(snap.overallRiskTier);
-          return InkWell(
-            onTap: () => context.go('/dashboard/lab-scanner?residentId=${snap.residentId}'),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
+
+        // Resident Clinical Lab Priority Matrix (Scoped strictly to this elder care home)
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          snap.residentName,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.navy),
-                        ),
-                        Text(snap.roomNumber, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                      ],
-                    ),
-                  ),
-                  if (snap.wellnessScore != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: Text(
-                        '${snap.wellnessScore!.toStringAsFixed(0)}%',
-                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: tColor),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.clipboardList, size: 17, color: _brandPurple),
+                      const SizedBox(width: 8),
+                      Text(
+                        isSi
+                            ? 'මෙම නිවාසයේ නේවාසිකයන්ගේ රසායනාගාර තත්ත්වය (${s.totalResidents})'
+                            : 'Care Home Resident Lab Priority Matrix (${s.totalResidents})',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: Color(0xFF0F172A)),
                       ),
-                    ),
-                  _pill(LabRiskTheme.tierLabel(snap.overallRiskTier, isSinhala: isSi), tColor, tBg),
-                  const SizedBox(width: 8),
-                  const Icon(LucideIcons.chevronRight, size: 16, color: AppColors.muted),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      _filterPill('ALL', isSi ? 'සියල්ල (${s.totalResidents})' : 'All (${s.totalResidents})'),
+                      _filterPill('SCANNED', isSi ? 'ස්කෑන් කළ (${s.scannedResidents})' : 'Scanned (${s.scannedResidents})'),
+                      _filterPill('UNSCANNED', isSi ? 'නොකළ (${s.totalResidents - s.scannedResidents})' : 'Pending (${s.totalResidents - s.scannedResidents})'),
+                    ],
+                  ),
                 ],
               ),
-            ),
-          );
-        }),
+              const SizedBox(height: 12),
+              if (visibleSnapshots.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    isSi ? 'මෙම පෙරහන සඳහා නේවාසිකයන් නොමැත.' : 'No residents match this filter.',
+                    style: AppTextStyles.caption,
+                  ),
+                )
+              else
+                ...visibleSnapshots.map((snap) {
+                  final tColor = LabRiskTheme.tierColor(snap.overallRiskTier);
+                  final tBg = LabRiskTheme.tierBg(snap.overallRiskTier);
+                  final initials = snap.residentName
+                      .trim()
+                      .split(RegExp(r'\s+'))
+                      .where((p) => p.isNotEmpty)
+                      .take(2)
+                      .map((p) => p[0].toUpperCase())
+                      .join();
+                  return InkWell(
+                    onTap: () => context.go('/dashboard/lab-scanner?residentId=${snap.residentId}'),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAF9FD),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFECE8F7)),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: AppColors.primarySoft,
+                            child: Text(
+                              initials.isNotEmpty ? initials : 'R',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _brandPurple),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  snap.residentName,
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: Color(0xFF0F172A)),
+                                ),
+                                const SizedBox(height: 2),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      '${isSi ? 'කාමරය' : 'Room'} ${snap.roomNumber}',
+                                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                                    ),
+                                    if (snap.overallRiskTier != 'UNSCANNED' && snap.abnormalCount != null)
+                                      Text(
+                                        '• ${snap.abnormalCount} ${isSi ? 'අසාමාන්‍ය අගයන්' : 'abnormal'}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: (snap.abnormalCount ?? 0) > 0 ? const Color(0xFFD97706) : const Color(0xFF059669),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (snap.wellnessScore != null)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: Text(
+                                '${snap.wellnessScore!.toStringAsFixed(0)}%',
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: tColor),
+                              ),
+                            ),
+                          _pill(LabRiskTheme.tierLabel(snap.overallRiskTier, isSinhala: isSi), tColor, tBg),
+                          const SizedBox(width: 8),
+                          const Icon(LucideIcons.chevronRight, size: 16, color: _brandPurple),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Widget _kpiBox(String label, String value, Color accent, IconData icon) {
-    return Container(
-      width: 210,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: accent.withValues(alpha: 0.2)),
+  Widget _filterPill(String key, String label) {
+    final active = _rowFilter == key;
+    return InkWell(
+      onTap: () => setState(() => _rowFilter = key),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? _brandPurple : const Color(0xFFF5F3FF),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: active ? _brandPurple : const Color(0xFFDDD6FE)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: active ? Colors.white : _brandPurple,
+          ),
+        ),
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 18, color: accent),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: accent)),
-                Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.body), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
+    );
+  }
+
+  Widget _themedKpiCard({
+    required String label,
+    required String value,
+    required String caption,
+    required Color accent,
+    required IconData icon,
+  }) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(height: 4, color: accent),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(icon, size: 18, color: accent),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          value,
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: accent),
+                        ),
+                        Text(
+                          label,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          caption,
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -983,7 +1343,7 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
         children: [
           Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 8),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.body))),
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), fontWeight: FontWeight.w600))),
           Text('$count', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: color)),
         ],
       ),

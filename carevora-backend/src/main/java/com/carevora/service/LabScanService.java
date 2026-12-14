@@ -5,24 +5,31 @@ import com.carevora.dto.labscanner.LabAnalyzeRequest;
 import com.carevora.dto.labscanner.LabFacilitySummaryResponse;
 import com.carevora.dto.labscanner.LabScanReportResponse;
 import com.carevora.entity.Alert;
+import com.carevora.entity.Caregiver;
 import com.carevora.entity.LabScanReport;
 import com.carevora.entity.Recommendation;
 import com.carevora.entity.Resident;
+import com.carevora.entity.User;
 import com.carevora.enums.AlertPriority;
 import com.carevora.enums.AlertType;
+import com.carevora.enums.UserRole;
 import com.carevora.exception.AiServiceException;
 import com.carevora.exception.BadRequestException;
 import com.carevora.exception.ResourceNotFoundException;
 import com.carevora.repository.AlertRepository;
+import com.carevora.repository.CaregiverRepository;
 import com.carevora.repository.LabScanReportRepository;
 import com.carevora.repository.RecommendationRepository;
 import com.carevora.repository.ResidentRepository;
+import com.carevora.repository.UserRepository;
+import com.carevora.security.ResidentAccessControlService;
 import com.carevora.security.SecurityUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
@@ -51,15 +58,21 @@ public class LabScanService {
 
     private final LabScanReportRepository labScanReportRepository;
     private final ResidentRepository residentRepository;
+    private final UserRepository userRepository;
+    private final CaregiverRepository caregiverRepository;
     private final AlertRepository alertRepository;
     private final RecommendationRepository recommendationRepository;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final String aiServiceBaseUrl;
+    private ResidentAccessControlService accessControlService;
 
+    @Autowired
     public LabScanService(
             LabScanReportRepository labScanReportRepository,
             ResidentRepository residentRepository,
+            UserRepository userRepository,
+            CaregiverRepository caregiverRepository,
             AlertRepository alertRepository,
             RecommendationRepository recommendationRepository,
             RestTemplate restTemplate,
@@ -68,6 +81,8 @@ public class LabScanService {
     ) {
         this.labScanReportRepository = labScanReportRepository;
         this.residentRepository = residentRepository;
+        this.userRepository = userRepository;
+        this.caregiverRepository = caregiverRepository;
         this.alertRepository = alertRepository;
         this.recommendationRepository = recommendationRepository;
         this.restTemplate = restTemplate;
@@ -75,6 +90,11 @@ public class LabScanService {
         this.aiServiceBaseUrl = (aiServiceBaseUrl != null && aiServiceBaseUrl.endsWith("/"))
                 ? aiServiceBaseUrl.substring(0, aiServiceBaseUrl.length() - 1)
                 : aiServiceBaseUrl;
+    }
+
+    @Autowired(required = false)
+    public void setAccessControlService(ResidentAccessControlService accessControlService) {
+        this.accessControlService = accessControlService;
     }
 
     public ApiResponse<Map<String, Object>> extractOcr(MultipartFile file) {
@@ -220,14 +240,22 @@ public class LabScanService {
 
     @Transactional(readOnly = true)
     public ApiResponse<LabFacilitySummaryResponse> getFacilitySummary() {
-        List<Resident> allResidents = residentRepository.findAll();
-        List<LabScanReport> allReports = labScanReportRepository.findAllByOrderByCreatedAtDesc();
+        List<Resident> scopedResidents = resolveAccessibleResidents();
+        Set<Long> scopedResidentIds = new HashSet<>();
+        for (Resident r : scopedResidents) {
+            scopedResidentIds.add(r.getId());
+        }
 
-        // Keep newest report per resident
+        List<LabScanReport> allReports = labScanReportRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .filter(r -> r.getResident() != null && scopedResidentIds.contains(r.getResident().getId()))
+                .toList();
+
+        // Keep newest report per resident in this elder care home
         Map<Long, LabScanReport> latestByResident = new LinkedHashMap<>();
         for (LabScanReport r : allReports) {
-            Long resId = r.getResident() != null ? r.getResident().getId() : null;
-            if (resId != null && !latestByResident.containsKey(resId)) {
+            Long resId = r.getResident().getId();
+            if (!latestByResident.containsKey(resId)) {
                 latestByResident.put(resId, r);
             }
         }
@@ -238,7 +266,7 @@ public class LabScanService {
         Map<String, Integer> abnormalCounts = new LinkedHashMap<>();
         List<LabFacilitySummaryResponse.ResidentLabSnapshot> snapshots = new ArrayList<>();
 
-        for (Resident res : allResidents) {
+        for (Resident res : scopedResidents) {
             LabScanReport latest = latestByResident.get(res.getId());
             String resName = res.getUser() != null ? res.getUser().getFullName() : "Resident #" + res.getId();
 
@@ -293,7 +321,7 @@ public class LabScanService {
         Double avgScore = scoreCount > 0 ? Math.round((scoreSum / scoreCount) * 10.0) / 10.0 : null;
 
         LabFacilitySummaryResponse summary = LabFacilitySummaryResponse.builder()
-                .totalResidents(allResidents.size())
+                .totalResidents(scopedResidents.size())
                 .scannedResidents(latestByResident.size())
                 .totalReports(allReports.size())
                 .averageWellnessScore(avgScore)
@@ -306,6 +334,37 @@ public class LabScanService {
                 .build();
 
         return ApiResponse.ok(summary, "Facility lab scanner analytics retrieved");
+    }
+
+    /**
+     * Resolve residents strictly scoped to the currently authenticated user's Elder Home
+     * (mirrors ResidentService access rules).
+     */
+    private List<Resident> resolveAccessibleResidents() {
+        Optional<User> currentUserOpt = SecurityUtils.getCurrentUser(userRepository);
+        if (currentUserOpt.isEmpty()) {
+            return Collections.emptyList();
+        }
+        User currentUser = currentUserOpt.get();
+        UserRole role = currentUser.getRole();
+
+        if (role == UserRole.ADMIN) {
+            return residentRepository.findAll();
+        }
+        if (role == UserRole.CAREGIVER) {
+            Optional<Caregiver> caregiverOpt = caregiverRepository.findByUserId(currentUser.getId());
+            if (caregiverOpt.isPresent() && caregiverOpt.get().getElderHome() != null) {
+                return residentRepository.findByElderHomeId(caregiverOpt.get().getElderHome().getId());
+            }
+            return Collections.emptyList();
+        }
+        if (role == UserRole.DOCTOR) {
+            List<Resident> all = residentRepository.findAll();
+            return accessControlService != null
+                    ? accessControlService.filterAccessibleResidents(currentUser, all)
+                    : Collections.emptyList();
+        }
+        return Collections.emptyList();
     }
 
     @Transactional

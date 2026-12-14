@@ -845,6 +845,7 @@ def get_sample_lab_reports() -> List[Dict[str, Any]]:
             "title_si": "ආසිරි රසායනාගාරය — සීනි සහ කොලෙස්ටරෝල් වාර්තාව (ඉහළ අවදානම්)",
             "raw_text": (
                 "ASIRI DIAGNOSTICS LABORATORIES - COLOMBO\n"
+                "Patient Age / Sex: 72 Yrs / Male\n"
                 "Fasting Blood Sugar (FBS)     148 mg/dL     70 - 99\n"
                 "HbA1c (Glycated Haemoglobin)  7.4 %         < 5.7\n"
                 "Total Cholesterol             246 mg/dL     < 200\n"
@@ -862,6 +863,7 @@ def get_sample_lab_reports() -> List[Dict[str, Any]]:
             "title_si": "නවලෝක රෝහල — සාමාන්‍ය වාර්ෂික රුධිර වාර්තාව (අඩු අවදානම්)",
             "raw_text": (
                 "NAWALOKA METROPOLIS LABORATORIES\n"
+                "Age / Gender: 66 Years / Female\n"
                 "Fasting Glucose               88 mg/dL      70 - 99\n"
                 "HbA1c                         5.3 %         < 5.7\n"
                 "Total Cholesterol             178 mg/dL     < 200\n"
@@ -881,6 +883,7 @@ def get_sample_lab_reports() -> List[Dict[str, Any]]:
             "title_si": "ඩර්ඩන්ස් රසායනාගාරය — SI ඒකක ස්වයංක්‍රීය පරිවර්තන වාර්තාව",
             "raw_text": (
                 "DURDANS LABORATORY SERVICES\n"
+                "Age: 74 Yrs   Sex: Male\n"
                 "Fasting Blood Sugar           6.4 mmol/L    3.9 - 5.5\n"
                 "HbA1c                         45 mmol/mol   < 39\n"
                 "LDL Cholesterol               3.6 mmol/L    < 2.6\n"
