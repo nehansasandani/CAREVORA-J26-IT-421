@@ -188,12 +188,14 @@ class LabResidentOption {
   final String name;
   final String roomNumber;
   final int? age;
+  final String? avatarUrl;
 
   const LabResidentOption({
     required this.id,
     required this.name,
     required this.roomNumber,
     this.age,
+    this.avatarUrl,
   });
 
   factory LabResidentOption.fromJson(Map<String, dynamic> json) {
@@ -204,11 +206,13 @@ class LabResidentOption {
     final name = (json['name'] as String?) ??
         (json['fullName'] as String?) ??
         (combined.isNotEmpty ? combined : 'Resident #${json['id']}');
+    final avatar = (json['avatarUrl'] as String?) ?? (user?['avatarUrl'] as String?);
     return LabResidentOption(
       id: (json['id'] as num).toInt(),
       name: name,
       roomNumber: (json['roomNumber'] ?? json['roomNo'] ?? 'Room --').toString(),
       age: (json['age'] as num?)?.toInt(),
+      avatarUrl: (avatar != null && avatar.trim().isNotEmpty) ? avatar : null,
     );
   }
 }

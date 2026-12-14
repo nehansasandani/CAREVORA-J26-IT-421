@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../shared/widgets/carevora_avatar.dart';
 import '../../application/lab_scanner_service.dart';
 import '../../domain/lab_scan_models.dart';
 
@@ -559,6 +560,7 @@ class FacilityLabAnalyticsSection extends StatefulWidget {
   final String? token;
   final String? facilityName;
   final Set<int>? allowedResidentIds;
+  final Map<int, String?>? avatarUrlsByResidentId;
 
   const FacilityLabAnalyticsSection({
     super.key,
@@ -566,6 +568,7 @@ class FacilityLabAnalyticsSection extends StatefulWidget {
     this.token,
     this.facilityName,
     this.allowedResidentIds,
+    this.avatarUrlsByResidentId,
   });
 
   @override
@@ -1184,13 +1187,12 @@ class _FacilityLabAnalyticsSectionState extends State<FacilityLabAnalyticsSectio
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
+                          CarevoraAvatar(
+                            avatarUrl: widget.avatarUrlsByResidentId?[snap.residentId],
                             radius: 18,
+                            initials: initials.isNotEmpty ? initials : 'R',
                             backgroundColor: AppColors.primarySoft,
-                            child: Text(
-                              initials.isNotEmpty ? initials : 'R',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _brandPurple),
-                            ),
+                            foregroundColor: _brandPurple,
                           ),
                           const SizedBox(width: 12),
                           Expanded(

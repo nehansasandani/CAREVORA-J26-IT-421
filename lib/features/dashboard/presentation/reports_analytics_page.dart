@@ -862,6 +862,9 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                           token: auth.token,
                           facilityName: facilityName,
                           allowedResidentIds: _residents.map((r) => r.id).toSet(),
+                          avatarUrlsByResidentId: {
+                            for (final r in _residents) r.id: r.avatarUrl,
+                          },
                         ),
                       ],
                     ],
