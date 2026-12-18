@@ -176,12 +176,6 @@ class DesktopSidebar extends ConsumerWidget {
                   ),
                   _buildNavItem(
                     context,
-                    icon: LucideIcons.sparkles,
-                    label: strings.isSinhala ? 'නිර්දේශ (Recommendations)' : 'Recommendations',
-                    route: '/dashboard/recommendations',
-                  ),
-                  _buildNavItem(
-                    context,
                     icon: LucideIcons.stethoscope,
                     label: strings.isSinhala
                         ? 'වෛද්‍ය බෙහෙත්'

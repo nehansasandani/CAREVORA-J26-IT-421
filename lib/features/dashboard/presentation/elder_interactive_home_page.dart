@@ -638,7 +638,6 @@ class _ElderInteractiveHomePageState
     final String badgeText;
     final String subtitle;
     final IconData periodIcon;
-    final List<Color> gradientColors;
 
     switch (period) {
       case DayPeriod.morning:
@@ -650,12 +649,6 @@ class _ElderInteractiveHomePageState
             ? 'අදත් ප්‍රබෝධයෙන් ඔබගේ දවසේ ක්‍රියාකාරකම් සතුටින් ආරම්භ කරමු.'
             : 'Start your morning calmly with today\'s guided wellness activities.';
         periodIcon = LucideIcons.sunrise;
-        gradientColors = const [
-          Color(0xFF2E1065),
-          Color(0xFF5B21B6),
-          Color(0xFF7C3AED),
-          Color(0xFF0F766E),
-        ];
         break;
       case DayPeriod.afternoon:
         greetingTitle = isSinhala
@@ -666,12 +659,6 @@ class _ElderInteractiveHomePageState
             ? 'සන්සුන් මනසකින් හා ප්‍රබෝධයෙන් දවසේ ඉතිරි කාලය ගත කරමු.'
             : 'Keep your mind fresh with gentle afternoon games and hydration.';
         periodIcon = LucideIcons.sun;
-        gradientColors = const [
-          Color(0xFF311068),
-          Color(0xFF6D28D9),
-          Color(0xFF4F46E5),
-          Color(0xFF0D9488),
-        ];
         break;
       case DayPeriod.evening:
         greetingTitle = isSinhala
@@ -682,12 +669,6 @@ class _ElderInteractiveHomePageState
             ? 'සවස සිසිලස විඳිමින් මනස සැහැල්ලු කරන ක්‍රියාකාරකම් බලමු.'
             : 'Unwind peacefully with gentle music, reading, and evening reflection.';
         periodIcon = LucideIcons.sunset;
-        gradientColors = const [
-          Color(0xFF1E1B4B),
-          Color(0xFF581C87),
-          Color(0xFF7E22CE),
-          Color(0xFF0F766E),
-        ];
         break;
       case DayPeriod.night:
         greetingTitle = isSinhala
@@ -698,12 +679,6 @@ class _ElderInteractiveHomePageState
             ? 'සුවබර නින්දකට පෙර සන්සුන්ව ඔබගේ දවසේ සටහන් සම්පූර්ණ කරමු.'
             : 'Prepare for restful sleep with a calm check-in and gentle reflection.';
         periodIcon = LucideIcons.moonStar;
-        gradientColors = const [
-          Color(0xFF1E1B4B),
-          Color(0xFF3730A3),
-          Color(0xFF5B21B6),
-          Color(0xFF115E59),
-        ];
         break;
     }
 
@@ -713,38 +688,33 @@ class _ElderInteractiveHomePageState
 
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: const Color(0xFFFFFDF7),
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
-          color: const Color(0xFFC4B5FD).withValues(alpha: 0.48),
+          color: const Color(0xFFE2E8F0),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4C1D95).withValues(alpha: 0.25),
-            blurRadius: 30,
-            offset: const Offset(0, 12),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.07),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(27),
+        borderRadius: BorderRadius.circular(26.5),
         child: Stack(
           children: [
-            // Soft geometric orbital rings matching Carevora portal pages
+            // Bright, airy light-theme sunlit watercolor hero backdrop (zero dark overlay)
             Positioned.fill(
               child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _ambientController,
-                  builder: (context, _) => CustomPaint(
-                    painter: _HeroOrbitalBackdropPainter(
-                      progress: _ambientController.value,
-                    ),
-                  ),
+                child: Image.asset(
+                  'assets/images/elder_hero_banner_bg.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.centerRight,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
             ),
@@ -760,25 +730,25 @@ class _ElderInteractiveHomePageState
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Elder avatar with luminous pulse halo
+                      // Elder avatar with soft light-theme halo
                       AnimatedBuilder(
                         animation: _pulseController,
                         builder: (context, child) {
-                          final glow = 0.25 + 0.15 * _pulseController.value;
+                          final glow = 0.16 + 0.12 * _pulseController.value;
                           return Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.55),
+                                color: const Color(0xFF0D9488).withValues(alpha: 0.30),
                                 width: 2,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFF5EEAD4)
+                                  color: const Color(0xFF0D9488)
                                       .withValues(alpha: glow),
-                                  blurRadius: 20,
-                                  spreadRadius: 2,
+                                  blurRadius: 18,
+                                  spreadRadius: 1.5,
                                 ),
                               ],
                             ),
@@ -810,25 +780,31 @@ class _ElderInteractiveHomePageState
                       ),
                       const SizedBox(width: 22),
 
-                      // Greeting & Glass Action Chips
+                      // Greeting & Light Glass Action Chips
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Time Period Glass Tag
+                            // Time Period Light Glass Tag
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.14),
+                                color: Colors.white.withValues(alpha: 0.90),
                                 borderRadius: BorderRadius.circular(99),
                                 border: Border.all(
-                                  color: const Color(0xFF5EEAD4)
-                                      .withValues(alpha: 0.50),
+                                  color: const Color(0xFF0D9488).withValues(alpha: 0.28),
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -836,7 +812,7 @@ class _ElderInteractiveHomePageState
                                   Icon(
                                     periodIcon,
                                     size: 14,
-                                    color: const Color(0xFF5EEAD4),
+                                    color: const Color(0xFF0D9488),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
@@ -844,7 +820,7 @@ class _ElderInteractiveHomePageState
                                     style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      color: Color(0xFF0F766E),
                                       letterSpacing: 0.4,
                                     ),
                                   ),
@@ -855,12 +831,18 @@ class _ElderInteractiveHomePageState
 
                             Text(
                               greetingTitle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 27,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                                color: const Color(0xFF1E1B4B),
                                 letterSpacing: -0.3,
                                 height: 1.2,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.white.withValues(alpha: 0.90),
+                                    blurRadius: 10,
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -868,9 +850,15 @@ class _ElderInteractiveHomePageState
                               subtitle,
                               style: TextStyle(
                                 fontSize: 14.5,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(alpha: 0.90),
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF334155),
                                 height: 1.4,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.white.withValues(alpha: 0.90),
+                                    blurRadius: 8,
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 14),
@@ -890,7 +878,7 @@ class _ElderInteractiveHomePageState
                                       : (_isSpeakingVoice
                                           ? 'Speaking...'
                                           : 'Listen'),
-                                  accentColor: const Color(0xFFFDE68A),
+                                  accentColor: const Color(0xFFD97706),
                                   onTap: () => _speak(
                                     '$greetingTitle $subtitle',
                                     isSinhala: isSinhala,
@@ -901,7 +889,7 @@ class _ElderInteractiveHomePageState
                                   label: isSinhala
                                       ? 'අද ආහාර සටහන'
                                       : 'Today\'s Meals',
-                                  accentColor: const Color(0xFF5EEAD4),
+                                  accentColor: const Color(0xFF0D9488),
                                   onTap: () =>
                                       context.go('/dashboard/elder-meal'),
                                 ),
@@ -943,11 +931,18 @@ class _ElderInteractiveHomePageState
         onTap: onTap,
         borderRadius: BorderRadius.circular(99),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
+            color: Colors.white.withValues(alpha: 0.92),
             borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: accentColor.withValues(alpha: 0.55)),
+            border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -959,7 +954,7 @@ class _ElderInteractiveHomePageState
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: Color(0xFF1E1B4B),
                 ),
               ),
             ],
@@ -978,11 +973,18 @@ class _ElderInteractiveHomePageState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: Colors.white.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.25),
+          color: const Color(0xFFE2E8F0),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1012,15 +1014,15 @@ class _ElderInteractiveHomePageState
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: Colors.white,
+                        color: Color(0xFF1E1B4B),
                       ),
                     ),
                     Text(
                       isSinhala ? 'සම්පූර්ණයි' : 'DONE',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -1033,8 +1035,8 @@ class _ElderInteractiveHomePageState
             isSinhala ? 'දවසේ සුවතා ප්‍රගතිය' : 'Daily Care Pulse',
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1E1B4B),
             ),
           ),
         ],
@@ -2867,14 +2869,14 @@ class _RingProgressPainter extends CustomPainter {
     final radius = (size.width / 2) - 5;
 
     final trackPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.20)
+      ..color = const Color(0xFFE2E8F0)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 7.5;
     canvas.drawCircle(center, radius, trackPaint);
 
     final activePaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFF5EEAD4), Color(0xFFFDE68A)],
+        colors: [Color(0xFF0D9488), Color(0xFF6366F1)],
       ).createShader(Rect.fromCircle(center: center, radius: radius))
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -2891,53 +2893,6 @@ class _RingProgressPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RingProgressPainter oldDelegate) =>
-      oldDelegate.progress != progress;
-}
-
-class _HeroOrbitalBackdropPainter extends CustomPainter {
-  final double progress;
-
-  const _HeroOrbitalBackdropPainter({required this.progress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final ringPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    final rightCenter = Offset(size.width * 0.92, size.height * 0.25);
-    canvas.drawCircle(rightCenter, 90, ringPaint);
-    canvas.drawCircle(rightCenter, 145, ringPaint);
-
-    final angle = progress * math.pi * 2;
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF5EEAD4).withValues(alpha: 0.16),
-          Colors.transparent,
-        ],
-      ).createShader(
-        Rect.fromCircle(
-          center: Offset(
-            size.width * 0.80 + math.sin(angle) * 18,
-            size.height * 0.65 + math.cos(angle) * 12,
-          ),
-          radius: 130,
-        ),
-      );
-    canvas.drawCircle(
-      Offset(
-        size.width * 0.80 + math.sin(angle) * 18,
-        size.height * 0.65 + math.cos(angle) * 12,
-      ),
-      130,
-      glowPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeroOrbitalBackdropPainter oldDelegate) =>
       oldDelegate.progress != progress;
 }
 

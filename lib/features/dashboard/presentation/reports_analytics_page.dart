@@ -6870,10 +6870,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                           ElevatedButton.icon(
                             onPressed: () {
                               Navigator.of(ctx).pop();
-                              context.go('/dashboard/recommendations?residentId=${r.id}');
+                              context.go('/dashboard/care-plans?residentId=${r.id}&domain=1');
                             },
                             icon: const Icon(LucideIcons.sparkles, size: 15),
-                            label: Text(isSi ? 'නිර්දේශ' : 'Recommendations'),
+                            label: Text(isSi ? 'මානසික නිර්දේශ' : 'Emotional Plan'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _emoColor,
                               foregroundColor: Colors.white,

@@ -21,7 +21,6 @@ import '../../features/assessment/presentation/emotional_wellness_page.dart';
 import '../../features/assessment/presentation/behaviour_patterns_page.dart';
 import '../../features/assessment/presentation/ai_behaviour_analysis_page.dart';
 import '../../features/assessment/presentation/caregiver_social_audit_dashboard_page.dart';
-import '../../features/assessment/presentation/caregiver_recommendations_page.dart';
 import '../../features/assessment/presentation/elder_recommendations_page.dart';
 import '../../features/assessment/presentation/resident_social_audit_detail_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
@@ -77,7 +76,10 @@ class AppRouter {
         return const DashboardShell(child: ElderRecommendationsPage());
       }
       if (state.uri.toString().contains('recommendations')) {
-        return const DashboardShell(child: CaregiverRecommendationsPage());
+        final resId = int.tryParse(state.uri.queryParameters['residentId'] ?? '');
+        return DashboardShell(
+          child: CarePlansPage(initialResidentId: resId, initialDomain: 1),
+        );
       }
       return Scaffold(
         body: Center(
@@ -201,9 +203,12 @@ class AppRouter {
           ),
           GoRoute(
             path: '/dashboard/recommendations',
-            builder: (context, state) {
+            redirect: (context, state) {
               final resId = state.uri.queryParameters['residentId'];
-              return CaregiverRecommendationsPage(initialResidentId: resId);
+              if (resId != null && resId.trim().isNotEmpty) {
+                return '/dashboard/care-plans?residentId=${resId.trim()}&domain=1';
+              }
+              return '/dashboard/care-plans?domain=1';
             },
           ),
           GoRoute(
