@@ -34,10 +34,7 @@ class ElderInteractiveHomePage extends ConsumerStatefulWidget {
 }
 
 class _ElderInteractiveHomePageState
-    extends ConsumerState<ElderInteractiveHomePage>
-    with TickerProviderStateMixin {
-  late final AnimationController _ambientController;
-  late final AnimationController _pulseController;
+    extends ConsumerState<ElderInteractiveHomePage> {
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
 
@@ -72,16 +69,6 @@ class _ElderInteractiveHomePageState
   @override
   void initState() {
     super.initState();
-    _ambientController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 18),
-    )..repeat();
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3200),
-    )..repeat(reverse: true);
-
     _affirmationIndex = _now.day % 3;
     ElderActivityTelemetryService.telemetryVersion.addListener(
       _onTelemetryUpdated,
@@ -117,8 +104,6 @@ class _ElderInteractiveHomePageState
       _onTelemetryUpdated,
     );
     _clockTimer?.cancel();
-    _ambientController.dispose();
-    _pulseController.dispose();
     TtsService.instance.stop();
     super.dispose();
   }
@@ -568,57 +553,43 @@ class _ElderInteractiveHomePageState
     final currentSlot = _getCurrentAssessmentSlot(_now);
 
     return Scaffold(
-      backgroundColor: AppColors.page,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedBuilder(
-                animation: _ambientController,
-                builder: (context, _) => CustomPaint(
-                  painter: _ModernCareAuraPainter(t: _ambientController.value),
+      backgroundColor: const Color(0xFFF7F8FA),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1160),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. Hero Wellness Portal + Daily Care Pulse Ring
+                _buildHeroPortal(
+                  displayName: displayName,
+                  period: period,
+                  avatarUrl: authState.avatarUrl,
+                  isSinhala: isSinhala,
                 ),
-              ),
+                const SizedBox(height: 20),
+
+                // 2. Daily Self-Care Pulse (Meal, Rest & Interactive Hydration)
+                _buildDailyCheckinStrip(period, isSinhala),
+                const SizedBox(height: 30),
+
+                // 3. Today's Guided Care Journey (Emotional + Memory Bento Cards)
+                _buildGuidedCareJourney(context, currentSlot, isSinhala),
+                const SizedBox(height: 30),
+
+                // 5. Mindful Leisure Studio (Books, Creative Arts, Calm Music)
+                _buildLeisureStudioSection(context, isSinhala),
+                const SizedBox(height: 24),
+
+                // 6. Calm Daily Affirmation & Breathing Prompt
+                _buildDailyAffirmationBanner(isSinhala),
+                const SizedBox(height: 18),
+              ],
             ),
           ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1180),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 1. Hero Wellness Portal + Daily Care Pulse Ring
-                    _buildHeroPortal(
-                      displayName: displayName,
-                      period: period,
-                      avatarUrl: authState.avatarUrl,
-                      isSinhala: isSinhala,
-                    ),
-                    const SizedBox(height: 18),
-
-                    // 2. Daily Self-Care Pulse (Meal, Rest & Interactive Hydration)
-                    _buildDailyCheckinStrip(period, isSinhala),
-                    const SizedBox(height: 24),
-
-                    // 3. Today's Guided Care Journey (Emotional + Memory Bento Cards)
-                    _buildGuidedCareJourney(context, currentSlot, isSinhala),
-                    const SizedBox(height: 24),
-
-                    // 5. Mindful Leisure Studio (Books, Creative Arts, Calm Music)
-                    _buildLeisureStudioSection(context, isSinhala),
-                    const SizedBox(height: 20),
-
-                    // 6. Calm Daily Affirmation & Breathing Prompt
-                    _buildDailyAffirmationBanner(isSinhala),
-                    const SizedBox(height: 14),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -688,22 +659,22 @@ class _ElderInteractiveHomePageState
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFDF7),
-        borderRadius: BorderRadius.circular(28),
+        color: const Color(0xFFFFFDF8),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFFE2E8F0),
-          width: 1.5,
+          color: const Color(0xFFE5E7EB),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.07),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.045),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(26.5),
+        borderRadius: BorderRadius.circular(19),
         child: Stack(
           children: [
             // Bright, airy light-theme sunlit watercolor hero backdrop (zero dark overlay)
@@ -724,104 +695,83 @@ class _ElderInteractiveHomePageState
                 final showPulseRing = constraints.maxWidth >= 700;
                 return Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 26,
-                    vertical: 22,
+                    horizontal: 28,
+                    vertical: 24,
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Elder avatar with soft light-theme halo
-                      AnimatedBuilder(
-                        animation: _pulseController,
-                        builder: (context, child) {
-                          final glow = 0.16 + 0.12 * _pulseController.value;
-                          return Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFF0D9488).withValues(alpha: 0.30),
-                                width: 2,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF0D9488)
-                                      .withValues(alpha: glow),
-                                  blurRadius: 18,
-                                  spreadRadius: 1.5,
-                                ),
-                              ],
+                      // Clean framed elder avatar (no pulsing neon halo)
+                      Container(
+                        width: 78,
+                        height: 78,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(
+                            color: const Color(0xFFE2E8F0),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
                             ),
-                            child: child,
-                          );
-                        },
-                        child: Container(
-                          width: 84,
-                          height: 84,
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white,
-                          ),
-                          child: CarevoraAvatar(
-                            avatarUrl: avatarUrl,
-                            radius: 39,
-                            initials: displayName
-                                .trim()
-                                .split(RegExp(r'\s+'))
-                                .where((p) => p.isNotEmpty)
-                                .take(2)
-                                .map((p) => p[0])
-                                .join(),
-                            backgroundColor: const Color(0xFFEDE9FE),
-                            foregroundColor: const Color(0xFF5B21B6),
-                          ),
+                          ],
+                        ),
+                        child: CarevoraAvatar(
+                          avatarUrl: avatarUrl,
+                          radius: 36,
+                          initials: displayName
+                              .trim()
+                              .split(RegExp(r'\s+'))
+                              .where((p) => p.isNotEmpty)
+                              .take(2)
+                              .map((p) => p[0])
+                              .join(),
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          foregroundColor: const Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(width: 22),
 
-                      // Greeting & Light Glass Action Chips
+                      // Greeting & Clean Action Pills
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Time Period Light Glass Tag
+                            // Understated Time Period Tag
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
+                                horizontal: 11,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.90),
-                                borderRadius: BorderRadius.circular(99),
+                                color: Colors.white.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: const Color(0xFF0D9488).withValues(alpha: 0.28),
+                                  color: const Color(0xFFE2E8F0),
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     periodIcon,
-                                    size: 14,
-                                    color: const Color(0xFF0D9488),
+                                    size: 13.5,
+                                    color: const Color(0xFF0F766E),
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
                                     badgeText,
                                     style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F766E),
-                                      letterSpacing: 0.4,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF334155),
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
                                 ],
@@ -831,37 +781,25 @@ class _ElderInteractiveHomePageState
 
                             Text(
                               greetingTitle,
-                              style: TextStyle(
-                                fontSize: 27,
-                                fontWeight: FontWeight.w900,
-                                color: const Color(0xFF1E1B4B),
-                                letterSpacing: -0.3,
+                              style: const TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                                letterSpacing: -0.4,
                                 height: 1.2,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.white.withValues(alpha: 0.90),
-                                    blurRadius: 10,
-                                  ),
-                                ],
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 5),
                             Text(
                               subtitle,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF334155),
-                                height: 1.4,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.white.withValues(alpha: 0.90),
-                                    blurRadius: 8,
-                                  ),
-                                ],
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF475569),
+                                height: 1.45,
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 15),
 
                             Wrap(
                               spacing: 10,
@@ -878,7 +816,7 @@ class _ElderInteractiveHomePageState
                                       : (_isSpeakingVoice
                                           ? 'Speaking...'
                                           : 'Listen'),
-                                  accentColor: const Color(0xFFD97706),
+                                  accentColor: const Color(0xFF475569),
                                   onTap: () => _speak(
                                     '$greetingTitle $subtitle',
                                     isSinhala: isSinhala,
@@ -889,7 +827,7 @@ class _ElderInteractiveHomePageState
                                   label: isSinhala
                                       ? 'අද ආහාර සටහන'
                                       : 'Today\'s Meals',
-                                  accentColor: const Color(0xFF0D9488),
+                                  accentColor: const Color(0xFF0F766E),
                                   onTap: () =>
                                       context.go('/dashboard/elder-meal'),
                                 ),
@@ -929,17 +867,17 @@ class _ElderInteractiveHomePageState
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(99),
-            border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+            color: Colors.white.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 8,
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -953,8 +891,8 @@ class _ElderInteractiveHomePageState
                 label,
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E1B4B),
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF0F172A),
                 ),
               ),
             ],
@@ -973,15 +911,15 @@ class _ElderInteractiveHomePageState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(22),
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: const Color(0xFFE2E8F0),
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.06),
-            blurRadius: 14,
+            color: Colors.black.withValues(alpha: 0.045),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -990,8 +928,8 @@ class _ElderInteractiveHomePageState
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 82,
-            height: 82,
+            width: 78,
+            height: 78,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -1001,7 +939,7 @@ class _ElderInteractiveHomePageState
                   curve: Curves.easeOutCubic,
                   builder: (context, val, _) {
                     return CustomPaint(
-                      size: const Size(82, 82),
+                      size: const Size(78, 78),
                       painter: _RingProgressPainter(progress: val),
                     );
                   },
@@ -1012,17 +950,18 @@ class _ElderInteractiveHomePageState
                     Text(
                       '$doneCount/$totalCount',
                       style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF1E1B4B),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
                       ),
                     ),
                     Text(
                       isSinhala ? 'සම්පූර්ණයි' : 'DONE',
                       style: const TextStyle(
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFF64748B),
+                        letterSpacing: 0.4,
                       ),
                     ),
                   ],
@@ -1035,8 +974,8 @@ class _ElderInteractiveHomePageState
             isSinhala ? 'දවසේ සුවතා ප්‍රගතිය' : 'Daily Care Pulse',
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF1E1B4B),
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
             ),
           ),
         ],
@@ -1208,22 +1147,21 @@ class _ElderInteractiveHomePageState
     required VoidCallback onTap,
   }) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
         color: isDone ? const Color(0xFFF0FDF4) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDone
               ? const Color(0xFF86EFAC)
-              : AppColors.border,
-          width: 1.5,
+              : const Color(0xFFE5E7EB),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isDone ? const Color(0xFF16A34A) : AppColors.primary)
-                .withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -1231,22 +1169,22 @@ class _ElderInteractiveHomePageState
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: isDone ? const Color(0xFFDCFCE7) : iconBg,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     isDone ? LucideIcons.checkCircle2 : icon,
                     color: isDone ? const Color(0xFF15803D) : iconColor,
-                    size: 24,
+                    size: 21,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -1258,17 +1196,17 @@ class _ElderInteractiveHomePageState
                         title,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.muted,
+                          color: Color(0xFF64748B),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1283,15 +1221,15 @@ class _ElderInteractiveHomePageState
                   decoration: BoxDecoration(
                     color: isDone
                         ? const Color(0xFF15803D)
-                        : AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(99),
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     actionLabel,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: isDone ? Colors.white : AppColors.primaryDeep,
+                      fontWeight: FontWeight.w600,
+                      color: isDone ? Colors.white : const Color(0xFF334155),
                     ),
                   ),
                 ),
@@ -1306,21 +1244,21 @@ class _ElderInteractiveHomePageState
   Widget _buildHydrationTile(bool isSinhala) {
     final isHydrated = _waterGlassesCount >= _waterGoal;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 200),
       decoration: BoxDecoration(
-        color: isHydrated ? const Color(0xFFECFEFF) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        color: isHydrated ? const Color(0xFFF0F9FF) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isHydrated
-              ? const Color(0xFF67E8F9)
-              : AppColors.border,
-          width: 1.5,
+              ? const Color(0xFF7DD3FC)
+              : const Color(0xFFE5E7EB),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0891B2).withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -1355,22 +1293,22 @@ class _ElderInteractiveHomePageState
               isSinhala: isSinhala,
             );
           },
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
                     LucideIcons.droplets,
-                    color: Color(0xFF0284C7),
-                    size: 24,
+                    color: Color(0xFF0369A1),
+                    size: 21,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -1382,11 +1320,11 @@ class _ElderInteractiveHomePageState
                         isSinhala ? 'ජලය පානය කළාද?' : 'Water & Hydration',
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 6),
                       Row(
                         children: List.generate(_waterGoal, (index) {
                           final filled = index < _waterGlassesCount;
@@ -1395,12 +1333,12 @@ class _ElderInteractiveHomePageState
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               width: 14,
-                              height: 7,
+                              height: 6,
                               decoration: BoxDecoration(
                                 color: filled
                                     ? const Color(0xFF0284C7)
                                     : const Color(0xFFE2E8F0),
-                                borderRadius: BorderRadius.circular(99),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                           );
@@ -1414,16 +1352,14 @@ class _ElderInteractiveHomePageState
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0284C7), Color(0xFF0D9488)],
-                    ),
-                    borderRadius: BorderRadius.circular(99),
+                    color: const Color(0xFF0369A1),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     '$_waterGlassesCount/$_waterGoal +1',
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
                   ),
@@ -1780,33 +1716,25 @@ class _ElderInteractiveHomePageState
     final isCurrentSelectedDone = _isSlotDone(activityKey, selectedSlot);
 
     final bodyContent = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Title & Subtitle Band (cleanly aligned with Leisure Cards)
+          // Clean Editorial Title & Subtitle Band
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: headerGradient,
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  color: softBg,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: 0.16),
                   ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.22),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 22),
+                child: Icon(icon, color: accentColor, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1816,19 +1744,20 @@ class _ElderInteractiveHomePageState
                     Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.navy,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF0F172A),
+                        letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.muted,
-                        height: 1.35,
+                        color: Color(0xFF64748B),
+                        height: 1.4,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1838,14 +1767,14 @@ class _ElderInteractiveHomePageState
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
-          // Segmented Time Slot Switcher
+          // Refined Segmented Time Slot Switcher
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F9),
-              borderRadius: BorderRadius.circular(14),
+              color: const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: DailyAssessmentSlot.values.map((slot) {
@@ -1855,19 +1784,22 @@ class _ElderInteractiveHomePageState
                 return Expanded(
                   child: InkWell(
                     onTap: () => onSlotChanged(slot),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(9),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: selected ? Colors.white : Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(9),
+                        border: selected
+                            ? Border.all(color: const Color(0xFFE2E8F0))
+                            : null,
                         boxShadow: selected
                             ? [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.06),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
                                 ),
                               ]
                             : null,
@@ -1882,7 +1814,7 @@ class _ElderInteractiveHomePageState
                                     ? LucideIcons.sun
                                     : LucideIcons.moon),
                             size: 13.5,
-                            color: selected ? accentColor : AppColors.muted,
+                            color: selected ? accentColor : const Color(0xFF64748B),
                           ),
                           const SizedBox(width: 5),
                           Flexible(
@@ -1891,8 +1823,10 @@ class _ElderInteractiveHomePageState
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight:
-                                    selected ? FontWeight.w800 : FontWeight.w600,
-                                color: selected ? AppColors.navy : AppColors.body,
+                                    selected ? FontWeight.w700 : FontWeight.w500,
+                                color: selected
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFF475569),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1902,13 +1836,13 @@ class _ElderInteractiveHomePageState
                             const Icon(
                               LucideIcons.checkCircle2,
                               size: 13,
-                              color: Color(0xFF16A34A),
+                              color: Color(0xFF15803D),
                             ),
                           ] else if (isNow) ...[
                             const SizedBox(width: 4),
                             Container(
-                              width: 6,
-                              height: 6,
+                              width: 5.5,
+                              height: 5.5,
                               decoration: BoxDecoration(
                                 color: accentColor,
                                 shape: BoxShape.circle,
@@ -1923,10 +1857,10 @@ class _ElderInteractiveHomePageState
               }).toList(),
             ),
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 16),
 
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
+            duration: const Duration(milliseconds: 220),
             child: KeyedSubtree(
               key: ValueKey('${activityKey}_${selectedSlot.name}_$isSinhala'),
               child: Column(
@@ -1938,9 +1872,9 @@ class _ElderInteractiveHomePageState
                         child: Text(
                           slotTitle,
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
                           ),
                         ),
                       ),
@@ -1950,8 +1884,9 @@ class _ElderInteractiveHomePageState
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: softBg,
-                          borderRadius: BorderRadius.circular(99),
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1964,10 +1899,10 @@ class _ElderInteractiveHomePageState
                             const SizedBox(width: 4),
                             Text(
                               slotTime,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: accentColor,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569),
                               ),
                             ),
                           ],
@@ -1978,12 +1913,12 @@ class _ElderInteractiveHomePageState
                   const SizedBox(height: 12),
                   ...activities.map(
                     (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 9),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
                         children: [
                           Container(
-                            width: 22,
-                            height: 22,
+                            width: 20,
+                            height: 20,
                             decoration: BoxDecoration(
                               color: isCurrentSelectedDone
                                   ? const Color(0xFFDCFCE7)
@@ -1992,7 +1927,7 @@ class _ElderInteractiveHomePageState
                             ),
                             child: Icon(
                               LucideIcons.check,
-                              size: 13,
+                              size: 12,
                               color: isCurrentSelectedDone
                                   ? const Color(0xFF15803D)
                                   : accentColor,
@@ -2004,8 +1939,8 @@ class _ElderInteractiveHomePageState
                               item,
                               style: const TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.body,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF334155),
                               ),
                             ),
                           ),
@@ -2020,31 +1955,19 @@ class _ElderInteractiveHomePageState
 
           if (stretchHeight) const Spacer() else const SizedBox(height: 12),
 
-          // Primary CTA Button
+          // Solid, Confident Primary CTA Button (No Neon Gradients)
           Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: onPrimaryTap,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 13.5),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isCurrentSelectedDone
-                        ? const [Color(0xFF16A34A), Color(0xFF15803D)]
-                        : headerGradient,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isCurrentSelectedDone
-                              ? const Color(0xFF16A34A)
-                              : accentColor)
-                          .withValues(alpha: 0.25),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: isCurrentSelectedDone
+                      ? const Color(0xFF15803D)
+                      : accentColor,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -2053,7 +1976,7 @@ class _ElderInteractiveHomePageState
                       primaryButtonText,
                       style: const TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: Colors.white,
                       ),
                     ),
@@ -2061,7 +1984,7 @@ class _ElderInteractiveHomePageState
                     const Icon(
                       LucideIcons.arrowRight,
                       color: Colors.white,
-                      size: 17,
+                      size: 16,
                     ),
                   ],
                 ),
@@ -2070,7 +1993,7 @@ class _ElderInteractiveHomePageState
           ),
 
           const SizedBox(height: 8),
-          // Equal-Height Footer Slot so both cards align pixel-perfectly
+          // Equal-Height Footer Slot so both cards align cleanly
           SizedBox(
             height: 36,
             child: Center(
@@ -2086,7 +2009,7 @@ class _ElderInteractiveHomePageState
                         secondaryActionText,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: accentColor,
                         ),
                       ),
@@ -2094,18 +2017,18 @@ class _ElderInteractiveHomePageState
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          LucideIcons.sparkles,
-                          size: 14,
-                          color: accentColor.withValues(alpha: 0.8),
+                        const Icon(
+                          LucideIcons.mic,
+                          size: 13.5,
+                          color: Color(0xFF64748B),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           footerHintText ?? '',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: accentColor.withValues(alpha: 0.85),
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -2119,126 +2042,87 @@ class _ElderInteractiveHomePageState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.border, width: 1.5),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: accentColor.withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(19),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Illustrated Banner Header Picture (Cohesive with Leisure Studio Cards)
+            // Crisp Edge-to-Edge Banner Photo (Zero White Fog Overlay or Emoji Clutter)
             SizedBox(
-              height: 156,
+              height: 160,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
                     imageAsset,
                     fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
                     errorBuilder: (_, _, _) => Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: headerGradient,
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
+                      color: softBg,
                       alignment: Alignment.center,
-                      child: Icon(icon, color: Colors.white, size: 46),
+                      child: Icon(icon, color: accentColor, size: 42),
                     ),
                   ),
-                  // Subtle bottom white gradient blend into card surface
+                  // Minimal Top-Left Category Tag (Single Clean Vector Icon, No Raw Emoji)
                   Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 48,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.white.withValues(alpha: 0.92),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  // Floating Top-Left Pill Badge
-                  Positioned(
-                    top: 14,
-                    left: 14,
+                    top: 12,
+                    left: 12,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
+                        horizontal: 10,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(14),
+                        color: Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: accentColor.withValues(alpha: 0.25),
+                          color: const Color(0xFFE2E8F0),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(icon, color: accentColor, size: 16),
+                          Icon(icon, color: accentColor, size: 14),
                           const SizedBox(width: 6),
-                          Text(emoji, style: const TextStyle(fontSize: 14)),
-                          const SizedBox(width: 5),
                           Text(
                             badgeText,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: accentColor,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  // Top-Right Status Badge
+                  // Clean Top-Right Slot Status Pill
                   Positioned(
-                    top: 14,
-                    right: 14,
+                    top: 12,
+                    right: 12,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
+                        horizontal: 10,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isCurrentSelectedDone
-                              ? const [Color(0xFF16A34A), Color(0xFF15803D)]
-                              : headerGradient,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.14),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        color: isCurrentSelectedDone
+                            ? const Color(0xFF15803D)
+                            : Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(8),
+                        border: isCurrentSelectedDone
+                            ? null
+                            : Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -2246,19 +2130,23 @@ class _ElderInteractiveHomePageState
                           Icon(
                             isCurrentSelectedDone
                                 ? LucideIcons.checkCircle2
-                                : LucideIcons.sparkles,
-                            color: Colors.white,
-                            size: 13.5,
+                                : LucideIcons.clock,
+                            color: isCurrentSelectedDone
+                                ? Colors.white
+                                : accentColor,
+                            size: 13,
                           ),
                           const SizedBox(width: 5),
                           Text(
                             isCurrentSelectedDone
                                 ? (isSinhala ? 'සම්පූර්ණයි ✓' : 'Done ✓')
                                 : _slotLabel(selectedSlot, isSinhala),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                            style: TextStyle(
+                              color: isCurrentSelectedDone
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -2268,6 +2156,7 @@ class _ElderInteractiveHomePageState
                 ],
               ),
             ),
+            const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
             if (stretchHeight) Expanded(child: bodyContent) else bodyContent,
           ],
         ),
@@ -2362,15 +2251,15 @@ class _ElderInteractiveHomePageState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader(
-          icon: LucideIcons.sparkles,
-          iconColor: const Color(0xFF059669),
-          iconBg: const Color(0xFFDCFCE7),
+          icon: LucideIcons.compass,
+          iconColor: const Color(0xFF0F766E),
+          iconBg: const Color(0xFFCCFBF1),
           title: isSinhala
               ? 'නිදහසේ කාලය ගත කරන්න කැමතිද?'
               : 'Relax & Enjoy Your Free Time',
           badgeText: isSinhala ? 'මගේ කැමැත්ත තෝරන්න' : 'Choose Your Joy',
-          badgeColor: const Color(0xFF15803D),
-          badgeBg: const Color(0xFFDCFCE7),
+          badgeColor: const Color(0xFF0F766E),
+          badgeBg: const Color(0xFFF0FDFA),
         ),
         const SizedBox(height: 16),
         LayoutBuilder(
@@ -2443,27 +2332,27 @@ class _ElderInteractiveHomePageState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border, width: 1.4),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: accent.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 7),
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(17),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(23),
+            borderRadius: BorderRadius.circular(17),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Illustrated Header Banner Picture
+                // Clean Editorial Photo Header (No Fog Overlay or Emoji+Icon Duplication)
                 SizedBox(
                   height: 158,
                   child: Stack(
@@ -2472,78 +2361,52 @@ class _ElderInteractiveHomePageState
                       Image.asset(
                         imageAsset,
                         fit: BoxFit.cover,
+                        filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => Container(
                           color: bgTint,
                           alignment: Alignment.center,
-                          child: Icon(icon, color: accent, size: 42),
+                          child: Icon(icon, color: accent, size: 40),
                         ),
                       ),
-                      // Subtle bottom gradient blend into card surface
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 44,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.white.withValues(alpha: 0.85),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Floating Icon Pill
+                      // Single Clean Circular Icon Badge
                       Positioned(
                         top: 12,
                         left: 12,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.90),
-                            borderRadius: BorderRadius.circular(14),
+                            color: Colors.white.withValues(alpha: 0.94),
+                            shape: BoxShape.circle,
                             border: Border.all(
-                              color: accent.withValues(alpha: 0.25),
+                              color: const Color(0xFFE2E8F0),
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 8,
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 6,
                                 offset: const Offset(0, 2),
                               ),
                             ],
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(icon, color: accent, size: 17),
-                              const SizedBox(width: 5),
-                              Text(emoji, style: const TextStyle(fontSize: 15)),
-                            ],
-                          ),
+                          child: Icon(icon, color: accent, size: 16),
                         ),
                       ),
                     ],
                   ),
                 ),
+                const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -2552,21 +2415,21 @@ class _ElderInteractiveHomePageState
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.body,
+                          color: Color(0xFF64748B),
                           height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                          horizontal: 14,
+                          vertical: 9,
                         ),
                         decoration: BoxDecoration(
                           color: bgTint,
-                          borderRadius: BorderRadius.circular(99),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: accent.withValues(alpha: 0.28),
+                            color: accent.withValues(alpha: 0.22),
                           ),
                         ),
                         child: Row(
@@ -2577,14 +2440,14 @@ class _ElderInteractiveHomePageState
                                 buttonText,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                   color: accent,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Icon(LucideIcons.arrowRight, size: 15, color: accent),
+                            Icon(LucideIcons.arrowRight, size: 14.5, color: accent),
                           ],
                         ),
                       ),
@@ -2618,74 +2481,85 @@ class _ElderInteractiveHomePageState
         : quotesEn[_affirmationIndex % quotesEn.length];
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.lavenderBg,
-            const Color(0xFFFDF2F8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.lilac, width: 1.4),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.lilac),
-            ),
-            child: const Icon(
-              LucideIcons.feather,
-              color: AppColors.primary,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              quote,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.navy,
-                height: 1.45,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          IconButton(
-            tooltip: isSinhala ? 'වෙනස් උපුටා දැක්වීමක්' : 'Next thought',
-            onPressed: () {
-              setState(() => _affirmationIndex++);
-            },
-            icon: const Icon(LucideIcons.refreshCw, size: 18),
-            color: AppColors.primary,
-          ),
-          ElevatedButton.icon(
-            onPressed: () => _speak(quote, isSinhala: isSinhala),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(99),
-              ),
-              elevation: 0,
-            ),
-            icon: const Icon(LucideIcons.volume2, size: 15),
-            label: Text(
-              isSinhala ? 'අසන්න' : 'Listen',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
+        color: const Color(0xFFFFFDF9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(
+              left: BorderSide(color: Color(0xFF0F766E), width: 4),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDFA),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: const Color(0xFFCCFBF1)),
+                ),
+                child: const Icon(
+                  LucideIcons.feather,
+                  color: Color(0xFF0F766E),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  quote,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF1E293B),
+                    height: 1.5,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              IconButton(
+                tooltip: isSinhala ? 'වෙනස් උපුටා දැක්වීමක්' : 'Next thought',
+                onPressed: () {
+                  setState(() => _affirmationIndex++);
+                },
+                icon: const Icon(LucideIcons.refreshCw, size: 17),
+                color: const Color(0xFF475569),
+              ),
+              const SizedBox(width: 4),
+              ElevatedButton.icon(
+                onPressed: () => _speak(quote, isSinhala: isSinhala),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F172A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  elevation: 0,
+                ),
+                icon: const Icon(LucideIcons.volume2, size: 15),
+                label: Text(
+                  isSinhala ? 'අසන්න' : 'Listen',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -2701,39 +2575,39 @@ class _ElderInteractiveHomePageState
   }) {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
+      spacing: 10,
       runSpacing: 8,
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 4,
+          height: 22,
           decoration: BoxDecoration(
-            color: iconBg,
-            borderRadius: BorderRadius.circular(13),
+            color: iconColor,
+            borderRadius: BorderRadius.circular(4),
           ),
-          child: Icon(icon, size: 20, color: iconColor),
         ),
         Text(
           title,
           style: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w900,
-            color: AppColors.navy,
-            letterSpacing: -0.2,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+            letterSpacing: -0.3,
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(99),
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Text(
             badgeText,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: badgeColor,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF475569),
             ),
           ),
         ),
@@ -2869,18 +2743,16 @@ class _RingProgressPainter extends CustomPainter {
     final radius = (size.width / 2) - 5;
 
     final trackPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = const Color(0xFFF1F5F9)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 7.5;
+      ..strokeWidth = 7.0;
     canvas.drawCircle(center, radius, trackPaint);
 
     final activePaint = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0xFF0D9488), Color(0xFF6366F1)],
-      ).createShader(Rect.fromCircle(center: center, radius: radius))
+      ..color = const Color(0xFF0F766E)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 7.5;
+      ..strokeWidth = 7.0;
 
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
@@ -2894,236 +2766,4 @@ class _RingProgressPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RingProgressPainter oldDelegate) =>
       oldDelegate.progress != progress;
-}
-
-class _ModernCareAuraPainter extends CustomPainter {
-  final double t;
-
-  const _ModernCareAuraPainter({required this.t});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    final angle = t * math.pi * 2;
-
-    // 1. Soft breathing aurora halos framing the page corners & margins
-    void drawHalo(Offset center, double radius, Color color) {
-      final paint = Paint()
-        ..shader = RadialGradient(
-          colors: [color, color.withValues(alpha: 0.0)],
-        ).createShader(Rect.fromCircle(center: center, radius: radius));
-      canvas.drawCircle(center, radius, paint);
-    }
-
-    drawHalo(
-      Offset(
-        size.width * 0.04 + math.sin(angle) * 26,
-        size.height * 0.14 + math.cos(angle) * 20,
-      ),
-      280,
-      const Color(0xFF7C3AED).withValues(alpha: 0.11),
-    );
-    drawHalo(
-      Offset(
-        size.width * 0.96 + math.cos(angle) * 24,
-        size.height * 0.22 + math.sin(angle) * 22,
-      ),
-      260,
-      const Color(0xFF0D9488).withValues(alpha: 0.10),
-    );
-    drawHalo(
-      Offset(
-        size.width * 0.05 + math.cos(angle * 1.1) * 22,
-        size.height * 0.84 + math.sin(angle * 1.1) * 20,
-      ),
-      260,
-      const Color(0xFFEC4899).withValues(alpha: 0.09),
-    );
-    drawHalo(
-      Offset(
-        size.width * 0.95 + math.sin(angle * 0.9) * 24,
-        size.height * 0.80 + math.cos(angle * 0.9) * 18,
-      ),
-      250,
-      const Color(0xFFF59E0B).withValues(alpha: 0.08),
-    );
-
-    // 2. Calm pulsing water-serenity ripples near the outer edges
-    void drawRipple(Offset center, double phaseOffset, Color color) {
-      final p = (t + phaseOffset) % 1.0;
-      for (int ring = 0; ring < 2; ring++) {
-        final rp = (p + ring * 0.48) % 1.0;
-        final radius = 26.0 + rp * 110.0;
-        final alpha = (1.0 - rp) * 0.16;
-        final paint = Paint()
-          ..color = color.withValues(alpha: alpha)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4;
-        canvas.drawCircle(center, radius, paint);
-      }
-    }
-
-    drawRipple(
-      Offset(size.width * 0.03, size.height * 0.42),
-      0.0,
-      const Color(0xFF8B5CF6),
-    );
-    drawRipple(
-      Offset(size.width * 0.97, size.height * 0.56),
-      0.35,
-      const Color(0xFF14B8A6),
-    );
-    drawRipple(
-      Offset(size.width * 0.94, size.height * 0.12),
-      0.7,
-      const Color(0xFFEC4899),
-    );
-
-    // 3. Flowing translucent silk breeze wave along the outer margins
-    final leftWave = Path();
-    for (double y = 0; y <= size.height; y += 24) {
-      final norm = y / size.height;
-      final x = 18 + math.sin(norm * math.pi * 3 + angle) * 14;
-      if (y == 0) {
-        leftWave.moveTo(x, y);
-      } else {
-        leftWave.lineTo(x, y);
-      }
-    }
-    canvas.drawPath(
-      leftWave,
-      Paint()
-        ..color = const Color(0xFF7C3AED).withValues(alpha: 0.08)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round,
-    );
-
-    final rightWave = Path();
-    for (double y = 0; y <= size.height; y += 24) {
-      final norm = y / size.height;
-      final x = size.width - 18 + math.cos(norm * math.pi * 3 - angle) * 14;
-      if (y == 0) {
-        rightWave.moveTo(x, y);
-      } else {
-        rightWave.lineTo(x, y);
-      }
-    }
-    canvas.drawPath(
-      rightWave,
-      Paint()
-        ..color = const Color(0xFF0D9488).withValues(alpha: 0.08)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // 4. Gently drifting botanical leaves & lotus petals along page borders
-    void drawLeafPetal(
-      Offset pos,
-      double length,
-      double width,
-      double rot,
-      Color color,
-    ) {
-      canvas.save();
-      canvas.translate(pos.dx, pos.dy);
-      canvas.rotate(rot);
-
-      final path = Path()
-        ..moveTo(0, -length * 0.55)
-        ..quadraticBezierTo(width, -length * 0.1, 0, length * 0.55)
-        ..quadraticBezierTo(-width, -length * 0.1, 0, -length * 0.55)
-        ..close();
-
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.fill,
-      );
-
-      // Subtle central vein
-      canvas.drawLine(
-        Offset(0, -length * 0.36),
-        Offset(0, length * 0.38),
-        Paint()
-          ..color = Colors.white.withValues(alpha: 0.45)
-          ..strokeWidth = 0.9
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.restore();
-    }
-
-    const borderItems = [
-      // Left margin floating petals & leaves
-      (0.025, 0.10, 17.0, 9.0, 0.0, Color(0xFF8B5CF6), 0.24),
-      (0.042, 0.30, 15.0, 8.0, 0.18, Color(0xFF10B981), 0.26),
-      (0.022, 0.54, 18.0, 9.5, 0.34, Color(0xFFEC4899), 0.22),
-      (0.038, 0.76, 16.0, 8.5, 0.56, Color(0xFF0D9488), 0.25),
-      (0.028, 0.92, 15.0, 8.0, 0.78, Color(0xFFF59E0B), 0.24),
-      // Right margin floating petals & leaves
-      (0.975, 0.14, 17.0, 9.0, 0.12, Color(0xFF0D9488), 0.25),
-      (0.958, 0.36, 16.0, 8.5, 0.29, Color(0xFF8B5CF6), 0.24),
-      (0.978, 0.58, 18.0, 9.5, 0.47, Color(0xFFF59E0B), 0.23),
-      (0.962, 0.78, 16.0, 8.5, 0.66, Color(0xFFEC4899), 0.24),
-      (0.972, 0.93, 15.0, 8.0, 0.85, Color(0xFF10B981), 0.25),
-      // Gentle top/bottom open edge accents
-      (0.24, 0.025, 13.0, 7.0, 0.22, Color(0xFF7C3AED), 0.20),
-      (0.76, 0.028, 14.0, 7.5, 0.61, Color(0xFF0D9488), 0.20),
-    ];
-
-    for (final item in borderItems) {
-      final (bx, by, len, wid, phase, color, baseAlpha) = item;
-      final driftY = ((by + t * 0.22 + phase) % 1.08) - 0.04;
-      final swayX = math.sin(angle + phase * math.pi * 2) * 10.0;
-      final rot = math.sin(angle * 0.9 + phase * 6.0) * 0.55 + phase * 1.4;
-      final shimmer = 0.78 + 0.22 * math.sin(angle * 2 + phase * 8.0);
-      drawLeafPetal(
-        Offset(size.width * bx + swayX, size.height * driftY),
-        len,
-        wid,
-        rot,
-        color.withValues(alpha: baseAlpha * shimmer),
-      );
-    }
-
-    // 5. Soft twinkling 4-point wellness sparkles framing the edges
-    void drawSparkle(Offset c, double r, Color color) {
-      final path = Path()
-        ..moveTo(c.dx, c.dy - r)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
-        ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
-        ..close();
-      canvas.drawPath(path, Paint()..color = color);
-    }
-
-    const sparkles = [
-      (0.05, 0.20, 6.5, 0.1, Color(0xFF8B5CF6)),
-      (0.03, 0.66, 5.5, 0.4, Color(0xFFF59E0B)),
-      (0.95, 0.25, 6.5, 0.25, Color(0xFF14B8A6)),
-      (0.97, 0.68, 6.0, 0.55, Color(0xFFEC4899)),
-      (0.94, 0.88, 5.5, 0.8, Color(0xFF8B5CF6)),
-      (0.06, 0.88, 6.0, 0.65, Color(0xFF14B8A6)),
-    ];
-
-    for (final sp in sparkles) {
-      final (sx, sy, r, phase, color) = sp;
-      final twinkle = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(angle * 2 + phase * math.pi * 2));
-      drawSparkle(
-        Offset(
-          size.width * sx + math.cos(angle + phase * 4) * 6,
-          size.height * sy + math.sin(angle + phase * 4) * 8,
-        ),
-        r * (0.8 + 0.35 * twinkle),
-        color.withValues(alpha: 0.36 * twinkle),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ModernCareAuraPainter oldDelegate) =>
-      oldDelegate.t != t;
 }
