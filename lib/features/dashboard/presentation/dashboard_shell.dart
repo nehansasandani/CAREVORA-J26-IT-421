@@ -11,7 +11,6 @@ import '../../../shared/widgets/mobile_bottom_nav.dart';
 import '../../../shared/widgets/language_selector_button.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/app_strings.dart';
-import '../../../core/localization/sinhala_name_transliterator.dart';
 import '../../../data/mock/mock_carevora_data.dart';
 import '../../auth/application/auth_controller.dart';
 import 'alerts_notifications_page.dart';
@@ -89,12 +88,10 @@ class DashboardShell extends ConsumerWidget {
     required bool isMobile,
     required bool isTablet,
   }) {
-    final double sidebarWidth = isMobile ? 0.0 : (isTablet ? 80.0 : 265.0);
+    final double sidebarWidth = isMobile ? 0.0 : (isTablet ? 78.0 : 264.0);
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        // Main content area painted first so the sidebar's playful cottage
-        // hill edge always peeks cleanly on top across every page!
         Positioned.fill(
           left: sidebarWidth,
           child: Column(
@@ -103,6 +100,7 @@ class DashboardShell extends ConsumerWidget {
                 context,
                 authState,
                 strings: strings,
+                location: location,
                 isMobile: isMobile,
                 elderBellButton: elderBellButton,
               ),
@@ -138,6 +136,7 @@ class DashboardShell extends ConsumerWidget {
     // Pages that already have their own dedicated bespoke animations
     // or explicitly opt out of the global ambient backdrop
     final bool hasOwnAnimation =
+        currentRoute.startsWith('/dashboard/elder-home') ||
         currentRoute.startsWith('/dashboard/cognitive') ||
         currentRoute.startsWith('/dashboard/memory-games') ||
         currentRoute.startsWith('/dashboard/settings') ||
@@ -168,238 +167,182 @@ class DashboardShell extends ConsumerWidget {
     );
   }
 
+  String _resolveElderPageTitle(String location, AppStrings strings) {
+    final isSi = strings.isSinhala;
+    if (location.startsWith('/dashboard/elder-meal')) {
+      return isSi ? 'අද ආහාර සටහන' : "Today's Meals";
+    }
+    if (location.startsWith('/dashboard/elder-reading')) {
+      return isSi ? 'පොත් කියවීම' : 'Story & Wisdom Corner';
+    }
+    if (location.startsWith('/dashboard/elder-creative')) {
+      return isSi ? 'නිර්මාණාත්මක විනෝදාංශ' : 'Creative & Garden Joy';
+    }
+    if (location.startsWith('/dashboard/elder-music')) {
+      return isSi ? 'සන්සුන් සංගීතය' : 'Calming Soundscapes';
+    }
+    if (location.startsWith('/dashboard/elder-recommendations')) {
+      return isSi ? 'නිර්දේශ' : 'Recommendations';
+    }
+    if (location.startsWith('/dashboard/emotional-games')) {
+      return 'Emotional Games';
+    }
+    if (location.startsWith('/dashboard/memory-games')) {
+      return isSi ? 'මතක ක්‍රීඩා' : strings.memoryGames;
+    }
+    if (location.startsWith('/dashboard/emotional')) {
+      return isSi ? 'මානසික සුවතාවය' : strings.emotionalWellness;
+    }
+    if (location.startsWith('/dashboard/cognitive')) {
+      return isSi ? 'මතක පරීක්ෂාව' : strings.cognitiveAssessment;
+    }
+    if (location.startsWith('/dashboard/metabolic')) {
+      return isSi ? 'සෞඛ්‍ය තොරතුරු' : strings.metabolicHealth;
+    }
+    if (location.startsWith('/dashboard/station-help')) {
+      return isSi ? 'සහය ලබා ගැනීම' : strings.stationHelpAndCalls;
+    }
+    if (location.startsWith('/dashboard/settings')) {
+      return isSi ? 'සැකසුම්' : strings.settings;
+    }
+    return isSi ? 'මුල් පිටුව' : strings.overview;
+  }
+
   Widget _buildTopBar(
     BuildContext context,
     AuthState authState, {
     required AppStrings strings,
+    required String location,
     required bool isMobile,
     Widget? elderBellButton,
   }) {
+    final isSi = strings.isSinhala;
+    final pageTitle = authState.isElder
+        ? _resolveElderPageTitle(location, strings)
+        : strings.welcomeBack;
+
     return Container(
-      constraints: const BoxConstraints(minHeight: 72),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFF5F0FF), // Soft lilac matching sidebar
-            Color(0xFFFAF7FF), // Airy pastel lavender
-            Color(0xFFF3F8FF), // Soft sky mist
-            Color(0xFFECFDF9), // Gentle Carevora mint-teal tint
-          ],
-          stops: [0.0, 0.36, 0.72, 1.0],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+      height: 64,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          bottom: BorderSide(color: Color(0xFFE5E7EB), width: 1.0),
         ),
-        border: const Border(
-          bottom: BorderSide(color: Color(0xFFE4DCFA), width: 1.4),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6D28D9).withValues(alpha: 0.055),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
-      child: ClipRect(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Soft decorative pastel accents harmonized with sidebar & cards
-            Positioned(
-              left: -24,
-              top: -28,
-              child: IgnorePointer(
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        const Color(0xFFA78BFA).withValues(alpha: 0.16),
-                        const Color(0xFFA78BFA).withValues(alpha: 0.0),
-                      ],
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final useCompactLang = isMobile || constraints.maxWidth < 740;
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (isMobile) ...[
+                  Builder(
+                    builder: (ctx) => IconButton(
+                      icon: const Icon(
+                        LucideIcons.menu,
+                        color: Color(0xFF0F172A),
+                        size: 20,
+                      ),
+                      tooltip: 'Open Navigation Menu',
+                      onPressed: () => Scaffold.of(ctx).openDrawer(),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFF8FAFC),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 80,
-              bottom: -36,
-              child: IgnorePointer(
-                child: Container(
-                  width: 130,
-                  height: 130,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        const Color(0xFF2DD4BF).withValues(alpha: 0.14),
-                        const Color(0xFF2DD4BF).withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 340,
-              top: -32,
-              child: IgnorePointer(
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        const Color(0xFFF472B6).withValues(alpha: 0.11),
-                        const Color(0xFFF472B6).withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isMobile ? 12 : 24,
-                vertical: isMobile ? 10 : 10,
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final useCompactLang = isMobile || constraints.maxWidth < 740;
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (isMobile) ...[
-                        Builder(
-                          builder: (ctx) => IconButton(
-                            icon: const Icon(LucideIcons.menu, color: AppColors.navy, size: 22),
-                            tooltip: 'Open Navigation Menu',
-                            onPressed: () => Scaffold.of(ctx).openDrawer(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (authState.isElder) ...[
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: AppColors.leafGreen,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                            child: Text(
+                              pageTitle,
+                              style: AppTextStyles.h4.copyWith(
+                                fontSize: isMobile ? 15 : 16.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F172A),
+                                letterSpacing: -0.25,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Expanded(
-                        child: Builder(
-                          builder: (context) {
-                            if (authState.isElder) {
-                              return const SizedBox.shrink();
-                            }
-                            final hour = DateTime.now().hour;
-                            String timeGreetingSi = 'සුබ සවසක්';
-                            String timeGreetingEn = 'Good evening';
-                            if (hour < 12) {
-                              timeGreetingSi = 'සුබ උදෑසනක්';
-                              timeGreetingEn = 'Good morning';
-                            } else if (hour < 16) {
-                              timeGreetingSi = 'සුබ දහවලක්';
-                              timeGreetingEn = 'Good afternoon';
-                            } else if (hour < 21) {
-                              timeGreetingSi = 'සුබ සවසක්';
-                              timeGreetingEn = 'Good evening';
-                            } else {
-                              timeGreetingSi = 'සුබ රාත්‍රියක්';
-                              timeGreetingEn = 'Good night';
-                            }
-
-                            final rawName = authState.userName ?? 'Kumara';
-                            final displayName = strings.isSinhala ? _toSinhalaName(rawName) : rawName;
-                            final honorificName = strings.isSinhala
-                                ? (displayName.contains('මහත්මිය') || displayName.contains('මහතා') ? displayName : '$displayName මහත්මිය')
-                                : rawName;
-                            final elderGreeting = strings.isSinhala
-                                ? '$timeGreetingSi, $honorificName!'
-                                : '$timeGreetingEn, $rawName!';
-                            final elderSubtitle = strings.isSinhala
-                                ? 'ඔබගේ සම්පූර්ණ දිනක් සඳහා අප සමග සිටියයුතු අපි සතුටුයි.'
-                                : 'We are with you for your mental health and wellness.';
-
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (authState.isElder && strings.isSinhala) ...[
-                                      const Text('🌱', style: TextStyle(fontSize: 15)),
-                                      const SizedBox(width: 5),
-                                    ],
-                                    Flexible(
-                                      child: Text(
-                                        authState.isElder ? elderGreeting : strings.welcomeBack,
-                                        style: AppTextStyles.h4.copyWith(
-                                          fontSize: isMobile ? 14 : 16,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Text('👋', style: TextStyle(fontSize: 15)),
-                                  ],
-                                ),
-                                if (!isMobile)
-                                  Text(
-                                    authState.isElder
-                                        ? elderSubtitle
-                                        : strings.residentsWellnessOverview,
-                                    style: AppTextStyles.caption,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: isMobile
-                              ? constraints.maxWidth * 0.55
-                              : constraints.maxWidth * 0.65,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Accessible Language Switcher (English / සිංහල)
-                              LanguageSelectorButton(compact: useCompactLang),
-                              const SizedBox(width: 10),
-                              // Live Date and Time Chip
-                              if (!isMobile) _LiveDateTimeChip(isSinhala: strings.isSinhala),
-                              if (!isMobile) const SizedBox(width: 10),
-                              // Bell Notification Icon with Live Real Badge (Elder gets live game invites; Staff gets real clinical alert count)
-                              if (authState.isElder && elderBellButton != null)
-                                elderBellButton
-                              else
-                                _StaffAlertsBellButton(
-                                  authState: authState,
-                                  isMobile: isMobile,
-                                ),
-                            ],
+                      if (!isMobile && !authState.isElder)
+                        Text(
+                          strings.residentsWellnessOverview,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF64748B),
                           ),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
                     ],
-                  );
-                },
-              ),
-            ),
-          ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: isMobile
+                        ? constraints.maxWidth * 0.56
+                        : constraints.maxWidth * 0.65,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Accessible Language Switcher (English / සිංහල)
+                        LanguageSelectorButton(compact: useCompactLang),
+                        const SizedBox(width: 10),
+                        // Live Date and Time Pill
+                        if (!isMobile) _LiveDateTimeChip(isSinhala: isSi),
+                        if (!isMobile) const SizedBox(width: 10),
+                        // Bell Notification Icon with Live Real Badge
+                        if (authState.isElder && elderBellButton != null)
+                          elderBellButton
+                        else
+                          _StaffAlertsBellButton(
+                            authState: authState,
+                            isMobile: isMobile,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
-  }
-
-  String _toSinhalaName(String name) {
-    return SinhalaNameTransliterator.toSinhala(name);
   }
 }
 
@@ -469,54 +412,47 @@ class _LiveDateTimeChipState extends State<_LiveDateTimeChip> {
     final timeStr = _formatTime(_now);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8.5),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
-        color: AppColors.surfaceSecondary,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
             LucideIcons.calendar,
-            size: 16,
-            color: AppColors.primary,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            dateStr,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.navy,
-            ),
-          ),
-          Container(
-            width: 1.2,
-            height: 15,
-            margin: const EdgeInsets.symmetric(horizontal: 11),
-            color: AppColors.border,
-          ),
-          const Icon(
-            LucideIcons.clock,
-            size: 16,
+            size: 14,
             color: AppColors.primary,
           ),
           const SizedBox(width: 7),
           Text(
+            dateStr,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 13,
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            color: const Color(0xFFCBD5E1),
+          ),
+          const Icon(
+            LucideIcons.clock,
+            size: 14,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 6),
+          Text(
             timeStr,
             style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.navy,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF334155),
             ),
           ),
         ],
@@ -563,7 +499,7 @@ class _StaffAlertsBellButtonState extends State<_StaffAlertsBellButton> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: MockCarevoraData.alertsVersion,
-      builder: (context, _, __) {
+      builder: (context, _, _) {
         final count = MockCarevoraData.alerts
             .where(
               (a) =>
