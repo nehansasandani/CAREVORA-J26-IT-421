@@ -1459,15 +1459,15 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                     child: Row(
                       children: [
                         const Expanded(
-                          flex: 42,
+                          flex: 46,
                           child: ColoredBox(color: Colors.white),
                         ),
                         Expanded(
-                          flex: 58,
+                          flex: 54,
                           child: Image.asset(
                             'assets/images/music_lounge_hero.jpg',
                             fit: BoxFit.cover,
-                            alignment: const Alignment(0.15, -0.15),
+                            alignment: const Alignment(0.0, -0.55),
                             errorBuilder: (_, _, _) => Image.asset(
                               'assets/images/leisure_music.jpg',
                               fit: BoxFit.cover,
@@ -1484,12 +1484,12 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.39, 0.56, 0.72, 1.0],
+                            stops: const [0.0, 0.44, 0.56, 0.68, 1.0],
                             colors: [
                               Colors.white,
                               Colors.white,
-                              Colors.white.withValues(alpha: 0.78),
-                              Colors.white.withValues(alpha: 0.14),
+                              Colors.white.withValues(alpha: 0.72),
+                              Colors.white.withValues(alpha: 0.10),
                               Colors.transparent,
                             ],
                           ),
