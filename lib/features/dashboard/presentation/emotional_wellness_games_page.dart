@@ -376,16 +376,6 @@ class _EmotionalWellnessGamesPageState
   // -------------------------------------------------------------
   Widget _buildGameHub(String elderName, bool isSi) {
     final rank = _rankInfo(_progress.totalMarks, isSi);
-    final int nextTarget = rank['nextTarget'] as int;
-    final int prevTarget = rank['prevTarget'] as int;
-    final double levelProgress = nextTarget == prevTarget
-        ? 1.0
-        : ((_progress.totalMarks - prevTarget) / (nextTarget - prevTarget))
-              .clamp(0.0, 1.0);
-    final int remainingToNext = (nextTarget - _progress.totalMarks).clamp(
-      0,
-      9999,
-    );
 
     final filteredGames = _selectedCategory == 'all'
         ? _gamesCatalog
@@ -511,299 +501,61 @@ class _EmotionalWellnessGamesPageState
           const SizedBox(height: 16),
         ],
 
-        // Editorial CAREVORA Hero Banner (Unified with Elder Home Theme)
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.navy.withValues(alpha: 0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(21),
-            child: Stack(
+        // Clean, Uncluttered Editorial Hero Banner (Matched to Elder Home)
+        WellnessElderHomeHeroBanner(
+          isSi: isSi,
+          elderName: elderName,
+          rankEmoji: rank['emoji'] as String,
+          rankTitle: rank['title'] as String,
+          onPlayNow: () {
+            final offset = _spotlightOffset ?? 0;
+            final quickStart =
+                _gamesCatalog[(_progress.totalSessions +
+                        DateTime.now().day +
+                        offset) %
+                    _gamesCatalog.length];
+            _selectGame(quickStart.type);
+          },
+        ),
+        const SizedBox(height: 18),
+
+        // Dedicated "My Joy Progress" Stat Row (Clean, Uncluttered, Elder Home Palette)
+        LayoutBuilder(
+          builder: (context, statBox) {
+            final cols = statBox.maxWidth >= 680 ? 4 : 2;
+            final tileW = (statBox.maxWidth - (cols - 1) * 12) / cols;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                Positioned.fill(
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        flex: 48,
-                        child: ColoredBox(color: Colors.white),
-                      ),
-                      Expanded(
-                        flex: 52,
-                        child: Image.asset(
-                          WellnessGamesPalette.heroAsset,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
-                          errorBuilder: (_, _, _) => const ColoredBox(
-                            color: WellnessGamesPalette.sageTint,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '🏅',
+                  label: isSi ? 'මුළු ලකුණු' : 'Total Marks',
+                  value: '',
                 ),
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          stops: const [0.0, 0.45, 0.68, 0.88, 1.0],
-                          colors: [
-                            Colors.white,
-                            Colors.white,
-                            Colors.white.withValues(alpha: 0.88),
-                            Colors.white.withValues(alpha: 0.35),
-                            Colors.white.withValues(alpha: 0.15),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '⭐',
+                  label: isSi ? 'ලැබූ තරු' : 'Stars Earned',
+                  value: ' / ',
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LayoutBuilder(
-                        builder: (context, heroBox) {
-                          final isCompact = heroBox.maxWidth < 680;
-                          final greetingRow = Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: AppColors.lavenderBg,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: const Color(0xFFE9E1FF),
-                                    width: 1.2,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    rank['emoji'] as String,
-                                    style: const TextStyle(fontSize: 26),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.lavenderBg,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        border: Border.all(
-                                          color: const Color(0xFFE9E1FF),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        isSi ? 'CAREVORA • සතුටු ක්‍රීඩා උයන' : 'CAREVORA • EMOTIONAL GAMES STUDIO',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.primary,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      isSi
-                                          ? 'ආයුබෝවන්, $elderName!'
-                                          : 'Welcome, $elderName!',
-                                      style: TextStyle(
-                                        fontSize: isCompact ? 21 : 26,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.navy,
-                                        letterSpacing: -0.35,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 520,
-                                      ),
-                                      child: Text(
-                                        isSi
-                                            ? 'සිතට සතුට, සැනසුම සහ ප්‍රබෝධය ගෙනෙන ආකර්ෂණීය ක්‍රීඩා 6ක් — ක්‍රීඩා කර ලකුණු සහ තරු දිනාගන්න!'
-                                            : '6 joyful, relaxing games built to lift your spirits — play anytime to earn marks, stars & trophies!',
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          color: AppColors.body,
-                                          height: 1.48,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-
-                          final rankCard = Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.94),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE2E8F0),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isSi ? 'ඔබේ සතුටු තරාතිරම' : 'YOUR JOY RANK',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${rank['emoji']} ${rank['title']}',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                                if (remainingToNext > 0) ...[
-                                  const SizedBox(height: 6),
-                                  SizedBox(
-                                    width: 185,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: LinearProgressIndicator(
-                                        value: levelProgress,
-                                        minHeight: 5,
-                                        backgroundColor: AppColors.lavenderBg,
-                                        valueColor:
-                                            const AlwaysStoppedAnimation<Color>(
-                                              AppColors.primary,
-                                            ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isSi
-                                        ? 'ඊළඟ මට්ටමට තව ලකුණු $remainingToNext'
-                                        : '$remainingToNext marks to next rank',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.muted,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-
-                          if (isCompact) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                greetingRow,
-                                const SizedBox(height: 14),
-                                rankCard,
-                              ],
-                            );
-                          }
-
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(child: greetingRow),
-                              const SizedBox(width: 16),
-                              rankCard,
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 4 Clean Editorial Live Score & Marks Stat Tiles
-                      LayoutBuilder(
-                        builder: (context, statBox) {
-                          final cols = statBox.maxWidth >= 680 ? 4 : 2;
-                          final tileW =
-                              (statBox.maxWidth - (cols - 1) * 12) / cols;
-                          return Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '🏅',
-                                label: isSi ? 'මුළු ලකුණු' : 'Total Marks',
-                                value: '${_progress.totalMarks}',
-                              ),
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '⭐',
-                                label: isSi ? 'ලැබූ තරු' : 'Stars Earned',
-                                value:
-                                    '${_progress.totalStars} / ${_gamesCatalog.length * 3}',
-                              ),
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '🎮',
-                                label: isSi ? 'අද ක්‍රීඩා කළ' : 'Played Today',
-                                value: isSi
-                                    ? 'වාර ${_progress.playedToday}'
-                                    : '${_progress.playedToday} games',
-                              ),
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '🔥',
-                                label: isSi ? 'දිනපතා පෙළ' : 'Daily Streak',
-                                value: isSi
-                                    ? 'දින ${_progress.dailyStreak}'
-                                    : '${_progress.dailyStreak} days',
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '🎮',
+                  label: isSi ? 'අද ක්‍රීඩා කළ' : 'Played Today',
+                  value: isSi ? 'වාර ' : ' games',
+                ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '🔥',
+                  label: isSi ? 'දිනපතා පෙළ' : 'Daily Streak',
+                  value: isSi ? 'දින ' : ' days',
                 ),
               ],
-            ),
-          ),
+            );
+          },
         ),
-        const SizedBox(height: 24),
 
         // Section Heading + Interactive Category Filter Pills
         LayoutBuilder(
