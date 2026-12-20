@@ -74,6 +74,7 @@ flutter:
     - assets/images/
     - assets/images/reading_room/
     - assets/images/settings/
+    - assets/images/care_station/
     - assets/images/landing/
     - assets/images/landing/senior_neutral_calm_face.jpg
     - assets/images/landing/senior_happy_face.jpg
