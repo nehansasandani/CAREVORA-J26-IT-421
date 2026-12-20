@@ -1036,7 +1036,9 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
         // Responsive 2-Column Modern Caregiver Cards Grid (Real DB Avatars Preserved)
         LayoutBuilder(
           builder: (context, constraints) {
-            final int cols = constraints.maxWidth >= 720 ? 2 : 1;
+            final int cols = constraints.maxWidth >= 960
+                ? 3
+                : (constraints.maxWidth >= 660 ? 2 : 1);
             final List<Widget> rows = [];
             for (int i = 0; i < caregivers.length; i += cols) {
               final rowChildren = <Widget>[];
@@ -1380,12 +1382,12 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Big, Clear Elder-Friendly Voice Call CTA (Direct WhatsApp Launch — No Fake Modal)
-                    SizedBox(
-                      width: double.infinity,
+                    // Compact Elder-Friendly Voice Call CTA (Direct WhatsApp Launch — No Fake Modal)
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Material(
                         color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(13),
+                        borderRadius: BorderRadius.circular(999),
                         child: InkWell(
                           onTap: () {
                             final wpNumber =
@@ -1435,8 +1437,8 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                           borderRadius: BorderRadius.circular(999),
                           child: Ink(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 13,
-                              horizontal: 18,
+                              vertical: 11,
+                              horizontal: 20,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.primary,
@@ -1451,6 +1453,7 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                               ],
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 const Icon(
@@ -1663,7 +1666,9 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
         else
           LayoutBuilder(
             builder: (context, constraints) {
-              final int cols = constraints.maxWidth >= 720 ? 2 : 1;
+              final int cols = constraints.maxWidth >= 960
+                ? 3
+                : (constraints.maxWidth >= 660 ? 2 : 1);
               final List<Widget> rows = [];
               for (int i = 0; i < currentList.length; i += cols) {
                 final rowChildren = <Widget>[];
