@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -12,6 +13,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../assessment/application/care_plans_service.dart';
 import '../../assessment/application/social_audit_service.dart';
 import '../../auth/application/auth_controller.dart';
+import 'widgets/emotional_wellness/emotional_games_theme.dart';
 import 'widgets/modern_emotional_wellness_games.dart';
 
 enum EmotionalGameType {
@@ -80,6 +82,8 @@ class _EmotionalWellnessGamesPageState
   late EmotionalGameType _activeGame;
   EmotionalGamesProgress _progress = const EmotionalGamesProgress();
   String _selectedCategory = 'all';
+  int? _spotlightOffset;
+  bool? _showAllGames;
   int? _lastEarnedMarksBanner;
   String? _lastEarnedGameTitle;
   final bool _audioEnabled = true;
@@ -94,10 +98,8 @@ class _EmotionalWellnessGamesPageState
       emoji: '🫧',
       titleEn: 'Calm Joy Bubbles Pond',
       titleSi: 'සැනසුම් බුබුළු පොකුණ',
-      descEn:
-          'Pop glowing joy & peace bubbles floating across a soothing night sky while following a gentle breathing lotus.',
-      descSi:
-          'සන්සුන් හුස්ම රිද්මය අනුගමනය කරමින් අහසේ පාවෙන සතුටු, සාමය හා තරු බුබුළු මත ඔබා ඉහළ ලකුණු එකතු කරන්න.',
+      descEn: 'Pop glowing joy & peace bubbles floating across a soothing night sky while following a gentle breathing lotus.',
+      descSi: 'සන්සුන් හුස්ම රිද්මය අනුගමනය කරමින් අහසේ පාවෙන සතුටු, සාමය හා තරු බුබුළු මත ඔබා ඉහළ ලකුණු එකතු කරන්න.',
       durationEn: '1–5 Mins',
       durationSi: 'විනාඩි 1–5',
       benefitEn: 'Deep Calm • Stress Relief',
@@ -114,10 +116,8 @@ class _EmotionalWellnessGamesPageState
       emoji: '😊',
       titleEn: 'Smile & Happy Mood Match',
       titleSi: 'සිනහව හා හැඟීම් ගැලපීම',
-      descEn:
-          'Explore heartwarming everyday stories and match them with Joy, Peace, Love, and Gratitude to earn streak marks.',
-      descSi:
-          'ආදරණීය ජීවිත අවස්ථා කියවා ඊට ගැළපෙන සතුට, සැනසුම, ආදරය සහ කෘතඥතා කාඩ්පත් ගලපා ප්‍රසාද ලකුණු දිනාගන්න.',
+      descEn: 'Explore heartwarming everyday stories and match them with Joy, Peace, Love, and Gratitude to earn streak marks.',
+      descSi: 'ආදරණීය ජීවිත අවස්ථා කියවා ඊට ගැළපෙන සතුට, සැනසුම, ආදරය සහ කෘතඥතා කාඩ්පත් ගලපා ප්‍රසාද ලකුණු දිනාගන්න.',
       durationEn: '3–5 Mins',
       durationSi: 'විනාඩි 3–5',
       benefitEn: 'Positivity • Emotional Warmth',
@@ -134,10 +134,8 @@ class _EmotionalWellnessGamesPageState
       emoji: '🏮',
       titleEn: 'Golden Lantern Harmony',
       titleSi: 'පහන් ආලෝක රිද්මය',
-      descEn:
-          'Watch glowing cultural lotus lanterns light up in a starry courtyard and repeat the serene glowing sequence.',
-      descSi:
-          'තරු පිරි රාත්‍රී මළුවේ නෙළුම් සහ පහන් ආලෝක දැල්වෙන පිළිවෙළ බලා සන්සුන්ව එය නැවත දල්වා මට්ටම් 5ක් ජයගන්න.',
+      descEn: 'Watch glowing cultural lotus lanterns light up in a starry courtyard and repeat the serene glowing sequence.',
+      descSi: 'තරු පිරි රාත්‍රී මළුවේ නෙළුම් සහ පහන් ආලෝක දැල්වෙන පිළිවෙළ බලා සන්සුන්ව එය නැවත දල්වා මට්ටම් 5ක් ජයගන්න.',
       durationEn: '5 Mins',
       durationSi: 'විනාඩි 5',
       benefitEn: 'Peaceful Focus • Joyful Pride',
@@ -154,10 +152,8 @@ class _EmotionalWellnessGamesPageState
       emoji: '🌸',
       titleEn: 'Gratitude Blossom Garden',
       titleSi: 'සතුටු මල් උයන',
-      descEn:
-          'Plant joyful memories and warm blessings to watch colorful garden flowers bloom with uplifting affirmations.',
-      descSi:
-          'සුන්දර මතකයන් හා ආශිර්වාද තෝරා වර්ණවත් මල් පිපෙන සතුටු උයනක් නිර්මාණය කර ලකුණු රැස් කරන්න.',
+      descEn: 'Plant joyful memories and warm blessings to watch colorful garden flowers bloom with uplifting affirmations.',
+      descSi: 'සුන්දර මතකයන් හා ආශිර්වාද තෝරා වර්ණවත් මල් පිපෙන සතුටු උයනක් නිර්මාණය කර ලකුණු රැස් කරන්න.',
       durationEn: '10–15 Mins',
       durationSi: 'විනාඩි 10–15',
       benefitEn: 'Uplifting • Gratitude',
@@ -174,10 +170,8 @@ class _EmotionalWellnessGamesPageState
       emoji: '🧩',
       titleEn: 'Wisdom & Proverbs Harmony',
       titleSi: 'ප්‍රස්ථා පිරුළු සහ මනෝ සුව රිද්මය',
-      descEn:
-          'Match beloved Sinhala proverbs and comforting traditional sayings to spark cheerful reminiscing and smiles.',
-      descSi:
-          'පැරණි සිංහල ප්‍රස්ථා පිරුළු සහ සැනසුම් වදන් ගලපමින් සුන්දර අතීත මතකයන් අවදි කර ලකුණු දිනාගන්න.',
+      descEn: 'Match beloved Sinhala proverbs and comforting traditional sayings to spark cheerful reminiscing and smiles.',
+      descSi: 'පැරණි සිංහල ප්‍රස්ථා පිරුළු සහ සැනසුම් වදන් ගලපමින් සුන්දර අතීත මතකයන් අවදි කර ලකුණු දිනාගන්න.',
       durationEn: '10–15 Mins',
       durationSi: 'විනාඩි 10–15',
       benefitEn: 'Nostalgia • Cultural Joy',
@@ -192,10 +186,8 @@ class _EmotionalWellnessGamesPageState
       emoji: '🐾',
       titleEn: 'Playful Pet Friends Garden',
       titleSi: 'සතුටු සුරතල් මිතුරු උයන',
-      descEn:
-          'Tap cheerful puppies, purring kittens, and lucky surprise gifts popping up for joyful combos and laughter.',
-      descSi:
-          'උයනේ මතුවන හුරතල් බලු පැටවුන්, පූස් පැටවුන් සහ තෑගි මත ඉක්මනින් ඔබා සිනහව සහ ඉහළ ලකුණු රැස් කරන්න.',
+      descEn: 'Tap cheerful puppies, purring kittens, and lucky surprise gifts popping up for joyful combos and laughter.',
+      descSi: 'උයනේ මතුවන හුරතල් බලු පැටවුන්, පූස් පැටවුන් සහ තෑගි මත ඉක්මනින් ඔබා සිනහව සහ ඉහළ ලකුණු රැස් කරන්න.',
       durationEn: '5–15 Mins',
       durationSi: 'විනාඩි 5–15',
       benefitEn: 'Active Fun • Instant Laughter',
@@ -352,19 +344,20 @@ class _EmotionalWellnessGamesPageState
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider).state;
     final isSi = ref.watch(languageProvider).isSinhala;
-    final rawName = authState.userName ?? (isSi ? 'හිතවත් වැඩිහිටියා' : 'Dear Friend');
+    final rawName =
+        authState.userName ?? (isSi ? 'හිතවත් වැඩිහිටියා' : 'Dear Friend');
     final displayName = isSi
         ? SinhalaNameTransliterator.toSinhala(rawName, fallback: rawName)
         : rawName;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF7FD),
+      backgroundColor: WellnessGamesPalette.warmIvory,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1140),
+              constraints: const BoxConstraints(maxWidth: 1360),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
                 child: _activeGame == EmotionalGameType.none
@@ -383,14 +376,6 @@ class _EmotionalWellnessGamesPageState
   // -------------------------------------------------------------
   Widget _buildGameHub(String elderName, bool isSi) {
     final rank = _rankInfo(_progress.totalMarks, isSi);
-    final int nextTarget = rank['nextTarget'] as int;
-    final int prevTarget = rank['prevTarget'] as int;
-    final double levelProgress = nextTarget == prevTarget
-        ? 1.0
-        : ((_progress.totalMarks - prevTarget) / (nextTarget - prevTarget))
-            .clamp(0.0, 1.0);
-    final int remainingToNext =
-        (nextTarget - _progress.totalMarks).clamp(0, 9999);
 
     final filteredGames = _selectedCategory == 'all'
         ? _gamesCatalog
@@ -400,10 +385,10 @@ class _EmotionalWellnessGamesPageState
       key: const ValueKey('game_hub'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Top Action Bar
+        // Compact Top Action Bar (Minimal spacing so Welcome Banner sits right at the top like Elder Home)
         Wrap(
-          spacing: 12,
-          runSpacing: 10,
+          spacing: 10,
+          runSpacing: 8,
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -415,22 +400,26 @@ class _EmotionalWellnessGamesPageState
                   context.go('/dashboard/emotional');
                 }
               },
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
+              icon: const Icon(LucideIcons.arrowLeft, size: 15),
               label: Text(
                 isSi ? 'මානසික සුවතාවයට' : 'Back to Emotional Wellness',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF6D28D9),
+                foregroundColor: AppColors.primary,
                 backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFDDD6FE)),
+                side: const BorderSide(color: Color(0xFFE2E8F0)),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
+                  horizontal: 13,
+                  vertical: 8,
                 ),
+                visualDensity: VisualDensity.compact,
               ),
             ),
             Container(
@@ -471,7 +460,7 @@ class _EmotionalWellnessGamesPageState
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 10),
 
         // Celebratory Newly Earned Marks Banner
         if (_lastEarnedMarksBanner != null) ...[
@@ -516,284 +505,66 @@ class _EmotionalWellnessGamesPageState
           const SizedBox(height: 16),
         ],
 
-        // Flagship Gradient Emotional Games Studio Hero Banner
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF4C1D95),
-                Color(0xFF7C3AED),
-                Color(0xFFDB2777),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(26),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF7C3AED).withValues(alpha: 0.28),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -35,
-                  top: -35,
-                  child: Container(
-                    width: 160,
-                    height: 160,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.10),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: -25,
-                  bottom: -45,
-                  child: Container(
-                    width: 140,
-                    height: 140,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFFDE68A).withValues(alpha: 0.14),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LayoutBuilder(
-                        builder: (context, heroBox) {
-                          final isCompact = heroBox.maxWidth < 640;
-                          final greetingRow = Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                width: 62,
-                                height: 62,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.18),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.35),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    rank['emoji'] as String,
-                                    style: const TextStyle(fontSize: 30),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        isSi
-                                            ? '✨ Emotional Games • සතුටු ක්‍රීඩා උයන'
-                                            : '✨ Emotional Games Studio • Joy & Calm Arcade',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      isSi
-                                          ? 'ආයුබෝවන්, $elderName! 🌸'
-                                          : 'Welcome, $elderName! 🌸',
-                                      style: TextStyle(
-                                        fontSize: isCompact ? 20 : 25,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                        letterSpacing: -0.3,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      isSi
-                                          ? 'සිතට සතුට, සැනසුම සහ ප්‍රබෝධය ගෙනෙන ආකර්ෂණීය ක්‍රීඩා 6ක් — ක්‍රීඩා කර ලකුණු සහ තරු දිනාගන්න!'
-                                          : '6 joyful, relaxing games built to lift your spirits — play anytime to earn marks, stars & trophies!',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color:
-                                            Colors.white.withValues(alpha: 0.9),
-                                        height: 1.45,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-
-                          final rankCard = Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.28),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isSi ? 'ඔබේ සතුටු තරාතිරම' : 'YOUR JOY RANK',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  '${rank['emoji']} ${rank['title']}',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                if (remainingToNext > 0) ...[
-                                  const SizedBox(height: 6),
-                                  SizedBox(
-                                    width: 185,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: LinearProgressIndicator(
-                                        value: levelProgress,
-                                        minHeight: 5,
-                                        backgroundColor:
-                                            Colors.white.withValues(alpha: 0.24),
-                                        valueColor:
-                                            const AlwaysStoppedAnimation<Color>(
-                                          Color(0xFFFDE047),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isSi
-                                        ? 'ඊළඟ මට්ටමට තව ලකුණු $remainingToNext'
-                                        : '$remainingToNext marks to next rank',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.88),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-
-                          if (isCompact) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                greetingRow,
-                                const SizedBox(height: 14),
-                                rankCard,
-                              ],
-                            );
-                          }
-
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(child: greetingRow),
-                              const SizedBox(width: 16),
-                              rankCard,
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 4 Glassmorphic Live Score & Marks Stat Tiles
-                      LayoutBuilder(
-                        builder: (context, statBox) {
-                          final cols = statBox.maxWidth >= 680 ? 4 : 2;
-                          final tileW =
-                              (statBox.maxWidth - (cols - 1) * 12) / cols;
-                          return Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '🏅',
-                                label: isSi ? 'මුළු ලකුණු' : 'Total Marks',
-                                value: '${_progress.totalMarks}',
-                              ),
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '⭐',
-                                label: isSi ? 'ලැබූ තරු' : 'Stars Earned',
-                                value:
-                                    '${_progress.totalStars} / ${_gamesCatalog.length * 3}',
-                              ),
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '🎮',
-                                label: isSi ? 'අද ක්‍රීඩා කළ' : 'Played Today',
-                                value: isSi
-                                    ? 'වාර ${_progress.playedToday}'
-                                    : '${_progress.playedToday} games',
-                              ),
-                              _buildHeroStatTile(
-                                width: tileW,
-                                emoji: '🔥',
-                                label: isSi ? 'දිනපතා පෙළ' : 'Daily Streak',
-                                value: isSi
-                                    ? 'දින ${_progress.dailyStreak}'
-                                    : '${_progress.dailyStreak} days',
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+        // Clean, Uncluttered Editorial Hero Banner (Matched to Elder Home)
+        WellnessElderHomeHeroBanner(
+          isSi: isSi,
+          elderName: elderName,
+          rankEmoji: rank['emoji'] as String,
+          rankTitle: rank['title'] as String,
+          onPlayNow: () {
+            final offset = _spotlightOffset ?? 0;
+            final quickStart =
+                _gamesCatalog[(_progress.totalSessions +
+                        DateTime.now().day +
+                        offset) %
+                    _gamesCatalog.length];
+            _selectGame(quickStart.type);
+          },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 18),
+
+        // Dedicated "My Joy Progress" Stat Row (Clean, Uncluttered, Elder Home Palette)
+        LayoutBuilder(
+          builder: (context, statBox) {
+            final cols = statBox.maxWidth >= 680 ? 4 : 2;
+            final tileW = (statBox.maxWidth - (cols - 1) * 12) / cols;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '🏅',
+                  label: isSi ? 'මුළු ලකුණු' : 'Total Marks',
+                  value: '${_progress.totalMarks}',
+                ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '⭐',
+                  label: isSi ? 'ලැබූ තරු' : 'Stars Earned',
+                  value: '${_progress.totalStars} / ${_gamesCatalog.length * 3}',
+                ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '🎮',
+                  label: isSi ? 'අද ක්‍රීඩා කළ' : 'Played Today',
+                  value: isSi
+                      ? 'වාර ${_progress.playedToday}'
+                      : '${_progress.playedToday} games',
+                ),
+                _buildHeroStatTile(
+                  width: tileW,
+                  emoji: '🔥',
+                  label: isSi ? 'දිනපතා පෙළ' : 'Daily Streak',
+                  value: isSi
+                      ? 'දින ${_progress.dailyStreak}'
+                      : '${_progress.dailyStreak} days',
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 36),
 
         // Section Heading + Interactive Category Filter Pills
         LayoutBuilder(
@@ -836,22 +607,22 @@ class _EmotionalWellnessGamesPageState
                   label: isSi
                       ? 'සියල්ල (${_gamesCatalog.length})'
                       : 'All (${_gamesCatalog.length})',
-                  color: const Color(0xFF4F46E5),
+                  color: AppColors.primary,
                 ),
                 _buildCategoryPill(
                   keyId: 'calm',
                   label: isSi ? 'සැනසුම හා සතුට' : 'Calm & Joy',
-                  color: const Color(0xFFDB2777),
+                  color: AppColors.primary,
                 ),
                 _buildCategoryPill(
                   keyId: 'culture',
                   label: isSi ? 'සංස්කෘතික හා බුද්ධි' : 'Culture & Focus',
-                  color: const Color(0xFFD97706),
+                  color: AppColors.primary,
                 ),
                 _buildCategoryPill(
                   keyId: 'active',
                   label: isSi ? 'ක්‍රියාශීලී විනෝදය' : 'Active Fun',
-                  color: const Color(0xFF0D9488),
+                  color: AppColors.primary,
                 ),
               ],
             );
@@ -859,11 +630,7 @@ class _EmotionalWellnessGamesPageState
             if (isNarrow) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  titleWidget,
-                  const SizedBox(height: 12),
-                  pills,
-                ],
+                children: [titleWidget, const SizedBox(height: 12), pills],
               );
             }
 
@@ -879,27 +646,97 @@ class _EmotionalWellnessGamesPageState
         ),
         const SizedBox(height: 18),
 
-        // 6 Modern Game Cards Grid (3-col Desktop / 2-col Tablet / 1-col Mobile)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final int cols = constraints.maxWidth >= 960
-                ? 3
-                : (constraints.maxWidth >= 600 ? 2 : 1);
-            final double cardWidth =
-                (constraints.maxWidth - (cols - 1) * 18) / cols;
+        // 2. Curated Uncluttered Games Grid (3 Cards by Default + Toggle for All 6)
+        Builder(
+          builder: (context) {
+            final offset = _spotlightOffset ?? 0;
+            final showAll = _showAllGames ?? false;
+            final featuredIdx =
+                (_progress.totalSessions + DateTime.now().day + offset) %
+                _gamesCatalog.length;
+            final featuredId = _gamesCatalog[featuredIdx].id;
 
-            return Wrap(
-              spacing: 18,
-              runSpacing: 18,
-              children: filteredGames.map((game) {
-                return _buildModernGameCard(
-                  game: game,
-                  width: cardWidth,
-                  isSi: isSi,
-                  bestScore: _progress.bestScoreFor(game.id),
-                  bestStars: _progress.bestStarsFor(game.id),
-                );
-              }).toList(),
+            final List<_GameCatalogEntry> visibleGames;
+            if (_selectedCategory != 'all' || showAll) {
+              visibleGames = filteredGames;
+            } else {
+              // Rotate the remaining games so the elder sees 3 fresh choices cleanly
+              final others = _gamesCatalog
+                  .where((g) => g.id != featuredId)
+                  .toList();
+              final start = offset % others.length;
+              visibleGames = [
+                for (int i = 0; i < 3 && i < others.length; i++)
+                  others[(start + i) % others.length],
+              ];
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final int cols = constraints.maxWidth >= 960
+                        ? 3
+                        : (constraints.maxWidth >= 600 ? 2 : 1);
+                    final double cardWidth =
+                        (constraints.maxWidth - (cols - 1) * 18) / cols;
+
+                    return Wrap(
+                      spacing: 18,
+                      runSpacing: 18,
+                      children: visibleGames.map((game) {
+                        return _buildModernGameCard(
+                          game: game,
+                          width: cardWidth,
+                          isSi: isSi,
+                          bestScore: _progress.bestScoreFor(game.id),
+                          bestStars: _progress.bestStarsFor(game.id),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+                if (_selectedCategory == 'all') ...[
+                  const SizedBox(height: 18),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: () => setState(
+                        () => _showAllGames = !(_showAllGames ?? false),
+                      ),
+                      icon: Icon(
+                        showAll
+                            ? LucideIcons.chevronUp
+                            : LucideIcons.layoutGrid,
+                        size: 16,
+                      ),
+                      label: Text(
+                        showAll
+                            ? (isSi ? 'සරලව පෙන්වන්න' : 'Show Simpler View')
+                            : (isSi
+                                  ? 'සියලුම ක්‍රීඩා (${_gamesCatalog.length}) බලන්න'
+                                  : 'View All ${_gamesCatalog.length} Games'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFFE9E1FF)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             );
           },
         ),
@@ -921,13 +758,23 @@ class _EmotionalWellnessGamesPageState
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Row(
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 22)),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.lavenderBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(emoji, style: const TextStyle(fontSize: 18)),
+            ),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -935,10 +782,10 @@ class _EmotionalWellnessGamesPageState
               children: [
                 Text(
                   label,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: AppColors.muted,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -948,8 +795,8 @@ class _EmotionalWellnessGamesPageState
                   value,
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1015,263 +862,237 @@ class _EmotionalWellnessGamesPageState
   }) {
     final badgeText = isSi ? game.badgeSi : game.badgeEn;
 
-    return Container(
-      width: width,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: game.accentColor.withValues(alpha: 0.2),
-          width: 1.3,
+    return WellnessHoverCard(
+      borderRadius: 20,
+      child: Container(
+        width: width,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.04),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: game.accentColor.withValues(alpha: 0.09),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Vibrant Modern Artwork Header Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: game.bannerGradient,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(19),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Real Editorial Photography Header (16:9)
+              Stack(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.35),
-                          ),
-                        ),
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Image.asset(
+                      WellnessGamesPalette.assetForGameId(game.id),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: WellnessGamesPalette.sageTint,
                         child: Center(
                           child: Text(
                             game.emoji,
-                            style: const TextStyle(fontSize: 28),
+                            style: const TextStyle(fontSize: 38),
                           ),
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                    ),
+                  ),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (badgeText != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                badgeText,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: game.accentColor,
-                                ),
-                              ),
-                            ),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.clock,
-                                  size: 11.5,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isSi ? game.durationSi : game.durationEn,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
+                          const Icon(
+                            LucideIcons.clock,
+                            size: 12,
+                            color: WellnessGamesPalette.deepForest,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            isSi ? game.durationSi : game.durationEn,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: WellnessGamesPalette.deepNavy,
                             ),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    isSi ? game.titleSi : game.titleEn,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1.25,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isSi ? game.titleEn : game.titleSi,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.88),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-
-            // Card Body
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isSi ? game.descSi : game.descEn,
-                    style: const TextStyle(
-                      fontSize: 12.8,
-                      color: AppColors.body,
-                      height: 1.48,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Benefit Tag + Personal Best Marks & Stars Strip
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: game.accentColor.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: game.accentColor.withValues(alpha: 0.16),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isSi ? game.benefitSi : game.benefitEn,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: game.accentColor,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                bestScore > 0
-                                    ? (isSi
-                                        ? 'ඔබේ ඉහළම ලකුණු: $bestScore'
-                                        : 'Best Marks: $bestScore')
-                                    : (isSi
-                                        ? 'තවම ක්‍රීඩා කර නැත — උත්සාහ කරන්න!'
-                                        : 'Ready to earn your first marks!'),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.muted,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                  if (badgeText != null)
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: WellnessGamesPalette.softSage,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          badgeText,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: WellnessGamesPalette.deepForest,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: List.generate(3, (i) {
-                            final earned = i < bestStars;
-                            return Icon(
-                              earned
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              size: 18,
-                              color: earned
-                                  ? const Color(0xFFF59E0B)
-                                  : const Color(0xFFCBD5E1),
-                            );
-                          }),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Play CTA Button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _selectGame(game.type),
-                      icon: const Icon(LucideIcons.playCircle, size: 18),
-                      label: Text(
-                        isSi ? 'දැන් ක්‍රීඩා කරන්න' : 'Play & Earn Marks',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: game.accentColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 0,
                       ),
                     ),
-                  ),
                 ],
               ),
-            ),
-          ],
+
+              // Card Body
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isSi ? game.titleSi : game.titleEn,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: WellnessGamesPalette.deepNavy,
+                        height: 1.25,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isSi ? game.descSi : game.descEn,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: WellnessGamesPalette.bodyText,
+                        height: 1.45,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Benefit Tag + Personal Best Marks & Stars Strip
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.lavenderBg.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE9E1FF)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isSi ? game.benefitSi : game.benefitEn,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  bestScore > 0
+                                      ? (isSi
+                                            ? 'ඔබේ ඉහළම ලකුණු: $bestScore'
+                                            : 'Best Marks: $bestScore')
+                                      : (isSi
+                                            ? 'තවම ක්‍රීඩා කර නැත — උත්සාහ කරන්න!'
+                                            : 'Ready to earn your first marks!'),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.muted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(3, (i) {
+                              final earned = i < bestStars;
+                              return Icon(
+                                earned
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 18,
+                                color: earned
+                                    ? const Color(0xFFF59E0B)
+                                    : const Color(0xFFCBD5E1),
+                              );
+                            }),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Unified CAREVORA Pill Play CTA Button
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _selectGame(game.type),
+                        icon: const Icon(LucideIcons.playCircle, size: 17),
+                        label: Text(
+                          isSi ? 'දැන් ක්‍රීඩා කරන්න' : 'Play & Earn Marks',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 13,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1307,16 +1128,16 @@ class _EmotionalWellnessGamesPageState
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE9E5F8), width: 1.2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.05),
+            color: AppColors.navy.withValues(alpha: 0.04),
             blurRadius: 16,
-            offset: const Offset(0, 6),
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -1326,13 +1147,17 @@ class _EmotionalWellnessGamesPageState
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  border: Border.all(color: const Color(0xFFE9E1FF)),
                 ),
-                child: const Text('🏆', style: TextStyle(fontSize: 18)),
+                child: const Icon(
+                  LucideIcons.trophy,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1378,12 +1203,12 @@ class _EmotionalWellnessGamesPageState
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
                       color: unlocked
-                          ? const Color(0xFFFFFBEB)
-                          : const Color(0xFFF8FAFC),
+                          ? AppColors.lavenderBg
+                          : const Color(0xFFF8F9FB),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: unlocked
-                            ? const Color(0xFFFCD34D)
+                            ? const Color(0xFFE9E1FF)
                             : const Color(0xFFE2E8F0),
                       ),
                     ),
@@ -1488,12 +1313,18 @@ class _EmotionalWellnessGamesPageState
   }
 
   // -------------------------------------------------------------
-  // 2. ACTIVE GAME CONTROLLER & WRAPPER
+  // 2. ACTIVE GAME CONTROLLER & UNIFIED EDITORIAL WRAPPER
   // -------------------------------------------------------------
   Widget _buildActiveGameView(String elderName, bool isSi) {
+    final entry = _gamesCatalog.firstWhere(
+      (g) => g.type == _activeGame,
+      orElse: () => _gamesCatalog.first,
+    );
+
+    Widget gameBody;
     switch (_activeGame) {
       case EmotionalGameType.calmBubbles:
-        return CalmBubblesHarmonyGame(
+        gameBody = CalmBubblesHarmonyGame(
           key: const ValueKey('calm_bubbles'),
           elderName: elderName,
           isSinhala: isSi,
@@ -1504,8 +1335,9 @@ class _EmotionalWellnessGamesPageState
             stars: stars,
           ),
         );
+        break;
       case EmotionalGameType.moodMatch:
-        return HappyMoodMatchGame(
+        gameBody = HappyMoodMatchGame(
           key: const ValueKey('mood_match'),
           elderName: elderName,
           isSinhala: isSi,
@@ -1516,8 +1348,9 @@ class _EmotionalWellnessGamesPageState
             stars: stars,
           ),
         );
+        break;
       case EmotionalGameType.lanternHarmony:
-        return GoldenLanternHarmonyGame(
+        gameBody = GoldenLanternHarmonyGame(
           key: const ValueKey('lantern_harmony'),
           elderName: elderName,
           isSinhala: isSi,
@@ -1528,8 +1361,9 @@ class _EmotionalWellnessGamesPageState
             stars: stars,
           ),
         );
+        break;
       case EmotionalGameType.gratitudeGarden:
-        return _GratitudeGardenGame(
+        gameBody = _GratitudeGardenGame(
           key: const ValueKey('gratitude_garden'),
           elderName: elderName,
           onBack: _backToHub,
@@ -1538,8 +1372,9 @@ class _EmotionalWellnessGamesPageState
             marks: points,
           ),
         );
+        break;
       case EmotionalGameType.wisdomMatch:
-        return _WisdomMatchGame(
+        gameBody = _WisdomMatchGame(
           key: const ValueKey('wisdom_match'),
           elderName: elderName,
           onBack: _backToHub,
@@ -1548,8 +1383,9 @@ class _EmotionalWellnessGamesPageState
             marks: points,
           ),
         );
+        break;
       case EmotionalGameType.petFriendsJoy:
-        return _PetFriendsJoyGame(
+        gameBody = _PetFriendsJoyGame(
           key: const ValueKey('pet_friends_joy'),
           elderName: elderName,
           onBack: _backToHub,
@@ -1558,9 +1394,29 @@ class _EmotionalWellnessGamesPageState
             marks: points,
           ),
         );
+        break;
       case EmotionalGameType.none:
         return const SizedBox.shrink();
     }
+
+    return WellnessEntrance(
+      key: ValueKey('active_wrapper_${entry.id}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WellnessGameHeaderBanner(
+            title: isSi ? entry.titleSi : entry.titleEn,
+            subtitle: isSi ? entry.benefitSi : entry.benefitEn,
+            imageAsset: WellnessGamesPalette.assetForGameId(entry.id),
+            badgeLabel: isSi ? entry.durationSi : entry.durationEn,
+            isSi: isSi,
+            onBack: _backToHub,
+          ),
+          const SizedBox(height: 18),
+          gameBody,
+        ],
+      ),
+    );
   }
 }
 
@@ -1587,8 +1443,10 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
   int _secondsRemaining = 900; // 15 minutes = 900 seconds
   Timer? _sessionTimer;
   int _bloomedCount = 0;
-  String _activeAffirmation = 'Choose a memory or blessing to water and blossom!';
-  String _activeAffirmationSinhala = 'ඔබ කැමති ප්‍රීතිමත් මතකයක් තෝරා මල් පිබිදෙන්න සලස්වන්න!';
+  String _activeAffirmation =
+      'Choose a memory or blessing to water and blossom!';
+  String _activeAffirmationSinhala =
+      'ඔබ කැමති ප්‍රීතිමත් මතකයක් තෝරා මල් පිබිදෙන්න සලස්වන්න!';
 
   final List<Map<String, dynamic>> _flowers = [
     {
@@ -1597,7 +1455,8 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
       'icon': LucideIcons.heart,
       'color': const Color(0xFFDB2777),
       'isBloomed': false,
-      'affirmation': 'Your family loves and cherishes your presence every single day.',
+      'affirmation':
+          'Your family loves and cherishes your presence every single day.',
       'affSinhala': 'ඔබගේ පවුල සැමවිටම ඔබට ආදරය හා ගෞරවය දක්වයි.',
     },
     {
@@ -1606,7 +1465,8 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
       'icon': LucideIcons.sun,
       'color': const Color(0xFFD97706),
       'isBloomed': false,
-      'affirmation': 'Each morning is a fresh gift of peace, health, and quiet joy.',
+      'affirmation':
+          'Each morning is a fresh gift of peace, health, and quiet joy.',
       'affSinhala': 'සෑම උදෑසනක්ම නැවුම් සාමකාමී ආශිර්වාදයකි.',
     },
     {
@@ -1633,7 +1493,8 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
       'icon': LucideIcons.smile,
       'color': const Color(0xFF0284C7),
       'isBloomed': false,
-      'affirmation': 'Your kind heart radiates warmth to everyone in your facility.',
+      'affirmation':
+          'Your kind heart radiates warmth to everyone in your facility.',
       'affSinhala': 'ඔබගේ කාරුණික හදවත සැමට සැනසීමක් ගෙන දෙයි.',
     },
     {
@@ -1642,7 +1503,8 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
       'icon': LucideIcons.trees,
       'color': const Color(0xFF16A34A),
       'isBloomed': false,
-      'affirmation': 'Nature breathes life and tranquil peace into your thoughts.',
+      'affirmation':
+          'Nature breathes life and tranquil peace into your thoughts.',
       'affSinhala': 'ගහකොළ සහ සොබාදහම මනස නිරවුල් කර සන්සුන් කරයි.',
     },
   ];
@@ -1688,9 +1550,12 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
   void _celebrateCompletion() {
     _sessionTimer?.cancel();
     final now = DateTime.now();
-    final hour = now.hour > 12 ? now.hour - 12 : (now.hour == 0 ? 12 : now.hour);
+    final hour = now.hour > 12
+        ? now.hour - 12
+        : (now.hour == 0 ? 12 : now.hour);
     final ampm = now.hour >= 12 ? 'PM' : 'AM';
-    final dateStr = '${now.day} Oct ${now.year}, ${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
+    final dateStr =
+        '${now.day} Oct ${now.year}, ${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
 
     CarePlansService.recordCompletedSession(
       songTitle: 'Gratitude Garden Blossom (සතුටු මල් උයන)',
@@ -1713,7 +1578,11 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
             const SizedBox(height: 12),
             const Text(
               '🌸 Garden in Full Bloom!',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.navy),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.navy,
+              ),
             ),
             const SizedBox(height: 6),
             const Text(
@@ -1730,7 +1599,10 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
               ),
               child: const Text(
                 '+150 Joy Points Earned! ⭐',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF831843)),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF831843),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -1742,7 +1614,9 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFDB2777),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               child: const Text('Continue (ඉදිරියට යන්න)'),
             ),
@@ -1770,7 +1644,10 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
             TextButton.icon(
               onPressed: widget.onBack,
               icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: const Text('Back to Games Hub', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text(
+                'Back to Games Hub',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -1781,11 +1658,19 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.timer, size: 16, color: Color(0xFFE11D48)),
+                  const Icon(
+                    LucideIcons.timer,
+                    size: 16,
+                    color: Color(0xFFE11D48),
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     '15-Min Timer: ${_formatTimer(_secondsRemaining)}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFBE123C)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFBE123C),
+                    ),
                   ),
                 ],
               ),
@@ -1797,8 +1682,13 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF059669),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ],
@@ -1820,7 +1710,11 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
           ),
           child: Row(
             children: [
-              const Icon(LucideIcons.sparkles, color: Color(0xFFDB2777), size: 26),
+              const Icon(
+                LucideIcons.sparkles,
+                color: Color(0xFFDB2777),
+                size: 26,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -1828,12 +1722,19 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
                   children: [
                     Text(
                       _activeAffirmationSinhala,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF831843)),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF831843),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _activeAffirmation,
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF475569),
+                      ),
                     ),
                   ],
                 ),
@@ -1873,7 +1774,10 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
                     width: bloomed ? 2 : 1,
                   ),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 8,
+                    ),
                   ],
                 ),
                 child: Column(
@@ -1897,7 +1801,10 @@ class _GratitudeGardenGameState extends State<_GratitudeGardenGame> {
                     const SizedBox(height: 4),
                     Text(
                       f['title'] as String,
-                      style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -1956,7 +1863,8 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
         'අමතක වෙයි (Get forgotten)',
         'ආපසු එන්නේ නෑ (Never return)',
       ],
-      'comfortingMessage': 'ඉතා විශිෂ්ටයි! ඔබගේ යහපත් ක්‍රියා සදාකාලික සතුටක් ගෙන දේ.',
+      'comfortingMessage':
+          'ඉතා විශිෂ්ටයි! ඔබගේ යහපත් ක්‍රියා සදාකාලික සතුටක් ගෙන දේ.',
     },
     {
       'firstHalf': 'සිනහවෙන් පිරි මුහුණක්...',
@@ -2028,7 +1936,8 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
         _score += 30;
         _feedback = item['comfortingMessage'] as String;
       } else {
-        _feedback = 'නැවත උත්සාහ කරන්න: නිවැරදි පිළිතුර — ${item['correctAnswer']}';
+        _feedback =
+            'නැවත උත්සාහ කරන්න: නිවැරදි පිළිතුර — ${item['correctAnswer']}';
       }
     });
 
@@ -2049,9 +1958,12 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
   void _finishGame() {
     _timer?.cancel();
     final now = DateTime.now();
-    final hour = now.hour > 12 ? now.hour - 12 : (now.hour == 0 ? 12 : now.hour);
+    final hour = now.hour > 12
+        ? now.hour - 12
+        : (now.hour == 0 ? 12 : now.hour);
     final ampm = now.hour >= 12 ? 'PM' : 'AM';
-    final dateStr = '${now.day} Oct ${now.year}, ${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
+    final dateStr =
+        '${now.day} Oct ${now.year}, ${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
 
     CarePlansService.recordCompletedSession(
       songTitle: 'Wisdom & Proverbs Harmony (ප්‍රස්ථා පිරුළු)',
@@ -2084,7 +1996,10 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
             TextButton.icon(
               onPressed: widget.onBack,
               icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: const Text('Back to Games Hub', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text(
+                'Back to Games Hub',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2095,16 +2010,31 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.clock, size: 16, color: Color(0xFF7C3AED)),
+                  const Icon(
+                    LucideIcons.clock,
+                    size: 16,
+                    color: Color(0xFF7C3AED),
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     '15-Min Timer: ${_formatTimer(_secondsRemaining)}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF6D28D9)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF6D28D9),
+                    ),
                   ),
                 ],
               ),
             ),
-            Text('Score: $_score ⭐', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED))),
+            Text(
+              'Score: $_score ⭐',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF7C3AED),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 20),
@@ -2117,7 +2047,10 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: AppColors.border),
             boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 12),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 12,
+              ),
             ],
           ),
           child: Column(
@@ -2128,7 +2061,11 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
               Text(
                 current['firstHalf'] as String,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.navy),
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.navy,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -2147,7 +2084,11 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
                   child: Text(
                     _feedback!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF166534),
+                    ),
                   ),
                 ),
               Column(
@@ -2165,12 +2106,18 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: Color(0xFFDDD6FE), width: 1.5),
+                            side: const BorderSide(
+                              color: Color(0xFFDDD6FE),
+                              width: 1.5,
+                            ),
                           ),
                         ),
                         child: Text(
                           opt,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -2213,9 +2160,7 @@ class _BurrowSpot {
   Map<String, dynamic>? item;
   Timer? hideTimer;
 
-  _BurrowSpot({
-    required this.id,
-  });
+  _BurrowSpot({required this.id});
 }
 
 class _FloatingSparkleEffect {
@@ -2246,8 +2191,10 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
   int _level = 1;
   int _activeThemeIndex = 0; // 0: Pets, 1: Fruits, 2: Gems
 
-  String _activeAffirmation = 'Tap the happy pets and lucky surprise gifts as they pop up to collect joy!';
-  String _activeAffirmationSinhala = 'උයනේ මතුවන සතුටු සුරතල් මිතුරන් හා රන් තෑගි ස්පර්ශ කර සිනහව හා ආදරය එකතු කරන්න!';
+  String _activeAffirmation =
+      'Tap the happy pets and lucky surprise gifts as they pop up to collect joy!';
+  String _activeAffirmationSinhala =
+      'උයනේ මතුවන සතුටු සුරතල් මිතුරන් හා රන් තෑගි ස්පර්ශ කර සිනහව හා ආදරය එකතු කරන්න!';
 
   late List<_BurrowSpot> _burrows;
   final List<_FloatingSparkleEffect> _sparkles = [];
@@ -2255,37 +2202,149 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
   final List<List<Map<String, dynamic>>> _themes = [
     // Theme 0: Fluffy Pets (සුරතල් සතුන්)
     [
-      {'emoji': '🐶', 'name': 'සතුටු පැටියා', 'en': 'Puppy Love', 'color': const Color(0xFFF59E0B), 'speech': 'Good puppy! So sweet and lovely!'},
-      {'emoji': '🐱', 'name': 'පූස් පැටියා', 'en': 'Sweet Kitten', 'color': const Color(0xFFEC4899), 'speech': 'Sweet kitty! Beautiful cat!'},
-      {'emoji': '🐰', 'name': 'සුදු හාවා', 'en': 'Gentle Bunny', 'color': const Color(0xFF38BDF8), 'speech': 'Gentle bunny! Wonderful friend!'},
-      {'emoji': '🐼', 'name': 'පැන්ඩා මිතුරා', 'en': 'Cuddly Panda', 'color': const Color(0xFF10B981), 'speech': 'Happy panda! So cute and playful!'},
-      {'emoji': '🐤', 'name': 'කහ කුරුල්ලා', 'en': 'Chirpy Bird', 'color': const Color(0xFFFACC15), 'speech': 'Chirpy bird! Sweet morning melody!'},
-      {'emoji': '🎁', 'name': 'රන් තෑග්ග', 'en': 'Lucky Gift', 'color': const Color(0xFFE11D48), 'speech': 'Lucky surprise gift! Bonus points!', 'isBonus': true},
+      {
+        'emoji': '🐶',
+        'name': 'සතුටු පැටියා',
+        'en': 'Puppy Love',
+        'color': const Color(0xFFF59E0B),
+        'speech': 'Good puppy! So sweet and lovely!',
+      },
+      {
+        'emoji': '🐱',
+        'name': 'පූස් පැටියා',
+        'en': 'Sweet Kitten',
+        'color': const Color(0xFFEC4899),
+        'speech': 'Sweet kitty! Beautiful cat!',
+      },
+      {
+        'emoji': '🐰',
+        'name': 'සුදු හාවා',
+        'en': 'Gentle Bunny',
+        'color': const Color(0xFF38BDF8),
+        'speech': 'Gentle bunny! Wonderful friend!',
+      },
+      {
+        'emoji': '🐼',
+        'name': 'පැන්ඩා මිතුරා',
+        'en': 'Cuddly Panda',
+        'color': const Color(0xFF10B981),
+        'speech': 'Happy panda! So cute and playful!',
+      },
+      {
+        'emoji': '🐤',
+        'name': 'කහ කුරුල්ලා',
+        'en': 'Chirpy Bird',
+        'color': const Color(0xFFFACC15),
+        'speech': 'Chirpy bird! Sweet morning melody!',
+      },
+      {
+        'emoji': '🎁',
+        'name': 'රන් තෑග්ග',
+        'en': 'Lucky Gift',
+        'color': const Color(0xFFE11D48),
+        'speech': 'Lucky surprise gift! Bonus points!',
+        'isBonus': true,
+      },
     ],
     // Theme 1: Sweet Garden Fruits (මිහිරි පළතුරු)
     [
-      {'emoji': '🍓', 'name': 'ස්ට්‍රෝබෙරි', 'en': 'Sweet Strawberry', 'color': const Color(0xFFE11D48), 'speech': 'Sweet strawberry! Delicious!'},
-      {'emoji': '🥭', 'name': 'ඉදුණු අඹ', 'en': 'Golden Mango', 'color': const Color(0xFFF59E0B), 'speech': 'Juicy golden mango! Fresh and sweet!'},
-      {'emoji': '🍉', 'name': 'පැණි කොමඩු', 'en': 'Crisp Melon', 'color': const Color(0xFF10B981), 'speech': 'Refreshing sweet watermelon!'},
-      {'emoji': '🍍', 'name': 'රන් අන්නාසි', 'en': 'Ripe Pineapple', 'color': const Color(0xFFFACC15), 'speech': 'Sweet golden pineapple!'},
-      {'emoji': '🍇', 'name': 'මිදි පොකුර', 'en': 'Juicy Grapes', 'color': const Color(0xFF8B5CF6), 'speech': 'Delicious juicy grapes!'},
-      {'emoji': '🌟', 'name': 'රන් තරුව', 'en': 'Magic Star', 'color': const Color(0xFFF59E0B), 'speech': 'Magic Golden Star bonus!', 'isBonus': true},
+      {
+        'emoji': '🍓',
+        'name': 'ස්ට්‍රෝබෙරි',
+        'en': 'Sweet Strawberry',
+        'color': const Color(0xFFE11D48),
+        'speech': 'Sweet strawberry! Delicious!',
+      },
+      {
+        'emoji': '🥭',
+        'name': 'ඉදුණු අඹ',
+        'en': 'Golden Mango',
+        'color': const Color(0xFFF59E0B),
+        'speech': 'Juicy golden mango! Fresh and sweet!',
+      },
+      {
+        'emoji': '🍉',
+        'name': 'පැණි කොමඩු',
+        'en': 'Crisp Melon',
+        'color': const Color(0xFF10B981),
+        'speech': 'Refreshing sweet watermelon!',
+      },
+      {
+        'emoji': '🍍',
+        'name': 'රන් අන්නාසි',
+        'en': 'Ripe Pineapple',
+        'color': const Color(0xFFFACC15),
+        'speech': 'Sweet golden pineapple!',
+      },
+      {
+        'emoji': '🍇',
+        'name': 'මිදි පොකුර',
+        'en': 'Juicy Grapes',
+        'color': const Color(0xFF8B5CF6),
+        'speech': 'Delicious juicy grapes!',
+      },
+      {
+        'emoji': '🌟',
+        'name': 'රන් තරුව',
+        'en': 'Magic Star',
+        'color': const Color(0xFFF59E0B),
+        'speech': 'Magic Golden Star bonus!',
+        'isBonus': true,
+      },
     ],
     // Theme 2: Golden Treasures (වාසනාවන්ත මැණික්)
     [
-      {'emoji': '💎', 'name': 'දිදුලන මැණික', 'en': 'Sparkle Diamond', 'color': const Color(0xFF38BDF8), 'speech': 'Sparkling diamond! Beautiful shine!'},
-      {'emoji': '🪙', 'name': 'රන් කාසිය', 'en': 'Golden Coin', 'color': const Color(0xFFF59E0B), 'speech': 'Lucky gold coin! Great blessing!'},
-      {'emoji': '👑', 'name': 'රන් ඔටුන්න', 'en': 'Royal Crown', 'color': const Color(0xFFEAB308), 'speech': 'Royal golden crown of happiness!'},
-      {'emoji': '🌈', 'name': 'සුන්දර දේදුන්න', 'en': 'Magic Rainbow', 'color': const Color(0xFF8B5CF6), 'speech': 'Peaceful magic rainbow in the sky!'},
-      {'emoji': '⭐', 'name': 'වාසනා තරුව', 'en': 'Lucky Star', 'color': const Color(0xFFFACC15), 'speech': 'Shining lucky star!'},
-      {'emoji': '🏆', 'name': 'රන් කුසලානය', 'en': 'Golden Trophy', 'color': const Color(0xFFD97706), 'speech': 'Grand Champion Trophy bonus!', 'isBonus': true},
+      {
+        'emoji': '💎',
+        'name': 'දිදුලන මැණික',
+        'en': 'Sparkle Diamond',
+        'color': const Color(0xFF38BDF8),
+        'speech': 'Sparkling diamond! Beautiful shine!',
+      },
+      {
+        'emoji': '🪙',
+        'name': 'රන් කාසිය',
+        'en': 'Golden Coin',
+        'color': const Color(0xFFF59E0B),
+        'speech': 'Lucky gold coin! Great blessing!',
+      },
+      {
+        'emoji': '👑',
+        'name': 'රන් ඔටුන්න',
+        'en': 'Royal Crown',
+        'color': const Color(0xFFEAB308),
+        'speech': 'Royal golden crown of happiness!',
+      },
+      {
+        'emoji': '🌈',
+        'name': 'සුන්දර දේදුන්න',
+        'en': 'Magic Rainbow',
+        'color': const Color(0xFF8B5CF6),
+        'speech': 'Peaceful magic rainbow in the sky!',
+      },
+      {
+        'emoji': '⭐',
+        'name': 'වාසනා තරුව',
+        'en': 'Lucky Star',
+        'color': const Color(0xFFFACC15),
+        'speech': 'Shining lucky star!',
+      },
+      {
+        'emoji': '🏆',
+        'name': 'රන් කුසලානය',
+        'en': 'Golden Trophy',
+        'color': const Color(0xFFD97706),
+        'speech': 'Grand Champion Trophy bonus!',
+        'isBonus': true,
+      },
     ],
   ];
 
   final List<Map<String, String>> _cheers = [
     {
       'si': 'ඔබගේ ආදරණීය ස්පර්ශයට සුරතලුන් අතිශයින් සතුටු වේ!',
-      'en': 'Your loving care makes all your playful pet friends jump with joy!',
+      'en':
+          'Your loving care makes all your playful pet friends jump with joy!',
     },
     {
       'si': 'සතුටින් පිරි ක්‍රීඩාවෙන් සිතට මහත් ප්‍රබෝධයක් හා ශක්තියක් ලැබේ!',
@@ -2413,11 +2472,13 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
       _activeAffirmation = c['en']!;
 
       // Add cheerful floating particle
-      _sparkles.add(_FloatingSparkleEffect(
-        text: '+$points ${item['emoji']}',
-        x: tapX,
-        y: tapY,
-      ));
+      _sparkles.add(
+        _FloatingSparkleEffect(
+          text: '+$points ${item['emoji']}',
+          x: tapX,
+          y: tapY,
+        ),
+      );
 
       // Level Progression: Level up every 8 cuddles!
       if (_cuddlesCollected % 8 == 0) {
@@ -2447,15 +2508,18 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
     _fxTicker?.cancel();
 
     final now = DateTime.now();
-    final hour = now.hour > 12 ? now.hour - 12 : (now.hour == 0 ? 12 : now.hour);
+    final hour = now.hour > 12
+        ? now.hour - 12
+        : (now.hour == 0 ? 12 : now.hour);
     final ampm = now.hour >= 12 ? 'PM' : 'AM';
-    final dateStr = '${now.day} Oct ${now.year}, ${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
+    final dateStr =
+        '${now.day} Oct ${now.year}, ${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
 
     final gameTitle = _activeThemeIndex == 1
         ? 'Sweet Garden Fruits & Joy Play (මිහිරි පළතුරු උයන)'
         : (_activeThemeIndex == 2
-            ? 'Lucky Treasures & Joy Gems (රන් තෑගි සහ මැණික්)'
-            : 'Playful Pet Friends & Joy Garden (සතුටු සුරතල් මිතුරු උයන)');
+              ? 'Lucky Treasures & Joy Gems (රන් තෑගි සහ මැණික්)'
+              : 'Playful Pet Friends & Joy Garden (සතුටු සුරතල් මිතුරු උයන)');
 
     CarePlansService.recordCompletedSession(
       songTitle: gameTitle,
@@ -2481,7 +2545,9 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                 shape: BoxShape.circle,
               ),
               child: Text(
-                _activeThemeIndex == 0 ? '🐶' : (_activeThemeIndex == 1 ? '🍓' : '💎'),
+                _activeThemeIndex == 0
+                    ? '🐶'
+                    : (_activeThemeIndex == 1 ? '🍓' : '💎'),
                 style: const TextStyle(fontSize: 48),
               ),
             ),
@@ -2489,14 +2555,24 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             Text(
               _activeThemeIndex == 1
                   ? '🎉 Garden Fruit Harvest Champion!'
-                  : (_activeThemeIndex == 2 ? '🎉 Royal Treasure Champion!' : '🎉 Pet Paradise Champion!'),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.navy),
+                  : (_activeThemeIndex == 2
+                        ? '🎉 Royal Treasure Champion!'
+                        : '🎉 Pet Paradise Champion!'),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppColors.navy,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               'ඔබ $_cuddlesCollected වරක් සහභාගී වී ලකුණු $_score ක් උපයා ගත්තා! මෙම තොරතුරු සත්කාරක වාර්තාවට (Caregiver Emotional Wellness), සත්කාර සැලැස්මට (Care Plans) සහ සමාජ විගණනයට (Social Isolation අඩු කරමින්) සාර්ථකව යොමු කරන ලදී.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppColors.body, height: 1.4),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.body,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 14),
             Container(
@@ -2509,11 +2585,19 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(LucideIcons.sparkles, size: 18, color: Color(0xFF16A34A)),
+                  const Icon(
+                    LucideIcons.sparkles,
+                    size: 18,
+                    color: Color(0xFF16A34A),
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'Level $_level Champion ⭐ (+150 Joy Points)',
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF15803D), fontSize: 13),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF15803D),
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
@@ -2527,10 +2611,18 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0284C7),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
-              child: const Text('Continue (ඉදිරියට යන්න)', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Continue (ඉදිරියට යන්න)',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -2570,7 +2662,10 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             TextButton.icon(
               onPressed: widget.onBack,
               icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: const Text('Back to Games Hub', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text(
+                'Back to Games Hub',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2581,11 +2676,19 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.clock, size: 16, color: Color(0xFF0284C7)),
+                  const Icon(
+                    LucideIcons.clock,
+                    size: 16,
+                    color: Color(0xFF0284C7),
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     '15-Min Session: ${_formatTimer(_secondsRemaining)}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0369A1),
+                    ),
                   ),
                 ],
               ),
@@ -2597,7 +2700,10 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: const Color(0xFFBAE6FD)),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 6),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.03),
+                    blurRadius: 6,
+                  ),
                 ],
               ),
               child: Row(
@@ -2606,26 +2712,41 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                   const SizedBox(width: 6),
                   Text(
                     'Lvl $_level',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0369A1),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Text('💖', style: TextStyle(fontSize: 15)),
                   const SizedBox(width: 4),
                   Text(
                     '$_cuddlesCollected ($_score pts)',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFBE185D)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFBE185D),
+                    ),
                   ),
                   if (_streak >= 2) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFF1F2),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '🔥 ${_streak}x',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFE11D48)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFE11D48),
+                        ),
                       ),
                     ),
                   ],
@@ -2639,8 +2760,13 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF059669),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ],
@@ -2660,7 +2786,11 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFBAE6FD)),
             boxShadow: [
-              BoxShadow(color: const Color(0xFF0284C7).withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3)),
+              BoxShadow(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
             ],
           ),
           child: Row(
@@ -2672,7 +2802,9 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                   shape: BoxShape.circle,
                 ),
                 child: Text(
-                  _activeThemeIndex == 0 ? '🐶' : (_activeThemeIndex == 1 ? '🍓' : '💎'),
+                  _activeThemeIndex == 0
+                      ? '🐶'
+                      : (_activeThemeIndex == 1 ? '🍓' : '💎'),
                   style: const TextStyle(fontSize: 24),
                 ),
               ),
@@ -2683,12 +2815,19 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                   children: [
                     Text(
                       _activeAffirmationSinhala,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0369A1)),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0369A1),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _activeAffirmation,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF475569),
+                      ),
                     ),
                   ],
                 ),
@@ -2700,7 +2839,11 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                 children: [
                   Text(
                     'Level Progress: ${(_cuddlesCollected % 8)}/8',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0284C7),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   ClipRRect(
@@ -2711,7 +2854,9 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                       child: LinearProgressIndicator(
                         value: progressToNextLevel,
                         backgroundColor: const Color(0xFFBAE6FD),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF0284C7),
+                        ),
                       ),
                     ),
                   ),
@@ -2727,7 +2872,11 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
           children: [
             const Text(
               'Choose Theme (තේමාව තෝරන්න): ',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.navy),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppColors.navy,
+              ),
             ),
             const SizedBox(width: 8),
             _buildThemePill(0, '🐶 Fluffy Pets (සුරතල් සතුන්)'),
@@ -2746,7 +2895,11 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             width: double.infinity,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7), Color(0xFFFEF3C7)],
+                colors: [
+                  Color(0xFFF0FDF4),
+                  Color(0xFFDCFCE7),
+                  Color(0xFFFEF3C7),
+                ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
@@ -2782,23 +2935,39 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                             ],
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFF86EFAC)),
+                              border: Border.all(
+                                color: const Color(0xFF86EFAC),
+                              ),
                               boxShadow: [
-                                BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4),
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.02),
+                                  blurRadius: 4,
+                                ),
                               ],
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: const [
-                                Icon(LucideIcons.sparkles, size: 14, color: Color(0xFF16A34A)),
+                                Icon(
+                                  LucideIcons.sparkles,
+                                  size: 14,
+                                  color: Color(0xFF16A34A),
+                                ),
                                 SizedBox(width: 6),
                                 Text(
                                   'Tap the friendly surprises as they appear! (මතුවන විට ස්පර්ශ කරන්න)',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF15803D),
+                                  ),
                                 ),
                               ],
                             ),
@@ -2826,12 +2995,13 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                           return GridView.builder(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: crossAxisCount,
-                              crossAxisSpacing: 20,
-                              mainAxisSpacing: 18,
-                              childAspectRatio: childAspectRatio,
-                            ),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  crossAxisSpacing: 20,
+                                  mainAxisSpacing: 18,
+                                  childAspectRatio: childAspectRatio,
+                                ),
                             itemCount: _burrows.length,
                             itemBuilder: (context, index) {
                               final burrow = _burrows[index];
@@ -2853,18 +3023,32 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
                       child: Opacity(
                         opacity: s.opacity.clamp(0.0, 1.0),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B),
+                              width: 1.5,
+                            ),
                             boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 3)),
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
                             ],
                           ),
                           child: Text(
                             s.text,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFD97706),
+                            ),
                           ),
                         ),
                       ),
@@ -2924,7 +3108,11 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFF0284C7) : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF0284C7) : const Color(0xFFBAE6FD)),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF0284C7)
+                : const Color(0xFFBAE6FD),
+          ),
         ),
         child: Text(
           title,
@@ -2987,10 +3175,7 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
         const SizedBox(height: 2),
         Text(
           spotTitle,
-          style: const TextStyle(
-            fontSize: 10,
-            color: Color(0xFF64748B),
-          ),
+          style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
         ),
         const SizedBox(height: 6),
         Container(
@@ -3029,7 +3214,10 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
-              border: Border.all(color: itemColor.withValues(alpha: 0.4), width: 2),
+              border: Border.all(
+                color: itemColor.withValues(alpha: 0.4),
+                width: 2,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: itemColor.withValues(alpha: 0.25),
@@ -3072,8 +3260,12 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(
               gradient: isBonus
-                  ? const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFE11D48)])
-                  : LinearGradient(colors: [itemColor, itemColor.withValues(alpha: 0.85)]),
+                  ? const LinearGradient(
+                      colors: [Color(0xFFF59E0B), Color(0xFFE11D48)],
+                    )
+                  : LinearGradient(
+                      colors: [itemColor, itemColor.withValues(alpha: 0.85)],
+                    ),
               borderRadius: BorderRadius.circular(10),
               boxShadow: [
                 BoxShadow(
@@ -3112,7 +3304,9 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
   Widget _buildBurrowPot(_BurrowSpot burrow) {
     final bool hasItem = burrow.isUp && burrow.item != null;
     final item = burrow.item;
-    final itemColor = item != null ? (item['color'] as Color? ?? const Color(0xFFF59E0B)) : const Color(0xFF86EFAC);
+    final itemColor = item != null
+        ? (item['color'] as Color? ?? const Color(0xFFF59E0B))
+        : const Color(0xFF86EFAC);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -3123,7 +3317,11 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
               final localPos = box.globalToLocal(details.globalPosition);
               _tapBurrow(burrow, localPos.dx, localPos.dy);
             } else {
-              _tapBurrow(burrow, constraints.maxWidth / 2, constraints.maxHeight / 2);
+              _tapBurrow(
+                burrow,
+                constraints.maxWidth / 2,
+                constraints.maxHeight / 2,
+              );
             }
           },
           child: AnimatedContainer(
@@ -3132,20 +3330,16 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: hasItem
-                    ? [
-                        Colors.white,
-                        itemColor.withValues(alpha: 0.12),
-                      ]
-                    : const [
-                        Color(0xFFFEFDF7),
-                        Color(0xFFF0FDF4),
-                      ],
+                    ? [Colors.white, itemColor.withValues(alpha: 0.12)]
+                    : const [Color(0xFFFEFDF7), Color(0xFFF0FDF4)],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: hasItem ? itemColor : const Color(0xFF86EFAC).withValues(alpha: 0.7),
+                color: hasItem
+                    ? itemColor
+                    : const Color(0xFF86EFAC).withValues(alpha: 0.7),
                 width: hasItem ? 2.5 : 1.5,
               ),
               boxShadow: [
@@ -3180,7 +3374,10 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
 
                   // Center Content (either active item or waiting spot)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
                     child: hasItem
                         ? _buildActiveSpot(item!, burrow.isTapped)
                         : _buildWaitingSpot(),
