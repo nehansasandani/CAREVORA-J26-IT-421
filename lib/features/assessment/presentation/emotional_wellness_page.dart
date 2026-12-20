@@ -10800,59 +10800,55 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2E1065),
-            Color(0xFF5B21B6),
-            Color(0xFF7C3AED),
-            Color(0xFF6D28D9),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFC4B5FD).withValues(alpha: 0.45),
-          width: 1.4,
+          color: const Color(0xFFE2E8F0),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF5B21B6).withValues(alpha: 0.22),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(21),
         child: Stack(
           children: [
-            Positioned(
-              right: -28,
-              top: -36,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.07),
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/elder_hero_banner_bg.jpg',
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                errorBuilder: (_, _, _) => const ColoredBox(
+                  color: AppColors.lavenderBg,
                 ),
               ),
             ),
-            Positioned(
-              right: 70,
-              bottom: -48,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF5EEAD4).withValues(alpha: 0.08),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.48, 0.78, 1.0],
+                      colors: [
+                        Colors.white.withValues(alpha: 0.90),
+                        Colors.white.withValues(alpha: 0.74),
+                        Colors.white.withValues(alpha: 0.28),
+                        Colors.white.withValues(alpha: 0.08),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -10866,13 +10862,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+                          color: Colors.white,
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.45),
+                            color: const Color(0xFFE9E1FF),
                             width: 1.8,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
+                              color: AppColors.navy.withValues(alpha: 0.08),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),
@@ -10883,8 +10880,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           radius: 26,
                           initials: initials,
                           fallbackIcon: LucideIcons.user,
-                          backgroundColor: Colors.white.withValues(alpha: 0.18),
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.lavenderBg,
+                          foregroundColor: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -10895,14 +10892,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3.5,
+                                horizontal: 11,
+                                vertical: 4.5,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(99),
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: const Color(0xFF5EEAD4).withValues(alpha: 0.45),
+                                  color: const Color(0xFFE9E1FF),
                                 ),
                               ),
                               child: Row(
@@ -10910,25 +10907,25 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                 children: [
                                   const Icon(
                                     LucideIcons.sparkles,
-                                    size: 12,
-                                    color: Color(0xFF5EEAD4),
+                                    size: 12.5,
+                                    color: AppColors.primary,
                                   ),
-                                  const SizedBox(width: 5),
+                                  const SizedBox(width: 6),
                                   Text(
                                     isSinhala
-                                        ? 'AI සුවතා මිතුරා • සජීවී පරීක්ෂාව'
-                                        : 'AI WELLNESS COMPANION',
+                                        ? 'CAREVORA • AI සුවතා මිතුරා'
+                                        : 'CAREVORA • AI WELLNESS COMPANION',
                                     style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.3,
+                                      color: AppColors.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.35,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text(
                               isSinhala
                                   ? (siName.isNotEmpty
@@ -10938,20 +10935,21 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                       ? '$honorificEnPrefix$displayNameEn, let\'s engage in emotional wellness activities now'
                                       : 'Let\'s engage in emotional wellness activities now'),
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
+                                color: AppColors.navy,
+                                fontSize: 21,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
+                                letterSpacing: -0.3,
+                                height: 1.25,
                               ),
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 4),
                             Text(
                               isSinhala
                                   ? 'ඔබගේ සිතේ ඇති දේ ආදරයෙන් බෙදාගන්න, AI මිතුරා ඔබ සමඟයි.'
                                   : 'Share what is on your mind comfortably—your AI companion is here with you.',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.90),
-                                fontSize: 12.8,
+                              style: const TextStyle(
+                                color: AppColors.body,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
