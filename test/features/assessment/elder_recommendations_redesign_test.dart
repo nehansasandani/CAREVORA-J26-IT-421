@@ -21,13 +21,13 @@ class _TestLanguageNotifier extends LanguageNotifier {
 class _TestAuthNotifier extends AuthNotifier {
   @override
   AuthState get state => const AuthState(
-        isAuthenticated: true,
-        role: UserRole.elder,
-        userName: 'Kumara Perera',
-        residentId: 1,
-        elderHomeId: 1,
-        elderHomeName: 'Serene Valley Senior Living',
-      );
+    isAuthenticated: true,
+    role: UserRole.elder,
+    userName: 'Kumara Perera',
+    residentId: 1,
+    elderHomeId: 1,
+    elderHomeName: 'Serene Valley Senior Living',
+  );
 }
 
 Widget _buildRecsApp({AppLanguage language = AppLanguage.english}) {
@@ -36,9 +36,7 @@ Widget _buildRecsApp({AppLanguage language = AppLanguage.english}) {
       authProvider.overrideWith((ref) => _TestAuthNotifier()),
       languageProvider.overrideWith((ref) => _TestLanguageNotifier(language)),
     ],
-    child: const MaterialApp(
-      home: Scaffold(body: ElderRecommendationsPage()),
-    ),
+    child: const MaterialApp(home: Scaffold(body: ElderRecommendationsPage())),
   );
 }
 
@@ -49,34 +47,45 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('ElderRecommendationsPage renders hero and empty state on desktop without overflow', (tester) async {
-    tester.view.physicalSize = const Size(1440, 1000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'ElderRecommendationsPage renders hero and empty state on desktop without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(_buildRecsApp());
-    await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpWidget(_buildRecsApp());
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text("Today's Recommendations for You"), findsOneWidget);
-    expect(find.text('CAREVORA • DAILY RECOMMENDATIONS'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Your Daily Wellness Journey'), findsOneWidget);
+      expect(find.text('CAREVORA • DAILY RECOMMENDATIONS'), findsOneWidget);
+      expect(
+        find.text('Your wellness journey starts with a check-in'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('ElderRecommendationsPage renders cleanly in Sinhala on mobile viewport', (tester) async {
-    tester.view.physicalSize = const Size(430, 932);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'ElderRecommendationsPage renders cleanly in Sinhala on mobile viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(_buildRecsApp(language: AppLanguage.sinhala));
-    await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpWidget(_buildRecsApp(language: AppLanguage.sinhala));
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('අද දවසේ ඔබේ නිර්දේශ'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('අද ඔබේ සුවතා ගමන'), findsOneWidget);
+      expect(find.text('ඔබේ සුවතා ගමන ආරම්භ කරමු'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

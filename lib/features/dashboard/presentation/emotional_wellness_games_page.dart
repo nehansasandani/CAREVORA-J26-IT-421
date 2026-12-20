@@ -961,103 +961,53 @@ class _EmotionalWellnessGamesPageState
                 ],
               ),
 
-              // Card Body
+              // Clean, Minimal Card Body (Title + Stars + Play Button)
               Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       isSi ? game.titleSi : game.titleEn,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 16.5,
                         fontWeight: FontWeight.w800,
                         color: WellnessGamesPalette.deepNavy,
                         height: 1.25,
                       ),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isSi ? game.descSi : game.descEn,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: WellnessGamesPalette.bodyText,
-                        height: 1.45,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Benefit Tag + Personal Best Marks & Stars Strip
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.lavenderBg.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE9E1FF)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isSi ? game.benefitSi : game.benefitEn,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  bestScore > 0
-                                      ? (isSi
-                                            ? 'ඔබේ ඉහළම ලකුණු: $bestScore'
-                                            : 'Best Marks: $bestScore')
-                                      : (isSi
-                                            ? 'තවම ක්‍රීඩා කර නැත — උත්සාහ කරන්න!'
-                                            : 'Ready to earn your first marks!'),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.muted,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          bestScore > 0
+                              ? (isSi ? 'ලකුණු: $bestScore' : 'Best: $bestScore')
+                              : (isSi ? 'නව ක්‍රීඩාව' : 'New Game'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.muted,
                           ),
-                          const SizedBox(width: 8),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(3, (i) {
-                              final earned = i < bestStars;
-                              return Icon(
-                                earned
-                                    ? Icons.star_rounded
-                                    : Icons.star_outline_rounded,
-                                size: 18,
-                                color: earned
-                                    ? const Color(0xFFF59E0B)
-                                    : const Color(0xFFCBD5E1),
-                              );
-                            }),
-                          ),
-                        ],
-                      ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: List.generate(3, (i) {
+                            final earned = i < bestStars;
+                            return Icon(
+                              earned
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              size: 18,
+                              color: earned
+                                  ? AppColors.primary
+                                  : const Color(0xFFCBD5E1),
+                            );
+                          }),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
 
