@@ -592,9 +592,9 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                 ],
               ),
 
-              // Editorial Book Details
+              // Clean, Uncluttered Editorial Book Details (No Summary Clutter)
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -607,7 +607,7 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 12,
                       runSpacing: 4,
@@ -657,19 +657,8 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      widget.summary,
-                      style: ReadingTypography.body(
-                        isSinhala: widget.isSinhala,
-                        fontSize: 13.8,
-                        color: ReadingRoomPalette.editorialText,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
                     if (hasGenuineProgress) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -683,7 +672,7 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                                     : 'Page ${widget.savedPageIndex! + 1} of ${widget.totalPages}'),
                             style: ReadingTypography.label(
                               isSinhala: widget.isSinhala,
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               color: widget.isCompleted
                                   ? ReadingRoomPalette.sageDark
                                   : ReadingRoomPalette.primaryDeep,
@@ -693,7 +682,7 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                             '${(progressFraction * 100).round()}%',
                             style: ReadingTypography.label(
                               isSinhala: widget.isSinhala,
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: widget.isCompleted
                                   ? ReadingRoomPalette.sageDark
@@ -717,7 +706,7 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     SanctuaryActionButton(
                       icon: LucideIcons.bookOpen,
                       label: widget.isSinhala
@@ -725,7 +714,7 @@ class _SanctuaryBookCardState extends State<SanctuaryBookCard> {
                           : 'Read Full Book',
                       expanded: true,
                       showArrow: true,
-                      minHeight: 48,
+                      minHeight: 46,
                       onTap: widget.onOpen,
                     ),
                   ],
