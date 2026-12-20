@@ -368,26 +368,13 @@ class SettingsHeroBanner extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            flex: 42,
-                            child: ColoredBox(
-                              color: SettingsEditorialPalette.crispWhite,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 58,
-                            child: Image.asset(
-                              SettingsEditorialPalette.heroAsset,
-                              fit: BoxFit.cover,
-                              alignment: Alignment.centerRight,
-                              errorBuilder: (_, _, _) => const ColoredBox(
-                                color: SettingsEditorialPalette.softLavender,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: Image.asset(
+                        SettingsEditorialPalette.heroAsset,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.35, -0.10),
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: SettingsEditorialPalette.softLavender,
+                        ),
                       ),
                     ),
                     Positioned.fill(
@@ -397,16 +384,18 @@ class SettingsHeroBanner extends StatelessWidget {
                             gradient: LinearGradient(
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
-                              stops: const [0.0, 0.39, 0.56, 0.72, 1.0],
+                              stops: const [0.0, 0.34, 0.48, 0.62, 1.0],
                               colors: [
-                                SettingsEditorialPalette.crispWhite,
-                                SettingsEditorialPalette.crispWhite,
                                 SettingsEditorialPalette.crispWhite.withValues(
-                                  alpha: 0.80,
+                                  alpha: 0.90,
                                 ),
                                 SettingsEditorialPalette.crispWhite.withValues(
-                                  alpha: 0.10,
+                                  alpha: 0.78,
                                 ),
+                                SettingsEditorialPalette.crispWhite.withValues(
+                                  alpha: 0.32,
+                                ),
+                                Colors.transparent,
                                 Colors.transparent,
                               ],
                             ),

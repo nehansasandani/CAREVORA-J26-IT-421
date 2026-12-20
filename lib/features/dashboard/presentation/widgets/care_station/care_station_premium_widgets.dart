@@ -374,26 +374,13 @@ class CareStationHeroBanner extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            flex: 42,
-                            child: ColoredBox(
-                              color: CareStationPalette.crispWhite,
-                            ),
-                          ),
-                          Expanded(
-                            flex: 58,
-                            child: Image.asset(
-                              CareStationPalette.heroAsset,
-                              fit: BoxFit.cover,
-                              alignment: Alignment.centerRight,
-                              errorBuilder: (_, _, _) => const ColoredBox(
-                                color: CareStationPalette.softLavender,
-                              ),
-                            ),
-                          ),
-                        ],
+                      child: Image.asset(
+                        CareStationPalette.heroAsset,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.25, -0.35),
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: CareStationPalette.softLavender,
+                        ),
                       ),
                     ),
                     Positioned.fill(
@@ -403,15 +390,19 @@ class CareStationHeroBanner extends StatelessWidget {
                             gradient: LinearGradient(
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
-                              stops: const [0.0, 0.39, 0.56, 0.72, 1.0],
+                              stops: const [0.0, 0.38, 0.62, 0.85, 1.0],
                               colors: [
-                                CareStationPalette.crispWhite,
-                                CareStationPalette.crispWhite,
                                 CareStationPalette.crispWhite.withValues(
-                                  alpha: 0.80,
+                                  alpha: 0.86,
                                 ),
                                 CareStationPalette.crispWhite.withValues(
-                                  alpha: 0.10,
+                                  alpha: 0.68,
+                                ),
+                                CareStationPalette.crispWhite.withValues(
+                                  alpha: 0.25,
+                                ),
+                                CareStationPalette.crispWhite.withValues(
+                                  alpha: 0.04,
                                 ),
                                 Colors.transparent,
                               ],

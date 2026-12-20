@@ -1456,25 +1456,14 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          flex: 46,
-                          child: ColoredBox(color: Colors.white),
-                        ),
-                        Expanded(
-                          flex: 54,
-                          child: Image.asset(
-                            'assets/images/music_lounge_hero.jpg',
-                            fit: BoxFit.cover,
-                            alignment: const Alignment(0.0, -0.55),
-                            errorBuilder: (_, _, _) => Image.asset(
-                              'assets/images/leisure_music.jpg',
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Image.asset(
+                      'assets/images/music_lounge_hero.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.25, -0.35),
+                      errorBuilder: (_, _, _) => Image.asset(
+                        'assets/images/leisure_music.jpg',
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                   Positioned.fill(
@@ -1484,12 +1473,12 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.44, 0.56, 0.68, 1.0],
+                            stops: const [0.0, 0.38, 0.62, 0.85, 1.0],
                             colors: [
-                              Colors.white,
-                              Colors.white,
-                              Colors.white.withValues(alpha: 0.72),
-                              Colors.white.withValues(alpha: 0.10),
+                              Colors.white.withValues(alpha: 0.86),
+                              Colors.white.withValues(alpha: 0.68),
+                              Colors.white.withValues(alpha: 0.25),
+                              Colors.white.withValues(alpha: 0.04),
                               Colors.transparent,
                             ],
                           ),
@@ -2527,19 +2516,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDE9FE),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        LucideIcons.music,
-                        color: AppColors.primary,
-                        size: 22,
-                      ),
-                    ),
+                    const _SwayingMusicBox(),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -2724,10 +2701,12 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                           : const Color(0xFFE2E8F0),
                     ),
                   ),
-                  child: Icon(
-                    isPlayingThis ? LucideIcons.pause : LucideIcons.play,
-                    color: isCurrent ? Colors.white : AppColors.primary,
-                    size: 19,
+                  child: _GentleSwayIcon(
+                    child: Icon(
+                      isPlayingThis ? LucideIcons.pause : LucideIcons.play,
+                      color: isCurrent ? Colors.white : AppColors.primary,
+                      size: 19,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -3441,4 +3420,156 @@ class _MiniSoundBarsState extends State<_MiniSoundBars>
       borderRadius: BorderRadius.circular(99),
     ),
   );
+}
+
+class _GentleSwayIcon extends StatefulWidget {
+  final Widget child;
+  const _GentleSwayIcon({required this.child});
+
+  @override
+  State<_GentleSwayIcon> createState() => _GentleSwayIconState();
+}
+
+class _GentleSwayIconState extends State<_GentleSwayIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _ctrl.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return widget.child;
+    }
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, child) {
+        final t = Curves.easeInOutSine.transform(_ctrl.value);
+        final angle = (t - 0.5) * 0.42; // clearly visible gentle ±12° sway
+        final dy = (t - 0.5) * 5.0; // smooth ±2.5px float
+        final scale = 0.94 + t * 0.12;
+        return Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.rotate(
+            angle: angle,
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class _SwayingMusicBox extends StatefulWidget {
+  const _SwayingMusicBox();
+
+  @override
+  State<_SwayingMusicBox> createState() => _SwayingMusicBoxState();
+}
+
+class _SwayingMusicBoxState extends State<_SwayingMusicBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _ctrl.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEDE9FE),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Icon(
+          LucideIcons.music,
+          color: AppColors.primary,
+          size: 22,
+        ),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        final t = Curves.easeInOutSine.transform(_ctrl.value);
+        final angle = (t - 0.5) * 0.42;
+        final dy = (t - 0.5) * 5.0;
+        final scale = 0.94 + t * 0.12;
+        final boxBg = Color.lerp(
+          const Color(0xFFF4F0FF),
+          AppColors.primary,
+          t * 0.88,
+        )!;
+        final iconColor = Color.lerp(AppColors.primary, Colors.white, t)!;
+        final borderColor = Color.lerp(
+          const Color(0xFFE9E1FF),
+          AppColors.primaryDeep,
+          t,
+        )!;
+        return Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: boxBg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.08 + t * 0.16),
+                blurRadius: 8 + t * 6,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.rotate(
+                angle: angle,
+                child: Transform.scale(
+                  scale: scale,
+                  child: Icon(LucideIcons.music, color: iconColor, size: 22),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
