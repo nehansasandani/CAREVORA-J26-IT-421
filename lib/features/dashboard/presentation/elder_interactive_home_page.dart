@@ -2860,7 +2860,6 @@ class _EditorialHeroPortal extends StatefulWidget {
 class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
     with SingleTickerProviderStateMixin {
   static const Color _logoViolet = AppColors.primary; // #6C3FC5
-  static const double _rightPanelWidth = 300.0;
 
   late final AnimationController _enterController;
   late final Animation<double> _fadeAnim;
@@ -2940,16 +2939,12 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
 
                   return Stack(
                     children: [
-                      // Right-Side Authentic Sunlit Courtyard Photography Panel
-                      if (showRightPanel)
-                        Positioned(
-                          top: 0,
-                          bottom: 0,
-                          right: 0,
-                          width: _rightPanelWidth,
+                      // Full-Bleed Authentic Sunlit Courtyard Photography Spanning Entire Banner
+                      Positioned.fill(
+                        child: IgnorePointer(
                           child: ClipRect(
                             child: AnimatedScale(
-                              scale: _isCardHovered ? 1.05 : 1.0,
+                              scale: _isCardHovered ? 1.04 : 1.0,
                               duration: const Duration(milliseconds: 450),
                               curve: Curves.easeOutCubic,
                               child: Image.asset(
@@ -2964,22 +2959,34 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                             ),
                           ),
                         ),
+                      ),
 
-                      // Crisp Architectural Hairline Vertical Divider
-                      if (showRightPanel)
-                        const Positioned(
-                          top: 0,
-                          bottom: 0,
-                          right: _rightPanelWidth,
-                          width: 1,
-                          child: ColoredBox(color: Color(0xFFF1EEF9)),
+                      // Clean Airy Left-to-Transparent Readability Veil (Crisp Text Left, Unobstructed Photo Right)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                stops: const [0.0, 0.36, 0.62, 1.0],
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.92),
+                                  Colors.white.withValues(alpha: 0.78),
+                                  Colors.white.withValues(alpha: 0.20),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
+                      ),
 
-                      // Foreground Split Content Row (No IntrinsicHeight)
+                      // Foreground Content Row (No IntrinsicHeight)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Left Pure-White Editorial Content Area
+                          // Left Editorial Greeting & Action Area
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -3120,107 +3127,101 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                             ),
                           ),
 
-                          // Right Frosted Daily Care Pulse Card Centered Over Editorial Photo
+                          // Right Frosted Daily Care Pulse Card Floating Cleanly Over Full-Bleed Photo
                           if (showRightPanel)
-                            SizedBox(
-                              width: _rightPanelWidth,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 24,
-                                  vertical: 20,
-                                ),
-                                child: Center(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 22,
-                                      vertical: 16,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(0, 20, 24, 20),
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                    vertical: 16,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.94),
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: const Color(0xFFE9E1FF),
                                     ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.94),
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(
-                                        color: const Color(0xFFE9E1FF),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.10),
+                                        blurRadius: 16,
+                                        offset: const Offset(0, 6),
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.10),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 6),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        SizedBox(
-                                          width: 78,
-                                          height: 78,
-                                          child: Stack(
-                                            alignment: Alignment.center,
-                                            children: [
-                                              TweenAnimationBuilder<double>(
-                                                tween: Tween(
-                                                  begin: 0,
-                                                  end: widget.progress,
-                                                ),
-                                                duration: const Duration(
-                                                  milliseconds: 650,
-                                                ),
-                                                curve: Curves.easeOutCubic,
-                                                builder: (context, val, _) {
-                                                  return CustomPaint(
-                                                    size: const Size(78, 78),
-                                                    painter:
-                                                        _RingProgressPainter(
-                                                      progress: val,
-                                                    ),
-                                                  );
-                                                },
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 78,
+                                        height: 78,
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            TweenAnimationBuilder<double>(
+                                              tween: Tween(
+                                                begin: 0,
+                                                end: widget.progress,
                                               ),
-                                              Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    '${widget.doneCount}/${widget.totalCount}',
-                                                    style: const TextStyle(
-                                                      fontSize: 19,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: AppColors.navy,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    widget.isSinhala
-                                                        ? 'සම්පූර්ණයි'
-                                                        : 'DONE',
-                                                    style: const TextStyle(
-                                                      fontSize: 9.5,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: AppColors.muted,
-                                                      letterSpacing: 0.4,
-                                                    ),
-                                                  ),
-                                                ],
+                                              duration: const Duration(
+                                                milliseconds: 650,
                                               ),
-                                            ],
-                                          ),
+                                              curve: Curves.easeOutCubic,
+                                              builder: (context, val, _) {
+                                                return CustomPaint(
+                                                  size: const Size(78, 78),
+                                                  painter:
+                                                      _RingProgressPainter(
+                                                    progress: val,
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                            Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  '${widget.doneCount}/${widget.totalCount}',
+                                                  style: const TextStyle(
+                                                    fontSize: 19,
+                                                    fontWeight:
+                                                        FontWeight.w700,
+                                                    color: AppColors.navy,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  widget.isSinhala
+                                                      ? 'සම්පූර්ණයි'
+                                                      : 'DONE',
+                                                  style: const TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight:
+                                                        FontWeight.w600,
+                                                    color: AppColors.muted,
+                                                    letterSpacing: 0.4,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          widget.isSinhala
-                                              ? 'දවසේ සුවතා ප්‍රගතිය'
-                                              : 'Daily Care Pulse',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.navy,
-                                          ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        widget.isSinhala
+                                            ? 'දවසේ සුවතා ප්‍රගතිය'
+                                            : 'Daily Care Pulse',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.navy,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
