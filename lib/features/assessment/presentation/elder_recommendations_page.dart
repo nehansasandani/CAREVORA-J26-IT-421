@@ -328,6 +328,7 @@ class _ElderRecommendationsPageState
     final dateStr = _formatTodayHeaderDate(now, isSinhala);
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 196),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -373,7 +374,7 @@ class _ElderRecommendationsPageState
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -427,10 +428,10 @@ class _ElderRecommendationsPageState
                               ? 'අද දවසේ ඔබේ නිර්දේශ'
                               : "Today's Recommendations for You",
                           style: const TextStyle(
-                            fontSize: 24,
+                            fontSize: 28,
                             fontWeight: FontWeight.w800,
                             color: AppColors.navy,
-                            letterSpacing: -0.35,
+                            letterSpacing: -0.4,
                           ),
                         ),
                         const SizedBox(height: 5),
