@@ -10799,6 +10799,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 196),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -10820,11 +10821,16 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           children: [
             Positioned.fill(
               child: Image.asset(
-                'assets/images/elder_hero_banner_bg.jpg',
+                'assets/images/emotional_wellness_hero.jpg',
                 fit: BoxFit.cover,
-                alignment: Alignment.center,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: AppColors.lavenderBg,
+                alignment: const Alignment(0.25, -0.30),
+                errorBuilder: (_, _, _) => Image.asset(
+                  'assets/images/elder_hero_banner_bg.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  errorBuilder: (_, _, _) => const ColoredBox(
+                    color: AppColors.lavenderBg,
+                  ),
                 ),
               ),
             ),
@@ -10835,12 +10841,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
-                      stops: const [0.0, 0.48, 0.78, 1.0],
+                      stops: const [0.0, 0.42, 0.64, 0.85, 1.0],
                       colors: [
-                        Colors.white.withValues(alpha: 0.90),
-                        Colors.white.withValues(alpha: 0.74),
+                        Colors.white.withValues(alpha: 0.92),
+                        Colors.white.withValues(alpha: 0.78),
                         Colors.white.withValues(alpha: 0.28),
-                        Colors.white.withValues(alpha: 0.08),
+                        Colors.white.withValues(alpha: 0.04),
+                        Colors.transparent,
                       ],
                     ),
                   ),
@@ -10928,29 +10935,29 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                             const SizedBox(height: 8),
                             Text(
                               isSinhala
-                                  ? (siName.isNotEmpty
-                                      ? '$siName $honorificSi, දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු'
-                                      : 'දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු')
-                                  : (displayNameEn.isNotEmpty
-                                      ? '$honorificEnPrefix$displayNameEn, let\'s engage in emotional wellness activities now'
-                                      : 'Let\'s engage in emotional wellness activities now'),
+                                  ? 'ඔබේ සිතේ සුවතාවය ගැන අපි සොයා බලමු'
+                                  : "Let's Take Care of Your Emotional Wellbeing",
                               style: const TextStyle(
                                 color: AppColors.navy,
-                                fontSize: 21,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.3,
                                 height: 1.25,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isSinhala
-                                  ? 'ඔබගේ සිතේ ඇති දේ ආදරයෙන් බෙදාගන්න, AI මිතුරා ඔබ සමඟයි.'
-                                  : 'Share what is on your mind comfortably—your AI companion is here with you.',
-                              style: const TextStyle(
-                                color: AppColors.body,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
+                            const SizedBox(height: 5),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 520),
+                              child: Text(
+                                isSinhala
+                                    ? 'ඔබට හැඟෙන ආකාරය සෙමින් අප සමඟ බෙදාගන්න. ඔබේ පහසුවෙන්, කලබල නොවී ඉදිරියට යමු.'
+                                    : 'Share how you feel at your own pace. We are here to listen and support you.',
+                                style: const TextStyle(
+                                  color: AppColors.body,
+                                  fontSize: 13.8,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.45,
+                                ),
                               ),
                             ),
                           ],
