@@ -20466,10 +20466,10 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       child: Container(
         decoration: const BoxDecoration(gradient: AppColors.pageGradient),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1220),
+              constraints: const BoxConstraints(maxWidth: 1520),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
