@@ -10823,7 +10823,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               child: Image.asset(
                 'assets/images/emotional_wellness_hero.jpg',
                 fit: BoxFit.cover,
-                alignment: const Alignment(0.35, 0.38),
+                alignment: const Alignment(0.35, -0.22),
                 errorBuilder: (_, _, _) => Image.asset(
                   'assets/images/elder_hero_banner_bg.jpg',
                   fit: BoxFit.cover,
@@ -10841,13 +10841,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
-                      stops: const [0.0, 0.36, 0.58, 0.82, 1.0],
+                      stops: const [0.0, 0.36, 0.58, 0.80, 1.0],
                       colors: [
-                        Colors.white.withValues(alpha: 0.90),
-                        Colors.white.withValues(alpha: 0.76),
-                        Colors.white.withValues(alpha: 0.38),
-                        Colors.white.withValues(alpha: 0.20),
-                        Colors.white.withValues(alpha: 0.16),
+                        Colors.white.withValues(alpha: 0.86),
+                        Colors.white.withValues(alpha: 0.68),
+                        Colors.white.withValues(alpha: 0.24),
+                        Colors.transparent,
+                        Colors.transparent,
                       ],
                     ),
                   ),

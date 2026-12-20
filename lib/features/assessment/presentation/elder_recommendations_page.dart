@@ -246,7 +246,7 @@ class _ElderRecommendationsPageState
         return ColoredBox(
           color: const Color(0xFFF8F9FB),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1520),
