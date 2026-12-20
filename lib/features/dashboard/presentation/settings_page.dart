@@ -1317,8 +1317,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         _buildInfoChip(
                           Icons.home_work_rounded,
                           facility,
-                          const Color(0xFF0F766E),
-                          const Color(0xFFECFDF5),
+                          AppColors.primary,
+                          AppColors.lavenderBg,
                         ),
                       if (_realRoomNumber != null &&
                           _realRoomNumber!.isNotEmpty)
@@ -1327,22 +1327,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           isSi
                               ? 'කාමරය $_realRoomNumber'
                               : 'Room $_realRoomNumber',
-                          const Color(0xFF4338CA),
-                          const Color(0xFFEEF2FF),
+                          AppColors.primary,
+                          AppColors.lavenderBg,
                         ),
                       if (_realAge != null)
                         _buildInfoChip(
                           Icons.cake_rounded,
                           isSi ? 'වයස $_realAge' : 'Age $_realAge',
-                          const Color(0xFF9D174D),
-                          const Color(0xFFFDF2F8),
+                          AppColors.primary,
+                          AppColors.lavenderBg,
                         ),
                       if (email.isNotEmpty)
                         _buildInfoChip(
                           Icons.mail_outline_rounded,
                           email,
-                          const Color(0xFF475569),
-                          const Color(0xFFF1F5F9),
+                          AppColors.body,
+                          const Color(0xFFF8F9FB),
                         ),
                       if (!_profileLoaded && isElder)
                         _buildInfoChip(
@@ -1360,18 +1360,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           if (isElder)
             Material(
-              color: const Color(0xFFFFF1F2),
+              color: AppColors.lavenderBg,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(13),
-                side: const BorderSide(color: Color(0xFFFDA4AF), width: 1.4),
+                borderRadius: BorderRadius.circular(999),
+                side: const BorderSide(color: Color(0xFFE9E1FF), width: 1.2),
               ),
               child: InkWell(
                 onTap: () => context.go('/dashboard/station-help'),
-                borderRadius: BorderRadius.circular(13),
-                hoverColor: const Color(0xFFFFE4E6),
+                borderRadius: BorderRadius.circular(999),
+                hoverColor: AppColors.primarySoft,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
+                    horizontal: 16,
                     vertical: 10,
                   ),
                   child: Row(
@@ -1380,15 +1380,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       const Icon(
                         Icons.support_agent_rounded,
                         size: 18,
-                        color: Color(0xFFBE123C),
+                        color: AppColors.primary,
                       ),
                       const SizedBox(width: 7),
                       Text(
                         isSi ? 'සහාය ඇමතුම්' : 'Station Help',
                         style: const TextStyle(
                           fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFBE123C),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
                         ),
                       ),
                     ],

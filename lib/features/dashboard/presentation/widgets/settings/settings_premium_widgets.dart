@@ -9,29 +9,30 @@ class SettingsEditorialPalette {
 
   static const Color primary = AppColors.primary; // #6C3FC5
   static const Color primaryDeep = AppColors.primaryDeep; // #5B2FB0
-  static const Color softLavender = Color(0xFFF4F0FF);
-  static const Color lavenderBorder = Color(0xFFE5DBFF);
+  static const Color softLavender = AppColors.lavenderBg; // #F4F0FF
+  static const Color lavenderBorder = Color(0xFFE9E1FF);
 
-  static const Color teal = Color(0xFF0D9488);
-  static const Color tealTint = Color(0xFFEDF7F5);
+  // Unified with Elder Home CAREVORA violet theme (no extra teal/peach/blue rainbow)
+  static const Color teal = AppColors.primary;
+  static const Color tealTint = AppColors.lavenderBg;
 
-  static const Color warmOffWhite = Color(0xFFFAF9F6);
+  static const Color warmOffWhite = Color(0xFFF8F9FB);
   static const Color crispWhite = Color(0xFFFFFFFF);
-  static const Color hairline = Color(0xFFE5E2DC);
-  static const Color subtleBorder = Color(0xFFD8D3CA);
+  static const Color hairline = Color(0xFFE2E8F0);
+  static const Color subtleBorder = Color(0xFFE2E8F0);
 
-  static const Color mintTint = Color(0xFFEDF7F1);
-  static const Color mintDark = Color(0xFF1E6B45);
-  static const Color softBlueTint = Color(0xFFEEF4FF);
-  static const Color softBlueDark = Color(0xFF1D4ED8);
-  static const Color peachTint = Color(0xFFFEF5EC);
-  static const Color peachDark = Color(0xFFB45309);
+  static const Color mintTint = Color(0xFFF0FDF4);
+  static const Color mintDark = Color(0xFF15803D);
+  static const Color softBlueTint = AppColors.lavenderBg;
+  static const Color softBlueDark = AppColors.primary;
+  static const Color peachTint = AppColors.lavenderBg;
+  static const Color peachDark = AppColors.primary;
   static const Color dangerTint = Color(0xFFFEF2F2);
   static const Color danger = Color(0xFFDC2626);
 
   static const Color navy = AppColors.navy; // #1A1445
-  static const Color bodyText = Color(0xFF3A384D);
-  static const Color mutedText = Color(0xFF5F5C75);
+  static const Color bodyText = AppColors.body;
+  static const Color mutedText = AppColors.muted;
 
   static const String heroAsset = 'assets/images/settings/settings_hero.jpg';
   static const String careSupportAsset =
