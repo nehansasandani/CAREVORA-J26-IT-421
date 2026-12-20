@@ -108,6 +108,54 @@ class WellnessEntrance extends StatelessWidget {
   }
 }
 
+/// Subtle, reduced-motion-safe desktop hover elevation & lift wrapper.
+class WellnessHoverCard extends StatefulWidget {
+  final Widget child;
+  final double borderRadius;
+
+  const WellnessHoverCard({
+    super.key,
+    required this.child,
+    this.borderRadius = 20,
+  });
+
+  @override
+  State<WellnessHoverCard> createState() => _WellnessHoverCardState();
+}
+
+class _WellnessHoverCardState extends State<WellnessHoverCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = WellnessGamesPalette.reduceMotion(context);
+    return MouseRegion(
+      onEnter: reduce ? null : (_) => setState(() => _hovered = true),
+      onExit: reduce ? null : (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: reduce
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -3.0 : 0.0, 0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          boxShadow: _hovered
+              ? [
+                  BoxShadow(
+                    color: WellnessGamesPalette.primary.withValues(alpha: 0.12),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ]
+              : const [],
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// Clean, uncluttered Elder-Home-matched Hero Banner for EmotionalWellnessGamesPage.
 class WellnessElderHomeHeroBanner extends StatelessWidget {
   final bool isSi;
@@ -302,26 +350,13 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
               return Stack(
                 children: [
                   Positioned.fill(
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          flex: 42,
-                          child: ColoredBox(
-                            color: WellnessGamesPalette.crispWhite,
-                          ),
-                        ),
-                        Expanded(
-                          flex: 58,
-                          child: Image.asset(
-                            WellnessGamesPalette.heroAsset,
-                            fit: BoxFit.cover,
-                            alignment: Alignment.centerRight,
-                            errorBuilder: (_, _, _) => const ColoredBox(
-                              color: WellnessGamesPalette.lavender,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Image.asset(
+                      WellnessGamesPalette.heroAsset,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      errorBuilder: (_, _, _) => const ColoredBox(
+                        color: WellnessGamesPalette.lavender,
+                      ),
                     ),
                   ),
                   Positioned.fill(
@@ -331,12 +366,13 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.42, 0.58, 0.74, 1.0],
+                            stops: const [0.0, 0.42, 0.70, 1.0],
                             colors: [
-                              WellnessGamesPalette.crispWhite,
-                              WellnessGamesPalette.crispWhite,
                               WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.85,
+                                alpha: 0.76,
+                              ),
+                              WellnessGamesPalette.crispWhite.withValues(
+                                alpha: 0.52,
                               ),
                               WellnessGamesPalette.crispWhite.withValues(
                                 alpha: 0.14,
@@ -350,8 +386,8 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 30,
-                      vertical: 28,
+                      horizontal: 28,
+                      vertical: 22,
                     ),
                     child: FractionallySizedBox(
                       widthFactor: 0.56,
