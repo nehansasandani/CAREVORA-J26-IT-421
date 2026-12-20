@@ -656,330 +656,31 @@ class _ElderInteractiveHomePageState
     final doneCount = _todayCompletedCount;
     const totalCount = 5;
     final progress = (doneCount / totalCount).clamp(0.0, 1.0);
+    final initials = displayName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0])
+        .join();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFDF8),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.045),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+    return _EditorialHeroPortal(
+      greetingTitle: greetingTitle,
+      badgeText: badgeText,
+      subtitle: subtitle,
+      periodIcon: periodIcon,
+      avatarUrl: avatarUrl,
+      initials: initials,
+      isSinhala: isSinhala,
+      isSpeakingVoice: _isSpeakingVoice,
+      doneCount: doneCount,
+      totalCount: totalCount,
+      progress: progress,
+      onListenTap: () => _speak(
+        '$greetingTitle $subtitle',
+        isSinhala: isSinhala,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
-        child: Stack(
-          children: [
-            // Bright, airy light-theme sunlit watercolor hero backdrop (zero dark overlay)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Image.asset(
-                  'assets/images/elder_hero_banner_bg.jpg',
-                  fit: BoxFit.cover,
-                  alignment: Alignment.centerRight,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final showPulseRing = constraints.maxWidth >= 700;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 24,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Clean framed elder avatar (no pulsing neon halo)
-                      Container(
-                        width: 78,
-                        height: 78,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: CarevoraAvatar(
-                          avatarUrl: avatarUrl,
-                          radius: 36,
-                          initials: displayName
-                              .trim()
-                              .split(RegExp(r'\s+'))
-                              .where((p) => p.isNotEmpty)
-                              .take(2)
-                              .map((p) => p[0])
-                              .join(),
-                          backgroundColor: const Color(0xFFF1F5F9),
-                          foregroundColor: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(width: 22),
-
-                      // Greeting & Clean Action Pills
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Understated Time Period Tag
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.92),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: const Color(0xFFE2E8F0),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    periodIcon,
-                                    size: 13.5,
-                                    color: const Color(0xFF0F766E),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    badgeText,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF334155),
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-
-                            Text(
-                              greetingTitle,
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
-                                letterSpacing: -0.4,
-                                height: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              subtitle,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF475569),
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 15),
-
-                            Wrap(
-                              spacing: 10,
-                              runSpacing: 8,
-                              children: [
-                                _buildHeroGlassButton(
-                                  icon: _isSpeakingVoice
-                                      ? LucideIcons.volumeX
-                                      : LucideIcons.volume2,
-                                  label: isSinhala
-                                      ? (_isSpeakingVoice
-                                          ? 'කියවමින් පවතී...'
-                                          : 'සවන් දෙන්න')
-                                      : (_isSpeakingVoice
-                                          ? 'Speaking...'
-                                          : 'Listen'),
-                                  accentColor: const Color(0xFF475569),
-                                  onTap: () => _speak(
-                                    '$greetingTitle $subtitle',
-                                    isSinhala: isSinhala,
-                                  ),
-                                ),
-                                _buildHeroGlassButton(
-                                  icon: LucideIcons.utensils,
-                                  label: isSinhala
-                                      ? 'අද ආහාර සටහන'
-                                      : 'Today\'s Meals',
-                                  accentColor: const Color(0xFF0F766E),
-                                  onTap: () =>
-                                      context.go('/dashboard/elder-meal'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      if (showPulseRing) ...[
-                        const SizedBox(width: 24),
-                        _buildHeroWellnessRing(
-                          doneCount: doneCount,
-                          totalCount: totalCount,
-                          progress: progress,
-                          isSinhala: isSinhala,
-                        ),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeroGlassButton({
-    required IconData icon,
-    required String label,
-    required Color accentColor,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFCBD5E1)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: accentColor),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeroWellnessRing({
-    required int doneCount,
-    required int totalCount,
-    required double progress,
-    required bool isSinhala,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFFE2E8F0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.045),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 78,
-            height: 78,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: progress),
-                  duration: const Duration(milliseconds: 650),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, val, _) {
-                    return CustomPaint(
-                      size: const Size(78, 78),
-                      painter: _RingProgressPainter(progress: val),
-                    );
-                  },
-                ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$doneCount/$totalCount',
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    Text(
-                      isSinhala ? 'සම්පූර්ණයි' : 'DONE',
-                      style: const TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isSinhala ? 'දවසේ සුවතා ප්‍රගතිය' : 'Daily Care Pulse',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF334155),
-            ),
-          ),
-        ],
-      ),
+      onMealsTap: () => context.go('/dashboard/elder-meal'),
     );
   }
 
@@ -1384,24 +1085,22 @@ class _ElderInteractiveHomePageState
     final memorySlot = _selectedMemorySlot ?? currentSlot;
 
     Widget buildEmotionalCard({required bool stretchHeight}) =>
-        _buildJourneyCard(
-          context: context,
+        _EditorialJourneyCard(
+          staggerIndex: 0,
           isSinhala: isSinhala,
           stretchHeight: stretchHeight,
           activityKey: 'emotional',
           imageAsset: 'assets/images/journey_emotional.jpg',
-          emoji: '💜',
-          badgeText: isSinhala ? 'හදවතට සමීප සුවය' : 'Calm & Care',
+          categoryTag: isSinhala ? '01 · හදවතට සමීප සුවය' : '01 · CALM & CARE',
           title: isSinhala ? 'මානසික සුවතාවය' : 'Emotional Wellness',
           subtitle: isSinhala
               ? 'ඔබගේ හැඟීම් බෙදාගෙන සිත සැහැල්ලු කරගමු'
               : 'Share your thoughts and calm your mind with AI companion',
           icon: LucideIcons.heartHandshake,
-          headerGradient: const [Color(0xFF6D28D9), Color(0xFF9333EA)],
-          accentColor: AppColors.primary,
-          softBg: AppColors.primarySoft,
           selectedSlot: emotionalSlot,
           currentSlot: currentSlot,
+          isSlotDone: (slot) => _isSlotDone('emotional', slot),
+          slotLabelBuilder: (slot) => _slotLabel(slot, isSinhala),
           onSlotChanged: (slot) {
             setState(() => _selectedEmotionalSlot = slot);
             _speak(
@@ -1443,24 +1142,23 @@ class _ElderInteractiveHomePageState
               : 'Voice-friendly calm AI companion',
         );
 
-    Widget buildMemoryCard({required bool stretchHeight}) => _buildJourneyCard(
-          context: context,
+    Widget buildMemoryCard({required bool stretchHeight}) =>
+        _EditorialJourneyCard(
+          staggerIndex: 1,
           isSinhala: isSinhala,
           stretchHeight: stretchHeight,
           activityKey: 'memory',
           imageAsset: 'assets/images/journey_memory.jpg',
-          emoji: '🧩',
-          badgeText: isSinhala ? 'මනස ප්‍රබෝධය' : 'Brain Boost',
+          categoryTag: isSinhala ? '02 · මනස ප්‍රබෝධය' : '02 · BRAIN BOOST',
           title: isSinhala ? 'මතක ශක්තිය හා ක්‍රීඩා' : 'Memory & Mind Games',
           subtitle: isSinhala
               ? 'මතකය සහ අවධානය සතුටින් වර්ධනය කරන ක්‍රීඩා'
               : 'Fun puzzles & recall challenges to keep your mind sharp',
           icon: LucideIcons.brainCircuit,
-          headerGradient: const [Color(0xFF1D4ED8), Color(0xFF0D9488)],
-          accentColor: const Color(0xFF0F766E),
-          softBg: const Color(0xFFE0F2FE),
           selectedSlot: memorySlot,
           currentSlot: currentSlot,
+          isSlotDone: (slot) => _isSlotDone('memory', slot),
+          slotLabelBuilder: (slot) => _slotLabel(slot, isSinhala),
           onSlotChanged: (slot) {
             setState(() => _selectedMemorySlot = slot);
             _speak(
@@ -1685,483 +1383,6 @@ class _ElderInteractiveHomePageState
           'Relaxed unhurried play',
         ];
     }
-  }
-
-  Widget _buildJourneyCard({
-    required BuildContext context,
-    required bool isSinhala,
-    required bool stretchHeight,
-    required String activityKey,
-    required String imageAsset,
-    required String emoji,
-    required String badgeText,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required List<Color> headerGradient,
-    required Color accentColor,
-    required Color softBg,
-    required DailyAssessmentSlot selectedSlot,
-    required DailyAssessmentSlot currentSlot,
-    required ValueChanged<DailyAssessmentSlot> onSlotChanged,
-    required String slotTitle,
-    required String slotTime,
-    required List<String> activities,
-    required String primaryButtonText,
-    required VoidCallback onPrimaryTap,
-    String? secondaryActionText,
-    VoidCallback? onSecondaryTap,
-    String? footerHintText,
-  }) {
-    final isCurrentSelectedDone = _isSlotDone(activityKey, selectedSlot);
-
-    final bodyContent = Padding(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Clean Editorial Title & Subtitle Band
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: softBg,
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(
-                    color: accentColor.withValues(alpha: 0.16),
-                  ),
-                ),
-                child: Icon(icon, color: accentColor, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF64748B),
-                        height: 1.4,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Refined Segmented Time Slot Switcher
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: DailyAssessmentSlot.values.map((slot) {
-                final selected = slot == selectedSlot;
-                final done = _isSlotDone(activityKey, slot);
-                final isNow = slot == currentSlot;
-                return Expanded(
-                  child: InkWell(
-                    onTap: () => onSlotChanged(slot),
-                    borderRadius: BorderRadius.circular(9),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: selected ? Colors.white : Colors.transparent,
-                        borderRadius: BorderRadius.circular(9),
-                        border: selected
-                            ? Border.all(color: const Color(0xFFE2E8F0))
-                            : null,
-                        boxShadow: selected
-                            ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.04),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            slot == DailyAssessmentSlot.morning
-                                ? LucideIcons.sunrise
-                                : (slot == DailyAssessmentSlot.afternoon
-                                    ? LucideIcons.sun
-                                    : LucideIcons.moon),
-                            size: 13.5,
-                            color: selected ? accentColor : const Color(0xFF64748B),
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              _slotLabel(slot, isSinhala),
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight:
-                                    selected ? FontWeight.w700 : FontWeight.w500,
-                                color: selected
-                                    ? const Color(0xFF0F172A)
-                                    : const Color(0xFF475569),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (done) ...[
-                            const SizedBox(width: 4),
-                            const Icon(
-                              LucideIcons.checkCircle2,
-                              size: 13,
-                              color: Color(0xFF15803D),
-                            ),
-                          ] else if (isNow) ...[
-                            const SizedBox(width: 4),
-                            Container(
-                              width: 5.5,
-                              height: 5.5,
-                              decoration: BoxDecoration(
-                                color: accentColor,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: KeyedSubtree(
-              key: ValueKey('${activityKey}_${selectedSlot.name}_$isSinhala'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          slotTitle,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.clock,
-                              size: 12,
-                              color: accentColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              slotTime,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ...activities.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: isCurrentSelectedDone
-                                  ? const Color(0xFFDCFCE7)
-                                  : softBg,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              LucideIcons.check,
-                              size: 12,
-                              color: isCurrentSelectedDone
-                                  ? const Color(0xFF15803D)
-                                  : accentColor,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              item,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF334155),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          if (stretchHeight) const Spacer() else const SizedBox(height: 12),
-
-          // Solid, Confident Primary CTA Button (No Neon Gradients)
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onPrimaryTap,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 13.5),
-                decoration: BoxDecoration(
-                  color: isCurrentSelectedDone
-                      ? const Color(0xFF15803D)
-                      : accentColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      primaryButtonText,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      LucideIcons.arrowRight,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-          // Equal-Height Footer Slot so both cards align cleanly
-          SizedBox(
-            height: 36,
-            child: Center(
-              child: (secondaryActionText != null && onSecondaryTap != null)
-                  ? TextButton.icon(
-                      onPressed: onSecondaryTap,
-                      icon: Icon(
-                        LucideIcons.clipboardCheck,
-                        size: 15,
-                        color: accentColor,
-                      ),
-                      label: Text(
-                        secondaryActionText,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: accentColor,
-                        ),
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.mic,
-                          size: 13.5,
-                          color: Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          footerHintText ?? '',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.0),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Crisp Edge-to-Edge Banner Photo (Zero White Fog Overlay or Emoji Clutter)
-            SizedBox(
-              height: 160,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    imageAsset,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, _, _) => Container(
-                      color: softBg,
-                      alignment: Alignment.center,
-                      child: Icon(icon, color: accentColor, size: 42),
-                    ),
-                  ),
-                  // Minimal Top-Left Category Tag (Single Clean Vector Icon, No Raw Emoji)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(icon, color: accentColor, size: 14),
-                          const SizedBox(width: 6),
-                          Text(
-                            badgeText,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // Clean Top-Right Slot Status Pill
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isCurrentSelectedDone
-                            ? const Color(0xFF15803D)
-                            : Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(8),
-                        border: isCurrentSelectedDone
-                            ? null
-                            : Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isCurrentSelectedDone
-                                ? LucideIcons.checkCircle2
-                                : LucideIcons.clock,
-                            color: isCurrentSelectedDone
-                                ? Colors.white
-                                : accentColor,
-                            size: 13,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            isCurrentSelectedDone
-                                ? (isSinhala ? 'සම්පූර්ණයි ✓' : 'Done ✓')
-                                : _slotLabel(selectedSlot, isSinhala),
-                            style: TextStyle(
-                              color: isCurrentSelectedDone
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-            if (stretchHeight) Expanded(child: bodyContent) else bodyContent,
-          ],
-        ),
-      ),
-    );
   }
 
   // =========================================================================
@@ -2595,13 +1816,15 @@ class _RingProgressPainter extends CustomPainter {
     final radius = (size.width / 2) - 5;
 
     final trackPaint = Paint()
-      ..color = const Color(0xFFF1F5F9)
+      ..color = const Color(0xFFF1EEF9)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 7.0;
     canvas.drawCircle(center, radius, trackPaint);
 
     final activePaint = Paint()
-      ..color = const Color(0xFF0F766E)
+      ..shader = const LinearGradient(
+        colors: [AppColors.primary, Color(0xFF9333EA)],
+      ).createShader(Rect.fromCircle(center: center, radius: radius))
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 7.0;
@@ -2928,6 +2151,1178 @@ class _EditorialLeisureCardState extends State<_EditorialLeisureCard>
                   ),
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Editorial, unified, smoothly animated Guided Care Journey Card matching
+/// `_EditorialLeisureCard` and the official CAREVORA violet logo palette.
+/// Intentionally avoids `LayoutBuilder` so desktop `IntrinsicHeight` stays safe.
+class _EditorialJourneyCard extends StatefulWidget {
+  final int staggerIndex;
+  final bool isSinhala;
+  final bool stretchHeight;
+  final String activityKey;
+  final String imageAsset;
+  final String categoryTag;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final DailyAssessmentSlot selectedSlot;
+  final DailyAssessmentSlot currentSlot;
+  final bool Function(DailyAssessmentSlot slot) isSlotDone;
+  final String Function(DailyAssessmentSlot slot) slotLabelBuilder;
+  final ValueChanged<DailyAssessmentSlot> onSlotChanged;
+  final String slotTitle;
+  final String slotTime;
+  final List<String> activities;
+  final String primaryButtonText;
+  final VoidCallback onPrimaryTap;
+  final String? secondaryActionText;
+  final VoidCallback? onSecondaryTap;
+  final String? footerHintText;
+
+  const _EditorialJourneyCard({
+    required this.staggerIndex,
+    required this.isSinhala,
+    required this.stretchHeight,
+    required this.activityKey,
+    required this.imageAsset,
+    required this.categoryTag,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selectedSlot,
+    required this.currentSlot,
+    required this.isSlotDone,
+    required this.slotLabelBuilder,
+    required this.onSlotChanged,
+    required this.slotTitle,
+    required this.slotTime,
+    required this.activities,
+    required this.primaryButtonText,
+    required this.onPrimaryTap,
+    this.secondaryActionText,
+    this.onSecondaryTap,
+    this.footerHintText,
+  });
+
+  @override
+  State<_EditorialJourneyCard> createState() => _EditorialJourneyCardState();
+}
+
+class _EditorialJourneyCardState extends State<_EditorialJourneyCard>
+    with SingleTickerProviderStateMixin {
+  // Unified CAREVORA Logo Palette (Identical to _EditorialLeisureCard)
+  static const Color _logoViolet = AppColors.primary; // #6C3FC5
+  static const Color _logoDeepViolet = AppColors.primaryDeep; // #5B2FB0
+  static const Color _logoOrchid = Color(0xFF9333EA);
+
+  late final AnimationController _enterController;
+  late final Animation<double> _fadeAnim;
+  late final Animation<Offset> _slideAnim;
+  Timer? _staggerTimer;
+
+  bool _isCardHovered = false;
+  bool _isBtnHovered = false;
+  bool _isBtnPressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _enterController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _enterController,
+      curve: Curves.easeOutCubic,
+    );
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.06),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _enterController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+
+    final isTestEnv =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (isTestEnv || widget.staggerIndex == 0) {
+      _enterController.forward();
+    } else {
+      _staggerTimer = Timer(
+        Duration(milliseconds: widget.staggerIndex * 95),
+        () {
+          if (mounted) _enterController.forward();
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _staggerTimer?.cancel();
+    _enterController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCurrentSelectedDone = widget.isSlotDone(widget.selectedSlot);
+
+    final bodyContent = Padding(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Editorial Eyebrow Category Tag + Compact Status Pill (Zero Image Clutter)
+          Row(
+            children: [
+              Icon(widget.icon, size: 14, color: _logoViolet),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  widget.categoryTag,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _logoViolet,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: isCurrentSelectedDone
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isCurrentSelectedDone
+                        ? const Color(0xFFA7F3D0)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isCurrentSelectedDone
+                          ? LucideIcons.checkCircle2
+                          : LucideIcons.clock,
+                      size: 12,
+                      color: isCurrentSelectedDone
+                          ? const Color(0xFF059669)
+                          : _logoViolet,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isCurrentSelectedDone
+                          ? (widget.isSinhala ? 'සම්පූර්ණයි ✓' : 'Done ✓')
+                          : widget.slotLabelBuilder(widget.selectedSlot),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isCurrentSelectedDone
+                            ? const Color(0xFF047857)
+                            : AppColors.navy,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Crisp Editorial Title & Subtitle (Clean, No Redundant Icon Box)
+          Text(
+            widget.title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+              letterSpacing: -0.25,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            widget.subtitle,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: AppColors.body,
+              height: 1.45,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 16),
+
+          // Refined Pill Segmented Time-Slot Switcher
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F1F9),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              children: DailyAssessmentSlot.values.map((slot) {
+                final selected = slot == widget.selectedSlot;
+                final done = widget.isSlotDone(slot);
+                final isNow = slot == widget.currentSlot;
+                return Expanded(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => widget.onSlotChanged(slot),
+                      borderRadius: BorderRadius.circular(999),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: selected
+                              ? [
+                                  BoxShadow(
+                                    color: _logoViolet.withValues(alpha: 0.10),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              slot == DailyAssessmentSlot.morning
+                                  ? LucideIcons.sunrise
+                                  : (slot == DailyAssessmentSlot.afternoon
+                                      ? LucideIcons.sun
+                                      : LucideIcons.moon),
+                              size: 13.5,
+                              color: selected ? _logoViolet : AppColors.muted,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                widget.slotLabelBuilder(slot),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: selected
+                                      ? AppColors.navy
+                                      : AppColors.body,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (done) ...[
+                              const SizedBox(width: 4),
+                              const Icon(
+                                LucideIcons.checkCircle2,
+                                size: 13,
+                                color: Color(0xFF059669),
+                              ),
+                            ] else if (isNow) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                width: 5.5,
+                                height: 5.5,
+                                decoration: const BoxDecoration(
+                                  color: _logoViolet,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Smooth Fade + Subtle Vertical Slide Slot Activity Transition
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.04),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              );
+            },
+            child: KeyedSubtree(
+              key: ValueKey(
+                '${widget.activityKey}_${widget.selectedSlot.name}_${widget.isSinhala}',
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.slotTitle,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.clock,
+                              size: 12,
+                              color: _logoViolet,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              widget.slotTime,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.body,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ...widget.activities.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 21,
+                            height: 21,
+                            decoration: BoxDecoration(
+                              color: isCurrentSelectedDone
+                                  ? const Color(0xFFDCFCE7)
+                                  : AppColors.lavenderBg,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              LucideIcons.check,
+                              size: 12,
+                              color: isCurrentSelectedDone
+                                  ? const Color(0xFF15803D)
+                                  : _logoViolet,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF334155),
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          if (widget.stretchHeight)
+            const Spacer()
+          else
+            const SizedBox(height: 14),
+
+          // Unified Smooth Pill CTA Button (Identical Shape, Color & Style on Both Cards)
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _isBtnHovered = true),
+            onExit: (_) => setState(() {
+              _isBtnHovered = false;
+              _isBtnPressed = false;
+            }),
+            child: GestureDetector(
+              onTapDown: (_) => setState(() => _isBtnPressed = true),
+              onTapUp: (_) => setState(() => _isBtnPressed = false),
+              onTapCancel: () => setState(() => _isBtnPressed = false),
+              onTap: widget.onPrimaryTap,
+              child: AnimatedScale(
+                scale: _isBtnPressed ? 0.985 : 1.0,
+                duration: const Duration(milliseconds: 110),
+                curve: Curves.easeOut,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  height: 46,
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 0, 10, 0),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isCurrentSelectedDone
+                          ? const [Color(0xFF059669), Color(0xFF047857)]
+                          : (_isBtnHovered
+                              ? const [_logoDeepViolet, _logoOrchid]
+                              : const [_logoViolet, _logoDeepViolet]),
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (isCurrentSelectedDone
+                                ? const Color(0xFF059669)
+                                : _logoViolet)
+                            .withValues(alpha: _isBtnHovered ? 0.34 : 0.22),
+                        blurRadius: _isBtnHovered ? 14 : 9,
+                        offset: Offset(0, _isBtnHovered ? 5 : 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.primaryButtonText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            letterSpacing: 0.15,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedSlide(
+                        offset: _isBtnHovered
+                            ? const Offset(0.14, 0)
+                            : Offset.zero,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isCurrentSelectedDone
+                                ? LucideIcons.check
+                                : LucideIcons.arrowRight,
+                            size: 14.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // Equal-Height Unified Footer Slot
+          SizedBox(
+            height: 36,
+            child: Center(
+              child: (widget.secondaryActionText != null &&
+                      widget.onSecondaryTap != null)
+                  ? TextButton.icon(
+                      onPressed: widget.onSecondaryTap,
+                      style: TextButton.styleFrom(
+                        foregroundColor: _logoViolet,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      icon: const Icon(
+                        LucideIcons.clipboardCheck,
+                        size: 15,
+                        color: _logoViolet,
+                      ),
+                      label: Text(
+                        widget.secondaryActionText!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: _logoViolet,
+                        ),
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          LucideIcons.mic,
+                          size: 13.5,
+                          color: AppColors.muted,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          widget.footerHintText ?? '',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.body,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return FadeTransition(
+      opacity: _fadeAnim,
+      child: SlideTransition(
+        position: _slideAnim,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _isCardHovered = true),
+          onExit: (_) => setState(() => _isCardHovered = false),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(
+              0,
+              _isCardHovered ? -4.0 : 0.0,
+              0,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _isCardHovered
+                    ? _logoViolet.withValues(alpha: 0.45)
+                    : AppColors.border,
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (_isCardHovered ? _logoViolet : Colors.black)
+                      .withValues(alpha: _isCardHovered ? 0.11 : 0.04),
+                  blurRadius: _isCardHovered ? 24 : 14,
+                  offset: Offset(0, _isCardHovered ? 10 : 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Unobstructed Full-Bleed Real-Life Editorial Photo with Smooth Hover Zoom
+                  SizedBox(
+                    height: 184,
+                    child: ClipRect(
+                      child: AnimatedScale(
+                        scale: _isCardHovered ? 1.05 : 1.0,
+                        duration: const Duration(milliseconds: 420),
+                        curve: Curves.easeOutCubic,
+                        child: Image.asset(
+                          widget.imageAsset,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, _, _) => Container(
+                            color: AppColors.lavenderBg,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              widget.icon,
+                              color: _logoViolet,
+                              size: 40,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0xFFF3F0FA),
+                  ),
+                  if (widget.stretchHeight)
+                    Expanded(child: bodyContent)
+                  else
+                    bodyContent,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Clean architectural split Editorial Hero Portal matching `_EditorialJourneyCard`
+/// and `_EditorialLeisureCard` with authentic 35mm garden photography, unified
+/// CAREVORA logo violet pill buttons, smooth entrance & hover animations, and
+/// zero `IntrinsicHeight` usage.
+class _EditorialHeroPortal extends StatefulWidget {
+  final String greetingTitle;
+  final String badgeText;
+  final String subtitle;
+  final IconData periodIcon;
+  final String? avatarUrl;
+  final String initials;
+  final bool isSinhala;
+  final bool isSpeakingVoice;
+  final int doneCount;
+  final int totalCount;
+  final double progress;
+  final VoidCallback onListenTap;
+  final VoidCallback onMealsTap;
+
+  const _EditorialHeroPortal({
+    required this.greetingTitle,
+    required this.badgeText,
+    required this.subtitle,
+    required this.periodIcon,
+    required this.avatarUrl,
+    required this.initials,
+    required this.isSinhala,
+    required this.isSpeakingVoice,
+    required this.doneCount,
+    required this.totalCount,
+    required this.progress,
+    required this.onListenTap,
+    required this.onMealsTap,
+  });
+
+  @override
+  State<_EditorialHeroPortal> createState() => _EditorialHeroPortalState();
+}
+
+class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
+    with SingleTickerProviderStateMixin {
+  static const Color _logoViolet = AppColors.primary; // #6C3FC5
+  static const double _rightPanelWidth = 300.0;
+
+  late final AnimationController _enterController;
+  late final Animation<double> _fadeAnim;
+  late final Animation<Offset> _slideAnim;
+
+  bool _isCardHovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _enterController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 480),
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _enterController,
+      curve: Curves.easeOutCubic,
+    );
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.04),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _enterController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    _enterController.forward();
+  }
+
+  @override
+  void dispose() {
+    _enterController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fadeAnim,
+      child: SlideTransition(
+        position: _slideAnim,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _isCardHovered = true),
+          onExit: (_) => setState(() => _isCardHovered = false),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(
+              0,
+              _isCardHovered ? -3.0 : 0.0,
+              0,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: _isCardHovered
+                    ? _logoViolet.withValues(alpha: 0.40)
+                    : AppColors.border,
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (_isCardHovered ? _logoViolet : Colors.black)
+                      .withValues(alpha: _isCardHovered ? 0.10 : 0.04),
+                  blurRadius: _isCardHovered ? 24 : 16,
+                  offset: Offset(0, _isCardHovered ? 10 : 5),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final showRightPanel = constraints.maxWidth >= 740;
+
+                  return Stack(
+                    children: [
+                      // Right-Side Authentic Sunlit Courtyard Photography Panel
+                      if (showRightPanel)
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          width: _rightPanelWidth,
+                          child: ClipRect(
+                            child: AnimatedScale(
+                              scale: _isCardHovered ? 1.05 : 1.0,
+                              duration: const Duration(milliseconds: 450),
+                              curve: Curves.easeOutCubic,
+                              child: Image.asset(
+                                'assets/images/elder_hero_banner_bg.jpg',
+                                fit: BoxFit.cover,
+                                alignment: Alignment.center,
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (_, _, _) => Container(
+                                  color: AppColors.lavenderBg,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+
+                      // Crisp Architectural Hairline Vertical Divider
+                      if (showRightPanel)
+                        const Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: _rightPanelWidth,
+                          width: 1,
+                          child: ColoredBox(color: Color(0xFFF1EEF9)),
+                        ),
+
+                      // Foreground Split Content Row (No IntrinsicHeight)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Left Pure-White Editorial Content Area
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 28,
+                                vertical: 24,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  // Framed Elder Avatar in Soft CAREVORA Lavender
+                                  Container(
+                                    width: 78,
+                                    height: 78,
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white,
+                                      border: Border.all(
+                                        color: const Color(0xFFE9E1FF),
+                                        width: 1.5,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: _logoViolet.withValues(
+                                            alpha: 0.08,
+                                          ),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: CarevoraAvatar(
+                                      avatarUrl: widget.avatarUrl,
+                                      radius: 36,
+                                      initials: widget.initials,
+                                      backgroundColor: AppColors.lavenderBg,
+                                      foregroundColor: _logoViolet,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 22),
+
+                                  // Eyebrow Pill, Greeting, Subtitle & Unified Pill Buttons
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.lavenderBg,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                            border: Border.all(
+                                              color: const Color(0xFFE9E1FF),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                widget.periodIcon,
+                                                size: 13.5,
+                                                color: _logoViolet,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                widget.badgeText,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _logoViolet,
+                                                  letterSpacing: 0.6,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 11),
+                                        Text(
+                                          widget.greetingTitle,
+                                          style: const TextStyle(
+                                            fontSize: 26,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.navy,
+                                            letterSpacing: -0.4,
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          widget.subtitle,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w400,
+                                            color: AppColors.body,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+
+                                        // Unified Identical CAREVORA Logo Violet Pill Buttons
+                                        Wrap(
+                                          spacing: 10,
+                                          runSpacing: 8,
+                                          children: [
+                                            _EditorialHeroPillButton(
+                                              icon: widget.isSpeakingVoice
+                                                  ? LucideIcons.volumeX
+                                                  : LucideIcons.volume2,
+                                              label: widget.isSinhala
+                                                  ? (widget.isSpeakingVoice
+                                                      ? 'කියවමින් පවතී...'
+                                                      : 'සවන් දෙන්න')
+                                                  : (widget.isSpeakingVoice
+                                                      ? 'Speaking...'
+                                                      : 'Listen'),
+                                              onTap: widget.onListenTap,
+                                            ),
+                                            _EditorialHeroPillButton(
+                                              icon: LucideIcons.utensils,
+                                              label: widget.isSinhala
+                                                  ? 'අද ආහාර සටහන'
+                                                  : 'Today\'s Meals',
+                                              onTap: widget.onMealsTap,
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          // Right Frosted Daily Care Pulse Card Centered Over Editorial Photo
+                          if (showRightPanel)
+                            SizedBox(
+                              width: _rightPanelWidth,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 20,
+                                ),
+                                child: Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                      vertical: 16,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.94),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: const Color(0xFFE9E1FF),
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.10),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 78,
+                                          height: 78,
+                                          child: Stack(
+                                            alignment: Alignment.center,
+                                            children: [
+                                              TweenAnimationBuilder<double>(
+                                                tween: Tween(
+                                                  begin: 0,
+                                                  end: widget.progress,
+                                                ),
+                                                duration: const Duration(
+                                                  milliseconds: 650,
+                                                ),
+                                                curve: Curves.easeOutCubic,
+                                                builder: (context, val, _) {
+                                                  return CustomPaint(
+                                                    size: const Size(78, 78),
+                                                    painter:
+                                                        _RingProgressPainter(
+                                                      progress: val,
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                              Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    '${widget.doneCount}/${widget.totalCount}',
+                                                    style: const TextStyle(
+                                                      fontSize: 19,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: AppColors.navy,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    widget.isSinhala
+                                                        ? 'සම්පූර්ණයි'
+                                                        : 'DONE',
+                                                    style: const TextStyle(
+                                                      fontSize: 9.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: AppColors.muted,
+                                                      letterSpacing: 0.4,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          widget.isSinhala
+                                              ? 'දවසේ සුවතා ප්‍රගතිය'
+                                              : 'Daily Care Pulse',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.navy,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Identical official CAREVORA logo violet pill button used for Hero actions,
+/// matching the exact color, rounded capsule shape, and hover/press feel of
+/// `_EditorialJourneyCard` and `_EditorialLeisureCard`.
+class _EditorialHeroPillButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _EditorialHeroPillButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<_EditorialHeroPillButton> createState() =>
+      _EditorialHeroPillButtonState();
+}
+
+class _EditorialHeroPillButtonState extends State<_EditorialHeroPillButton> {
+  static const Color _logoViolet = AppColors.primary; // #6C3FC5
+  static const Color _logoDeepViolet = AppColors.primaryDeep; // #5B2FB0
+  static const Color _logoOrchid = Color(0xFF9333EA);
+
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() {
+        _isHovered = false;
+        _isPressed = false;
+      }),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _isPressed ? 0.985 : 1.0,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: _isHovered
+                    ? const [_logoDeepViolet, _logoOrchid]
+                    : const [_logoViolet, _logoDeepViolet],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: [
+                BoxShadow(
+                  color: _logoViolet.withValues(
+                    alpha: _isHovered ? 0.34 : 0.22,
+                  ),
+                  blurRadius: _isHovered ? 12 : 8,
+                  offset: Offset(0, _isHovered ? 4 : 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(widget.icon, size: 15, color: Colors.white),
+                const SizedBox(width: 8),
+                Text(
+                  widget.label,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: 0.15,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
