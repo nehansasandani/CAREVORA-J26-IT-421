@@ -8,11 +8,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/services/tts_service.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../assessment/application/social_audit_service.dart';
 import '../../auth/application/auth_controller.dart';
+import 'widgets/reading_room/reading_room_palette.dart';
+import 'widgets/reading_room/reading_sanctuary_cards.dart';
+import 'widgets/reading_room/reading_sanctuary_controls.dart';
+import 'widgets/reading_room/reading_sanctuary_hero.dart';
+import 'widgets/reading_room/reading_sanctuary_newspaper.dart';
+import 'widgets/reading_room/reading_sanctuary_reader.dart';
+import 'widgets/reading_room/reading_sanctuary_riddle.dart';
 
-enum _ReadingLoungeTab { books, newspaper }
+enum _ReadingLoungeTab { books, newspaper, riddles }
 
 enum _BookGenre {
   religious,
@@ -98,12 +104,14 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   String _selectedCategoryKey = 'all';
   _ElderBook? _openBook;
   int _openPageIndex = 0;
-  double _readerFontSize = 18.0;
+  double _readerFontSize = SanctuaryFontSizeBar.mediumSize;
   Set<String> _bookmarkedIds = <String>{};
   Timer? _telemetryTimer;
 
   // Nullable fields for safe Flutter Web Hot Reload across active State instances.
   Set<String>? _completedBookIds;
+  List<String>? _recentBookIds;
+  Map<String, int>? _savedPageByBookId;
   List<_ElderBook>? _discoveredBooks;
   List<_NewspaperArticle>? _liveNewsArticles;
   TextEditingController? _discoverSearchController;
@@ -118,6 +126,9 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   String? _readingArticleId;
 
   Set<String> get _safeCompletedIds => _completedBookIds ?? const <String>{};
+  List<String> get _safeRecentBookIds => _recentBookIds ?? const <String>[];
+  Map<String, int> get _safeSavedPageByBookId =>
+      _savedPageByBookId ?? const <String, int>{};
   List<_ElderBook> get _safeDiscoveredBooks =>
       _discoveredBooks ?? const <_ElderBook>[];
   List<_NewspaperArticle> get _safeLiveNews =>
@@ -663,6 +674,17 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getStringList('carevora_bookmarked_books') ?? [];
       final completed = prefs.getStringList('carevora_completed_books') ?? [];
+      final recent = prefs.getStringList('carevora_recent_book_ids_v1') ?? [];
+      final progressRaw = prefs.getString('carevora_book_page_progress_v1');
+      final loadedProgress = <String, int>{};
+      if (progressRaw != null && progressRaw.isNotEmpty) {
+        final map = jsonDecode(progressRaw) as Map<String, dynamic>;
+        map.forEach((k, v) {
+          if (v is num) {
+            loadedProgress[k] = v.toInt();
+          }
+        });
+      }
       final discoveredJson = prefs.getString('carevora_discovered_books_v2');
       final loadedDiscovered = <_ElderBook>[];
       if (discoveredJson != null && discoveredJson.isNotEmpty) {
@@ -695,6 +717,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
         setState(() {
           _bookmarkedIds = saved.toSet();
           _completedBookIds = completed.toSet();
+          _recentBookIds = recent;
+          _savedPageByBookId = loadedProgress;
           _discoveredBooks = loadedDiscovered;
           _extraPagesSiByBookId = loadedExtraSi;
           _extraPagesEnByBookId = loadedExtraEn;
@@ -789,19 +813,6 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
         return const [Color(0xFF1D4ED8), Color(0xFF1E3A8A)];
       case _BookGenre.wellnessNature:
         return const [Color(0xFF059669), Color(0xFF0D9488)];
-    }
-  }
-
-  IconData _genreIcon(_BookGenre genre) {
-    switch (genre) {
-      case _BookGenre.religious:
-        return LucideIcons.sparkles;
-      case _BookGenre.literature:
-        return LucideIcons.bookOpenCheck;
-      case _BookGenre.politicsHistory:
-        return LucideIcons.landmark;
-      case _BookGenre.wellnessNature:
-        return LucideIcons.leaf;
     }
   }
 
@@ -934,8 +945,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
           _discoveredBooks = [...added, ..._safeDiscoveredBooks];
           _selectedCategoryKey = genre.name;
           _discoverStatusNote = isSinhala
-              ? '✨ "${_genreTitle(genre, true)}" අංශයට සම්පූර්ණ පොත්/ලිපි ${added.length} ක් එකතු කළා!'
-              : '✨ Added ${added.length} complete reads to ${_genreTitle(genre, false)}!';
+              ? '"${_genreTitle(genre, true)}" අංශයට සම්පූර්ණ පොත්/ලිපි ${added.length} ක් එකතු කළා!'
+              : 'Added ${added.length} complete reads to ${_genreTitle(genre, false)}!';
         } else {
           _discoverStatusNote = isSinhala
               ? 'අන්තර්ජාලයෙන් අමතර ලිපි ලැබුණේ නැත — පහළ වර්ගීකරණය කළ සම්පූර්ණ පොත් කියවන්න.'
@@ -1119,81 +1130,82 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     return '${monthsEn[now.month - 1]} ${now.day}, ${now.year}';
   }
 
+  Future<void> _recordBookOpened(String bookId, int pageIndex) async {
+    final updatedRecent = <String>[
+      bookId,
+      ..._safeRecentBookIds.where((id) => id != bookId),
+    ].take(6).toList();
+    final updatedProgress = Map<String, int>.from(_safeSavedPageByBookId);
+    updatedProgress[bookId] = pageIndex;
+
+    if (mounted) {
+      setState(() {
+        _recentBookIds = updatedRecent;
+        _savedPageByBookId = updatedProgress;
+      });
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('carevora_recent_book_ids_v1', updatedRecent);
+      await prefs.setString(
+        'carevora_book_page_progress_v1',
+        jsonEncode(updatedProgress),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _updateSavedBookPage(String bookId, int pageIndex) async {
+    final updatedProgress = Map<String, int>.from(_safeSavedPageByBookId);
+    updatedProgress[bookId] = pageIndex;
+    if (mounted) {
+      setState(() {
+        _openPageIndex = pageIndex;
+        _savedPageByBookId = updatedProgress;
+      });
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'carevora_book_page_progress_v1',
+        jsonEncode(updatedProgress),
+      );
+    } catch (_) {}
+  }
+
+  void _toggleRiddle(bool isSinhala) {
+    setState(() => _showRiddleAnswer = !_showRiddleAnswer);
+    if (_showRiddleAnswer) {
+      _speak(
+        isSinhala
+            ? 'නිවැරදි පිළිතුර පුවත්පත හෝ පොතයි!'
+            : 'The answer is a book or newspaper!',
+        isSinhala: isSinhala,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSinhala = ref.watch(languageProvider).isSinhala;
+    final reduceMotion = ReadingTypography.reduceMotion(context);
 
     return Scaffold(
-      backgroundColor: AppColors.page,
+      backgroundColor: ReadingRoomPalette.warmIvory,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1160),
+            constraints: const BoxConstraints(maxWidth: 1420),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeroHeader(context, isSinhala),
-                const SizedBox(height: 18),
-                if (_openBook != null)
-                  _buildBookReaderView(_openBook!, isSinhala)
-                else ...[
-                  _buildModeSwitcher(isSinhala),
-                  const SizedBox(height: 20),
-                  if (_activeTab == _ReadingLoungeTab.books)
-                    _buildBooksLibraryView(isSinhala)
-                  else
-                    _buildNewspaperView(isSinhala),
-                ],
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // =========================================================================
-  // HERO HEADER
-  // =========================================================================
-  Widget _buildHeroHeader(BuildContext context, bool isSinhala) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2E1065),
-            Color(0xFF5B21B6),
-            Color(0xFF7C3AED),
-            Color(0xFF0F766E),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4C1D95).withValues(alpha: 0.24),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 14,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Material(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  onTap: () {
+                ReadingSanctuaryHero(
+                  isSinhala: isSinhala,
+                  isBookOpen: _openBook != null,
+                  readerFontSize: _readerFontSize,
+                  isSpeaking: _isSpeaking,
+                  onBack: () {
                     _stopVoice();
                     if (_openBook != null) {
                       setState(() => _openBook = null);
@@ -1201,135 +1213,61 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
                       context.go('/dashboard/elder-home');
                     }
                   },
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.arrowLeft,
-                          color: Colors.white,
-                          size: 18,
+                  onFontSizeChanged: (size) =>
+                      setState(() => _readerFontSize = size),
+                  onStopVoice: _stopVoice,
+                ),
+                const SizedBox(height: 20),
+                AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 240),
+                  child: _openBook != null
+                      ? KeyedSubtree(
+                          key: ValueKey('reader_${_openBook!.id}'),
+                          child: _buildBookReaderView(_openBook!, isSinhala),
+                        )
+                      : Column(
+                          key: const ValueKey('sanctuary_lounge'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SanctuaryModeBar(
+                              activeIndex: _activeTab.index,
+                              isSinhala: isSinhala,
+                              onSelect: (idx) {
+                                _stopVoice();
+                                setState(() {
+                                  _activeTab = _ReadingLoungeTab.values[idx];
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 22),
+                            AnimatedSwitcher(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              child: _activeTab == _ReadingLoungeTab.books
+                                  ? KeyedSubtree(
+                                      key: const ValueKey('tab_books'),
+                                      child: _buildBooksLibraryView(isSinhala),
+                                    )
+                                  : _activeTab == _ReadingLoungeTab.newspaper
+                                      ? KeyedSubtree(
+                                          key: const ValueKey('tab_newspaper'),
+                                          child: _buildNewspaperView(isSinhala),
+                                        )
+                                      : KeyedSubtree(
+                                          key: const ValueKey('tab_riddles'),
+                                          child: _buildRiddleCornerView(
+                                            isSinhala,
+                                          ),
+                                        ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 7),
-                        Text(
-                          _openBook != null
-                              ? (isSinhala ? 'පොත් වෙත' : 'Library')
-                              : (isSinhala ? 'මුල් පිටුවට' : 'Home'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isSinhala
-                        ? '📖 සිත සනසන කියවීම් මැදිරිය'
-                        : '📖 Calm Reading & Morning Paper',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    isSinhala
-                        ? 'ආගමික, සාහිත්‍ය, දේශපාලන හා සුවතා පොත් වෙනම රාක්ක වලින් සම්පූර්ණයෙන් කියවන්න'
-                        : 'Browse organized shelves: Religious, Literature, Politics & History, and Wellness',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.90),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.30),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _fontSizeChip('A-', 16.0),
-                    _fontSizeChip('A', 18.0),
-                    _fontSizeChip('A+', 22.0),
-                  ],
-                ),
-              ),
-              if (_isSpeaking) ...[
-                const SizedBox(width: 10),
-                ElevatedButton.icon(
-                  onPressed: _stopVoice,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEF4444),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons.volumeX, size: 16),
-                  label: Text(
-                    isSinhala ? 'නවතන්න' : 'Stop',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
                 ),
               ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _fontSizeChip(String label, double size) {
-    final active = _readerFontSize == size;
-    return InkWell(
-      onTap: () => setState(() => _readerFontSize = size),
-      borderRadius: BorderRadius.circular(99),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: active ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w800,
-            color: active ? AppColors.primaryDeep : Colors.white,
+            ),
           ),
         ),
       ),
@@ -1337,102 +1275,7 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   }
 
   // =========================================================================
-  // MODE SWITCHER
-  // =========================================================================
-  Widget _buildModeSwitcher(bool isSinhala) {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildModeTabButton(
-              selected: _activeTab == _ReadingLoungeTab.books,
-              icon: LucideIcons.bookOpen,
-              label: isSinhala
-                  ? '📚 වර්ගීකරණය කළ පොත් රාක්ක'
-                  : '📚 Categorized Book Shelves',
-              onTap: () {
-                _stopVoice();
-                setState(() => _activeTab = _ReadingLoungeTab.books);
-              },
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _buildModeTabButton(
-              selected: _activeTab == _ReadingLoungeTab.newspaper,
-              icon: LucideIcons.newspaper,
-              label: isSinhala
-                  ? '📰 දවසේ පත්තරේ (Daily Paper)'
-                  : "📰 Today's Morning Newspaper",
-              onTap: () {
-                _stopVoice();
-                setState(() => _activeTab = _ReadingLoungeTab.newspaper);
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildModeTabButton({
-    required bool selected,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        decoration: BoxDecoration(
-          gradient: selected ? AppColors.primaryGradient : null,
-          color: selected ? null : Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: selected ? Colors.white : AppColors.body,
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: selected ? Colors.white : AppColors.navy,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // =========================================================================
-  // TAB 1: SEPARATED GENRE SHELVES + RECOMMENDED + FULL BOOK DISCOVERY
+  // TAB 1: READING SANCTUARY BOOK LIBRARY
   // =========================================================================
   Widget _buildBooksLibraryView(bool isSinhala) {
     final allBooks = _allAvailableBooks;
@@ -1440,7 +1283,19 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     final unreadBooks =
         allBooks.where((b) => !completedIds.contains(b.id)).toList();
 
-    // Pick 1 unread suggestion across distinct genres so recommendations stay balanced!
+    // Genuine Recently Read books (only shown when real saved history exists).
+    final recentBooks = <_ElderBook>[];
+    for (final id in _safeRecentBookIds) {
+      for (final b in allBooks) {
+        if (b.id == id && !recentBooks.any((r) => r.id == b.id)) {
+          recentBooks.add(b);
+          break;
+        }
+      }
+      if (recentBooks.length >= 3) break;
+    }
+
+    // Balanced unread suggestions across distinct genres (existing logic).
     final recommended = <_ElderBook>[];
     for (final g in _BookGenre.values) {
       final candidate = (unreadBooks.isNotEmpty ? unreadBooks : allBooks)
@@ -1452,172 +1307,57 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       }
     }
 
-    final categories = <String, String>{
-      'all': isSinhala
-          ? 'සියලුම අංශ (${allBooks.length})'
-          : 'All Shelves (${allBooks.length})',
-      _BookGenre.religious.name:
-          isSinhala ? '🪷 ආගමික පොත්' : '🪷 Religious & Dharma',
-      _BookGenre.literature.name: isSinhala
-          ? '📚 සාහිත්‍ය (කුමාරතුංග මුනිදාස)'
-          : '📚 Literature & Classics',
-      _BookGenre.politicsHistory.name: isSinhala
-          ? '🏛️ දේශපාලන හා ඉතිහාසය'
-          : '🏛️ Politics & History',
-      _BookGenre.wellnessNature.name:
-          isSinhala ? '🌿 සුවතාව හා සොබාදහම' : '🌿 Wellness & Nature',
-      'saved': isSinhala
-          ? '❤️ සුරැකි (${_bookmarkedIds.length})'
-          : '❤️ Saved (${_bookmarkedIds.length})',
-    };
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Balanced Unread Suggestions Strip
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFAF5FF), Color(0xFFF0FDF4)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+        // 1. Recently Read (ONLY when genuine reading history exists)
+        if (recentBooks.isNotEmpty) ...[
+          _buildEditorialSectionFrame(
+            icon: LucideIcons.history,
+            title: isSinhala ? 'මෑතකදී කියවූ පොත්' : 'Continue Reading',
+            subtitle: isSinhala
+                ? 'ඔබ අවසන් වරට විවෘත කළ පොත් නැවත කියවන්න'
+                : 'Pick up right where you left off',
+            isSinhala: isSinhala,
+            child: _buildCompactBookRow(
+              recentBooks,
+              isSinhala,
+              showProgressNote: true,
             ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.lilac, width: 1.5),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      LucideIcons.sparkles,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isSinhala
-                              ? '✨ අද ඔබට විශේෂයෙන් යෝජිත සම්පූර්ණ පොත්'
-                              : '✨ Suggested Complete Books for Today',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isSinhala
-                              ? 'සෑම පොතක්ම පරිච්ඡේද 6–7 කින් යුක්තව සම්පූර්ණයෙන් කියවිය හැක'
-                              : 'Each book includes full 6–7 page chapters from start to finish',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.body,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  if (constraints.maxWidth >= 860) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: recommended
-                          .map(
-                            (b) => Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  right: b == recommended.last ? 0 : 14,
-                                ),
-                                child: _buildFeaturedBookTile(b, isSinhala),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    );
-                  }
-                  return Column(
-                    children: recommended
-                        .map(
-                          (b) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _buildFeaturedBookTile(b, isSinhala),
-                          ),
-                        )
-                        .toList(),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
+          const SizedBox(height: 22),
+        ],
 
-        // 2. Genre-Separated Online Book Discovery Bar
-        _buildDiscoverFreshBooksCard(isSinhala),
-        const SizedBox(height: 20),
+        // 2. Visual Category Shelves Navigation (4 Distinct Photographic Genres)
+        _buildCategoryShowcaseSection(allBooks, isSinhala),
+        const SizedBox(height: 22),
 
-        // 3. Genre Filter Pills (No Mixing!)
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: categories.entries.map((entry) {
-            final selected = _selectedCategoryKey == entry.key;
-            return InkWell(
-              onTap: () => setState(() => _selectedCategoryKey = entry.key),
-              borderRadius: BorderRadius.circular(99),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-                decoration: BoxDecoration(
-                  color: selected ? AppColors.primary : Colors.white,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(
-                    color: selected ? AppColors.primary : AppColors.border,
-                    width: 1.4,
-                  ),
-                ),
-                child: Text(
-                  entry.value,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: selected ? Colors.white : AppColors.navy,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+        // 3. Recommended Complete Books (Existing balanced logic)
+        _buildEditorialSectionFrame(
+          icon: LucideIcons.bookMarked,
+          title: isSinhala
+              ? 'අද ඔබට විශේෂයෙන් යෝජිත සම්පූර්ණ පොත්'
+              : 'Recommended Reading for Today',
+          subtitle: isSinhala
+              ? 'සෑම පොතක්ම පරිච්ඡේද 6–7 කින් යුක්තව සම්පූර්ණයෙන් කියවිය හැක'
+              : 'Complete multi-chapter reads selected from across our library shelves',
+          isSinhala: isSinhala,
+          child: _buildCompactBookRow(recommended, isSinhala),
         ),
         const SizedBox(height: 22),
 
-        // 4. Separate Genre Shelves (Never mixed together!)
+        // 4. Online Book Discovery & Search Bar
+        _buildDiscoverFreshBooksCard(isSinhala),
+        const SizedBox(height: 26),
+
+        // 5. Separated Genre Shelves (Preserves category filtering)
         if (_selectedCategoryKey == 'saved') ...[
           _buildSingleBookGrid(
             allBooks.where((b) => _bookmarkedIds.contains(b.id)).toList(),
             isSinhala,
             emptyText: isSinhala
-                ? 'තවම පොත් කිසිවක් සුරැකි ලැයිස්තුවට එකතු කර නැත. කැමති පොතක ❤️ ඔබන්න.'
-                : 'No saved books yet. Tap the heart icon on any book you enjoy.',
+                ? 'තවම පොත් කිසිවක් සුරැකි ලැයිස්තුවට එකතු කර නැත. කැමති පොතක සුරැකුම් සලකුණ ඔබන්න.'
+                : 'No bookmarked books yet. Tap the bookmark icon on any book you enjoy.',
           ),
         ] else if (_selectedCategoryKey == 'all') ...[
           for (final genre in _BookGenre.values) ...[
@@ -1626,7 +1366,7 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
               books: allBooks.where((b) => b.genre == genre).toList(),
               isSinhala: isSinhala,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
           ],
         ] else ...[
           for (final genre in _BookGenre.values)
@@ -1641,81 +1381,346 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     );
   }
 
+  Widget _buildEditorialSectionFrame({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool isSinhala,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: ReadingRoomPalette.paperSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ReadingRoomPalette.hairline, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: ReadingRoomPalette.navy.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: ReadingRoomPalette.softLavender,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: ReadingRoomPalette.primaryDeep,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: ReadingTypography.sectionTitle(
+                        isSinhala: isSinhala,
+                        fontSize: 19.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: ReadingTypography.body(
+                        isSinhala: isSinhala,
+                        fontSize: 15,
+                        color: ReadingRoomPalette.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: ReadingRoomPalette.hairline),
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactBookRow(
+    List<_ElderBook> books,
+    bool isSinhala, {
+    bool showProgressNote = false,
+  }) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 880) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: books
+                .map(
+                  (b) => Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: b == books.last ? 0 : 14,
+                      ),
+                      child: _buildCompactBookTile(
+                        b,
+                        isSinhala,
+                        showProgressNote: showProgressNote,
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          );
+        }
+        return Column(
+          children: books
+              .map(
+                (b) => Padding(
+                  padding: EdgeInsets.only(bottom: b == books.last ? 0 : 12),
+                  child: _buildCompactBookTile(
+                    b,
+                    isSinhala,
+                    showProgressNote: showProgressNote,
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildCompactBookTile(
+    _ElderBook book,
+    bool isSinhala, {
+    bool showProgressNote = false,
+  }) {
+    final visual = ReadingCategoryVisual.forGenreKey(book.genre.name);
+    String? progressNote;
+    if (showProgressNote) {
+      final total = _getPagesForBook(book, isSinhala).length;
+      final savedPage = _safeSavedPageByBookId[book.id];
+      if (_safeCompletedIds.contains(book.id)) {
+        progressNote = isSinhala ? 'කියවා අවසන්' : 'Completed';
+      } else if (savedPage != null && total > 0) {
+        progressNote = isSinhala
+            ? 'පිටුව ${savedPage + 1} / $total'
+            : 'Page ${savedPage + 1} of $total';
+      }
+    }
+
+    return SanctuaryCompactBookTile(
+      visual: visual,
+      categoryLabel: isSinhala ? book.categorySi : book.categoryEn,
+      title: isSinhala ? book.titleSi : book.titleEn,
+      author: isSinhala ? book.authorSi : book.authorEn,
+      readTime: isSinhala ? book.readTimeSi : book.readTimeEn,
+      progressNote: progressNote,
+      isSinhala: isSinhala,
+      onTap: () => _openBookForReading(book, isSinhala),
+    );
+  }
+
+  Widget _buildCategoryShowcaseSection(
+    List<_ElderBook> allBooks,
+    bool isSinhala,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isSinhala ? 'පොත් අංශ තෝරන්න' : 'Browse by Library Shelf',
+                  style: ReadingTypography.sectionTitle(
+                    isSinhala: isSinhala,
+                    fontSize: 21,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isSinhala
+                      ? 'ඔබ කැමති විෂය අංශය තෝරා සම්පූර්ණ පොත් කියවන්න'
+                      : 'Choose a collection below or view all shelves together',
+                  style: ReadingTypography.body(
+                    isSinhala: isSinhala,
+                    fontSize: 15.5,
+                    color: ReadingRoomPalette.mutedText,
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                SanctuaryActionButton(
+                  icon: LucideIcons.library,
+                  label: isSinhala
+                      ? 'සියලුම අංශ (${allBooks.length})'
+                      : 'All Shelves (${allBooks.length})',
+                  variant: _selectedCategoryKey == 'all'
+                      ? SanctuaryButtonVariant.primary
+                      : SanctuaryButtonVariant.secondary,
+                  minHeight: 46,
+                  horizontalPadding: 16,
+                  onTap: () => setState(() => _selectedCategoryKey = 'all'),
+                ),
+                SanctuaryActionButton(
+                  icon: Icons.bookmark,
+                  label: isSinhala
+                      ? 'සුරැකි (${_bookmarkedIds.length})'
+                      : 'Bookmarked (${_bookmarkedIds.length})',
+                  variant: _selectedCategoryKey == 'saved'
+                      ? SanctuaryButtonVariant.primary
+                      : SanctuaryButtonVariant.secondary,
+                  minHeight: 46,
+                  horizontalPadding: 16,
+                  onTap: () => setState(() => _selectedCategoryKey = 'saved'),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final genres = _BookGenre.values;
+            if (constraints.maxWidth < 560) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: genres.map((genre) {
+                    final count =
+                        allBooks.where((b) => b.genre == genre).length;
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        right: genre == genres.last ? 0 : 12,
+                      ),
+                      child: SizedBox(
+                        width: 220,
+                        child: SanctuaryCategoryCard(
+                          visual: ReadingCategoryVisual.forGenreKey(genre.name),
+                          title: _genreTitle(genre, isSinhala),
+                          countLabel:
+                              isSinhala ? 'පොත් $count' : '$count books',
+                          selected: _selectedCategoryKey == genre.name,
+                          isSinhala: isSinhala,
+                          onTap: () => setState(
+                            () => _selectedCategoryKey = genre.name,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              );
+            }
+
+            final cols = constraints.maxWidth >= 980 ? 4 : 2;
+            const spacing = 14.0;
+            final cardWidth =
+                (constraints.maxWidth - spacing * (cols - 1)) / cols;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: genres.map((genre) {
+                final count = allBooks.where((b) => b.genre == genre).length;
+                return SizedBox(
+                  width: cardWidth,
+                  child: SanctuaryCategoryCard(
+                    visual: ReadingCategoryVisual.forGenreKey(genre.name),
+                    title: _genreTitle(genre, isSinhala),
+                    countLabel: isSinhala ? 'පොත් $count' : '$count books',
+                    selected: _selectedCategoryKey == genre.name,
+                    isSinhala: isSinhala,
+                    onTap: () =>
+                        setState(() => _selectedCategoryKey = genre.name),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   Widget _buildGenreShelfSection({
     required _BookGenre genre,
     required List<_ElderBook> books,
     required bool isSinhala,
   }) {
-    final gradient = _genreGradient(genre);
-    final accent = gradient.first;
     final title = _genreTitle(genre, isSinhala);
-    final emoji = _genreEmoji(genre);
-    final icon = _genreIcon(genre);
+    final visual = ReadingCategoryVisual.forGenreKey(genre.name);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: accent.withValues(alpha: 0.28),
-              width: 1.4,
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: visual.softTint,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: visual.accent.withValues(alpha: 0.4)),
+              ),
+              alignment: Alignment.center,
+              child: Icon(visual.icon, color: visual.darkAccent, size: 20),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.06),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: gradient),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '$emoji $title',
-                  style: const TextStyle(
-                    fontSize: 18.5,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.navy,
-                  ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: ReadingTypography.sectionTitle(
+                  isSinhala: isSinhala,
+                  fontSize: 21,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  isSinhala ? 'පොත් ${books.length}' : '${books.length} books',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                  ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+              decoration: BoxDecoration(
+                color: ReadingRoomPalette.crispWhite,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: ReadingRoomPalette.hairline),
+              ),
+              child: Text(
+                isSinhala ? 'පොත් ${books.length}' : '${books.length} books',
+                style: ReadingTypography.label(
+                  isSinhala: isSinhala,
+                  fontSize: 13.5,
+                  color: visual.darkAccent,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        const Divider(height: 1, thickness: 1, color: ReadingRoomPalette.hairline),
+        const SizedBox(height: 16),
         _buildSingleBookGrid(
           books,
           isSinhala,
@@ -1734,26 +1739,31 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   }) {
     if (books.isEmpty) {
       return Container(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(32),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
+          color: ReadingRoomPalette.paperSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: ReadingRoomPalette.hairline),
         ),
         alignment: Alignment.center,
         child: Text(
           emptyText,
-          style: const TextStyle(fontSize: 14.5, color: AppColors.body),
+          textAlign: TextAlign.center,
+          style: ReadingTypography.body(
+            isSinhala: isSinhala,
+            fontSize: 16.5,
+            color: ReadingRoomPalette.mutedText,
+          ),
         ),
       );
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 940
+        final cols = constraints.maxWidth >= 1040
             ? 3
-            : (constraints.maxWidth >= 600 ? 2 : 1);
-        const spacing = 16.0;
+            : (constraints.maxWidth >= 660 ? 2 : 1);
+        const spacing = 18.0;
         final tileWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
         return Wrap(
           spacing: spacing,
@@ -1776,42 +1786,35 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       (
         _BookGenre.religious,
         isSinhala ? 'බුදු දහම හා ජාතක කතා' : 'Buddhism & Jataka Tales',
-        isSinhala ? '🪷 ආගමික පොත් ගෙන්වන්න' : '🪷 More Religious',
+        isSinhala ? 'ආගමික පොත් ගෙන්වන්න' : 'More Religious',
       ),
       (
         _BookGenre.literature,
         isSinhala
             ? 'කුමාරතුංග මුනිදාස සිංහල සාහිත්‍යය'
             : 'Kumaratunga Munidasa Literature',
-        isSinhala ? '📚 සාහිත්‍ය පොත් ගෙන්වන්න' : '📚 More Literature',
+        isSinhala ? 'සාහිත්‍ය පොත් ගෙන්වන්න' : 'More Literature',
       ),
       (
         _BookGenre.politicsHistory,
         isSinhala
             ? 'ශ්‍රී ලංකාවේ දේශපාලනය හා ඉතිහාසය'
             : 'Sri Lanka Politics & History',
-        isSinhala ? '🏛️ දේශපාලන පොත් ගෙන්වන්න' : '🏛️ More Politics',
+        isSinhala ? 'දේශපාලන පොත් ගෙන්වන්න' : 'More Politics',
       ),
       (
         _BookGenre.wellnessNature,
         isSinhala ? 'සොබාදහම හා සෞඛ්‍යය' : 'Nature & Wellness',
-        isSinhala ? '🌿 සුවතා පොත් ගෙන්වන්න' : '🌿 More Wellness',
+        isSinhala ? 'සුවතා පොත් ගෙන්වන්න' : 'More Wellness',
       ),
     ];
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0D9488).withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        color: ReadingRoomPalette.paperSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ReadingRoomPalette.hairline, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1819,39 +1822,42 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCCFBF1),
-                  borderRadius: BorderRadius.circular(11),
+                  color: ReadingRoomPalette.softLavender,
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                alignment: Alignment.center,
                 child: const Icon(
                   LucideIcons.globe,
-                  size: 19,
-                  color: Color(0xFF0F766E),
+                  size: 20,
+                  color: ReadingRoomPalette.primaryDeep,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       isSinhala
-                          ? 'තවත් සම්පූර්ණ පොත් හා ලිපි ගෙන්වාගන්න (අංශය අනුව)'
-                          : 'Discover More Complete Reads by Shelf',
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                          ? 'තවත් සම්පූර්ණ පොත් හා ලිපි සොයාගන්න'
+                          : 'Discover More Complete Reads',
+                      style: ReadingTypography.sectionTitle(
+                        isSinhala: isSinhala,
+                        fontSize: 19,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       isSinhala
-                          ? 'ඔබ කැමති අංශයේ බොත්තම ඔබන්න — නැතිනම් නමක් ලියා සොයන්න'
-                          : 'Tap a shelf button below or search any topic for full multi-page reads',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.muted,
+                          ? 'ඔබ කැමති මාතෘකාවක් ලියා සොයන්න හෝ පහළ අංශයක් තෝරන්න'
+                          : 'Search any topic or choose a shelf below to bring in full multi-page reads',
+                      style: ReadingTypography.body(
+                        isSinhala: isSinhala,
+                        fontSize: 15,
+                        color: ReadingRoomPalette.mutedText,
                       ),
                     ),
                   ],
@@ -1859,52 +1865,83 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
               ),
               if (_safeLoadingBooks)
                 const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: ReadingRoomPalette.primary,
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _safeSearchController,
-                  decoration: InputDecoration(
-                    hintText: isSinhala
-                        ? 'මාතෘකාවක් ලියන්න (උදා: කුමාරතුංග මුනිදාස, සීගිරිය, ප්‍රජාතන්ත්‍රවාදය)...'
-                        : 'Search any topic (e.g. Munidasa, Democracy, Sigiriya)...',
-                    prefixIcon: const Icon(LucideIcons.search, size: 18),
-                    filled: true,
-                    fillColor: AppColors.page,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppColors.border),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackSearch = constraints.maxWidth < 540;
+              final searchField = TextField(
+                controller: _safeSearchController,
+                style: ReadingTypography.body(
+                  isSinhala: isSinhala,
+                  fontSize: 16.5,
+                ),
+                decoration: InputDecoration(
+                  hintText: isSinhala
+                      ? 'මාතෘකාවක් ලියන්න (උදා: කුමාරතුංග මුනිදාස, සීගිරිය, ප්‍රජාතන්ත්‍රවාදය)...'
+                      : 'Search any topic (e.g. Munidasa, Democracy, Sigiriya)...',
+                  hintStyle: ReadingTypography.body(
+                    isSinhala: isSinhala,
+                    fontSize: 15.5,
+                    color: ReadingRoomPalette.mutedText,
+                  ),
+                  prefixIcon: const Icon(
+                    LucideIcons.search,
+                    size: 20,
+                    color: ReadingRoomPalette.primary,
+                  ),
+                  filled: true,
+                  fillColor: ReadingRoomPalette.crispWhite,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 15,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: ReadingRoomPalette.subtleBorder,
                     ),
                   ),
-                  onSubmitted: (val) {
-                    if (val.trim().isNotEmpty) {
-                      _fetchFreshBooks(
-                        query: val.trim(),
-                        isSinhala: isSinhala,
-                        genre: _BookGenre.literature,
-                      );
-                    }
-                  },
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: ReadingRoomPalette.subtleBorder,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: ReadingRoomPalette.primary,
+                      width: 1.8,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              ElevatedButton(
-                onPressed: _safeLoadingBooks
+                onSubmitted: (val) {
+                  if (val.trim().isNotEmpty) {
+                    _fetchFreshBooks(
+                      query: val.trim(),
+                      isSinhala: isSinhala,
+                      genre: _BookGenre.literature,
+                    );
+                  }
+                },
+              );
+
+              final searchBtn = SanctuaryActionButton(
+                icon: LucideIcons.search,
+                label: isSinhala ? 'සොයන්න' : 'Search',
+                expanded: stackSearch,
+                minHeight: 50,
+                horizontalPadding: 22,
+                onTap: _safeLoadingBooks
                     ? null
                     : () {
                         final q = _safeSearchController.text.trim();
@@ -1916,45 +1953,41 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
                           genre: _BookGenre.literature,
                         );
                       },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(
-                  isSinhala ? 'සොයන්න' : 'Search',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+              );
+
+              if (stackSearch) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    searchField,
+                    const SizedBox(height: 10),
+                    searchBtn,
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: searchField),
+                  const SizedBox(width: 12),
+                  searchBtn,
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 10,
+            runSpacing: 10,
             children: genreButtons.map((item) {
-              return ActionChip(
-                backgroundColor: _genreGradient(item.$1).first.withValues(
-                  alpha: 0.09,
-                ),
-                side: BorderSide(
-                  color: _genreGradient(item.$1).first.withValues(alpha: 0.30),
-                ),
-                label: Text(
-                  item.$3,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: _genreGradient(item.$1).first,
-                  ),
-                ),
-                onPressed: _safeLoadingBooks
+              final visual = ReadingCategoryVisual.forGenreKey(item.$1.name);
+              return SanctuaryActionButton(
+                icon: visual.icon,
+                label: item.$3,
+                variant: SanctuaryButtonVariant.secondary,
+                minHeight: 44,
+                horizontalPadding: 15,
+                onTap: _safeLoadingBooks
                     ? null
                     : () => _fetchFreshBooks(
                           query: item.$2,
@@ -1965,13 +1998,36 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
             }).toList(),
           ),
           if (_discoverStatusNote != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              _discoverStatusNote!,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F766E),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: ReadingRoomPalette.softLavender,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: ReadingRoomPalette.primary.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    LucideIcons.checkCircle2,
+                    size: 18,
+                    color: ReadingRoomPalette.primaryDeep,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _discoverStatusNote!,
+                      style: ReadingTypography.body(
+                        isSinhala: isSinhala,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: ReadingRoomPalette.navy,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1980,268 +2036,39 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     );
   }
 
-  Widget _buildFeaturedBookTile(_ElderBook book, bool isSinhala) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: book.coverGradient.first.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _openBookForReading(book, isSinhala),
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 74,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: book.coverGradient,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(book.emoji, style: const TextStyle(fontSize: 28)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isSinhala ? book.categorySi : book.categoryEn,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: book.coverGradient.first,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        isSinhala ? book.titleSi : book.titleEn,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        isSinhala ? book.readTimeSi : book.readTimeEn,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildLibraryBookCard(_ElderBook book, bool isSinhala) {
     final isSaved = _bookmarkedIds.contains(book.id);
     final isCompleted = _safeCompletedIds.contains(book.id);
+    final totalPages = _getPagesForBook(book, isSinhala).length;
+    final savedPage = _safeSavedPageByBookId[book.id];
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: book.coverGradient.first.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: book.coverGradient,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(21)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(book.emoji, style: const TextStyle(fontSize: 28)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isSinhala ? book.categorySi : book.categoryEn,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white.withValues(alpha: 0.90),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isSinhala ? book.titleSi : book.titleEn,
-                        style: const TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _toggleBookmark(book.id),
-                  icon: Icon(
-                    isSaved ? Icons.favorite : Icons.favorite_border,
-                    color: isSaved ? const Color(0xFFFECDD3) : Colors.white,
-                  ),
-                  tooltip: isSinhala ? 'සුරකින්න' : 'Save book',
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.clock,
-                      size: 13,
-                      color: AppColors.muted,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      isSinhala ? book.readTimeSi : book.readTimeEn,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (isCompleted)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          isSinhala ? 'කියවා අවසන් ✓' : 'Read ✓',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF15803D),
-                          ),
-                        ),
-                      )
-                    else
-                      Text(
-                        isSinhala ? book.authorSi : book.authorEn,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  isSinhala ? book.summarySi : book.summaryEn,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: AppColors.body,
-                    height: 1.45,
-                  ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _openBookForReading(book, isSinhala),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: book.coverGradient.first,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: const Icon(LucideIcons.bookOpen, size: 16),
-                    label: Text(
-                      isSinhala ? 'සම්පූර්ණ පොත කියවන්න' : 'Read Full Book',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return SanctuaryBookCard(
+      visual: ReadingCategoryVisual.forGenreKey(book.genre.name),
+      categoryLabel: isSinhala ? book.categorySi : book.categoryEn,
+      title: isSinhala ? book.titleSi : book.titleEn,
+      author: isSinhala ? book.authorSi : book.authorEn,
+      readTime: isSinhala ? book.readTimeSi : book.readTimeEn,
+      summary: isSinhala ? book.summarySi : book.summaryEn,
+      isSaved: isSaved,
+      isCompleted: isCompleted,
+      savedPageIndex: savedPage,
+      totalPages: totalPages,
+      isSinhala: isSinhala,
+      onToggleBookmark: () => _toggleBookmark(book.id),
+      onOpen: () => _openBookForReading(book, isSinhala),
     );
   }
 
   void _openBookForReading(_ElderBook book, bool isSinhala) {
     _stopVoice();
+    final pages = _getPagesForBook(book, isSinhala);
+    final savedIdx = _safeSavedPageByBookId[book.id] ?? 0;
+    final startPage = savedIdx.clamp(0, pages.isEmpty ? 0 : pages.length - 1);
     setState(() {
       _openBook = book;
-      _openPageIndex = 0;
+      _openPageIndex = startPage;
     });
+    _recordBookOpened(book.id, startPage);
     final title = isSinhala ? book.titleSi : book.titleEn;
     _speak(
       isSinhala ? '$title පොත විවෘත කළා.' : 'Opened $title.',
@@ -2529,313 +2356,70 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     }
   }
 
+
   // =========================================================================
-  // INTERACTIVE IVORY PAPER FULL BOOK READER (WITH CHAPTER / PAGE JUMP BAR)
+  // DISTRACTION-FREE FULL BOOK READER
   // =========================================================================
   Widget _buildBookReaderView(_ElderBook book, bool isSinhala) {
     final pages = _getPagesForBook(book, isSinhala);
     final clampedIndex = _openPageIndex.clamp(0, pages.length - 1);
     final currentText = pages[clampedIndex];
     final isSaved = _bookmarkedIds.contains(book.id);
+    final isReadingThisBook = _isSpeaking && _readingArticleId == null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFDF7),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFE7DEC8), width: 1.8),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(26),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(book.emoji, style: const TextStyle(fontSize: 32)),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isSinhala ? book.titleSi : book.titleEn,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        Text(
-                          isSinhala
-                              ? '${book.authorSi} • පිටුව ${clampedIndex + 1} / ${pages.length}'
-                              : '${book.authorEn} • Page ${clampedIndex + 1} of ${pages.length}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () =>
-                          _speak(currentText, isSinhala: isSinhala),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                      icon: const Icon(LucideIcons.volume2, size: 17),
-                      label: Text(
-                        isSinhala ? 'හඬින් අසන්න' : 'Read Aloud',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: () => _toggleBookmark(book.id),
-                      icon: Icon(
-                        isSaved ? Icons.favorite : Icons.favorite_border,
-                        color: isSaved
-                            ? const Color(0xFFE11D48)
-                            : AppColors.muted,
-                        size: 26,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Quick Page / Chapter Jump Strip
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: List.generate(pages.length, (idx) {
-                  final active = idx == clampedIndex;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      onTap: () {
-                        _stopVoice();
-                        setState(() => _openPageIndex = idx);
-                      },
-                      borderRadius: BorderRadius.circular(99),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? book.coverGradient.first
-                              : const Color(0xFFF3EFE4),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          isSinhala
-                              ? 'පිටුව ${idx + 1}'
-                              : 'Page ${idx + 1}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: active ? Colors.white : AppColors.navy,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
-
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: Divider(color: Color(0xFFE7DEC8)),
-            ),
-
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 240),
-              child: Container(
-                key: ValueKey('${book.id}_$clampedIndex'),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                child: Text(
-                  currentText,
-                  style: TextStyle(
-                    fontSize: _readerFontSize,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF1E293B),
-                    height: 1.75,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: clampedIndex > 0
-                      ? () {
-                          _stopVoice();
-                          setState(() => _openPageIndex--);
-                        }
-                      : null,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons.arrowLeft, size: 17),
-                  label: Text(
-                    isSinhala ? 'පෙර පිටුව' : 'Previous',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                if (clampedIndex < pages.length - 1)
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      _stopVoice();
-                      setState(() => _openPageIndex++);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: book.coverGradient.first,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: const Icon(LucideIcons.arrowRight, size: 17),
-                    label: Text(
-                      isSinhala ? 'ඊළඟ පිටුව' : 'Next Page',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          _stopVoice();
-                          _markBookCompleted(book.id);
-                          setState(() => _openBook = null);
-                          _speak(
-                            isSinhala
-                                ? 'ඉතා විශිෂ්ටයි! ඔබ මෙම පොත කියවා අවසන් කළා.'
-                                : 'Wonderful! You finished reading this book.',
-                            isSinhala: isSinhala,
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF15803D),
-                          side: const BorderSide(
-                            color: Color(0xFF16A34A),
-                            width: 1.5,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: const Icon(LucideIcons.checkCircle2, size: 17),
-                        label: Text(
-                          isSinhala ? 'පොත් රාක්කයට' : 'Back to Shelves',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: _safeLoadingMorePages
-                            ? null
-                            : () => _loadContinuationPagesForBook(
-                                  book,
-                                  isSinhala,
-                                ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: book.coverGradient.first,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: _safeLoadingMorePages
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(LucideIcons.bookPlus, size: 17),
-                        label: Text(
-                          isSinhala
-                              ? 'මෙම පොතේම ඊළඟ පිටු කියවන්න (පිටුව ${pages.length + 1}...) →'
-                              : 'Read Next Pages of This Book (Page ${pages.length + 1}...) →',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return SanctuaryBookReader(
+      visual: ReadingCategoryVisual.forGenreKey(book.genre.name),
+      bookId: book.id,
+      title: isSinhala ? book.titleSi : book.titleEn,
+      author: isSinhala ? book.authorSi : book.authorEn,
+      pages: pages,
+      currentPageIndex: clampedIndex,
+      readerFontSize: _readerFontSize,
+      isSaved: isSaved,
+      isSpeakingThisBook: isReadingThisBook,
+      isLoadingMorePages: _safeLoadingMorePages,
+      isSinhala: isSinhala,
+      onFontSizeChanged: (size) => setState(() => _readerFontSize = size),
+      onToggleBookmark: () => _toggleBookmark(book.id),
+      onReadAloud: () => _speak(currentText, isSinhala: isSinhala),
+      onStopVoice: _stopVoice,
+      onSelectPage: (idx) {
+        _stopVoice();
+        _updateSavedBookPage(book.id, idx);
+      },
+      onPreviousPage: () {
+        if (clampedIndex > 0) {
+          _stopVoice();
+          _updateSavedBookPage(book.id, clampedIndex - 1);
+        }
+      },
+      onNextPage: () {
+        if (clampedIndex < pages.length - 1) {
+          _stopVoice();
+          _updateSavedBookPage(book.id, clampedIndex + 1);
+        }
+      },
+      onFinishBook: () {
+        _stopVoice();
+        _markBookCompleted(book.id);
+        setState(() => _openBook = null);
+        _speak(
+          isSinhala
+              ? 'ඉතා විශිෂ්ටයි! ඔබ මෙම පොත කියවා අවසන් කළා.'
+              : 'Wonderful! You finished reading this book.',
+          isSinhala: isSinhala,
+        );
+      },
+      onLoadMorePages: () => _loadContinuationPagesForBook(book, isSinhala),
+      onReturnToLibrary: () {
+        _stopVoice();
+        setState(() => _openBook = null);
+      },
     );
   }
 
   // =========================================================================
-  // TAB 2: TODAY'S MORNING NEWSPAPER (දවසේ පත්තරේ)
+  // TAB 2: TODAY'S MORNING NEWSPAPER
   // =========================================================================
   Widget _buildNewspaperView(bool isSinhala) {
     final dateText = _formatTodayDate(isSinhala);
@@ -2848,365 +2432,70 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     const leadBodyEn =
         'Recent elder-care studies highlight that gentle morning chats, reading uplifting stories, and light music significantly boost emotional peace and daily clarity.\n\nSpending ten calm minutes reading each morning keeps memory pathways lively and bright.';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFFCF5),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFD6CBB5), width: 1.6),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+    final items = [..._safeLiveNews, ..._newspaperArticles]
+        .map(
+          (a) => SanctuaryNewsItem(
+            id: a.id,
+            section: isSinhala ? a.sectionSi : a.sectionEn,
+            headline: isSinhala ? a.headlineSi : a.headlineEn,
+            body: isSinhala ? a.bodySi : a.bodyEn,
+            icon: a.icon,
           ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '📅 $dateText',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.body,
-                    ),
-                  ),
-                  Text(
-                    isSinhala
-                        ? '🌤️ ප්‍රසන්න උදෑසනක් • 27°C'
-                        : '🌤️ Pleasant Morning • 27°C',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFD97706),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: _safeLoadingNews
-                    ? null
-                    : () => _fetchLiveNewspaperStories(isSinhala),
-                icon: _safeLoadingNews
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(
-                  isSinhala
-                      ? '🔄 අද නවතම විශේෂාංග පුවත් ගෙන්වන්න'
-                      : '🔄 Refresh Today\'s Live Edition',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Divider(color: Color(0xFF1E1B4B), thickness: 2),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  isSinhala
-                      ? 'සුවබර දවස • දිනපතා පුවත්පත'
-                      : 'CAREVORA DAILY • MORNING GAZETTE',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.navy,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              const Divider(color: Color(0xFFD6CBB5), thickness: 1.2),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFE7DEC8)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primarySoft,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            isSinhala ? 'ප්‍රධාන පුවත' : 'LEAD STORY',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primaryDeep,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: () => _speak(
-                            isSinhala
-                                ? '$leadHeadlineSi. $leadBodySi'
-                                : '$leadHeadlineEn. $leadBodyEn',
-                            isSinhala: isSinhala,
-                            articleId: 'lead',
-                          ),
-                          icon: Icon(
-                            _readingArticleId == 'lead'
-                                ? LucideIcons.volumeX
-                                : LucideIcons.volume2,
-                            size: 16,
-                          ),
-                          label: Text(
-                            isSinhala ? 'පුවත අසන්න' : 'Listen',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      isSinhala ? leadHeadlineSi : leadHeadlineEn,
-                      style: TextStyle(
-                        fontSize: _readerFontSize + 3,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.navy,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      isSinhala ? leadBodySi : leadBodyEn,
-                      style: TextStyle(
-                        fontSize: _readerFontSize - 2,
-                        color: const Color(0xFF334155),
-                        height: 1.65,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 900 ? 3 : 1;
-            const spacing = 16.0;
-            final cardWidth =
-                (constraints.maxWidth - spacing * (cols - 1)) / cols;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [..._safeLiveNews, ..._newspaperArticles]
-                  .map(
-                    (article) => SizedBox(
-                      width: cardWidth,
-                      child: _buildNewspaperColumnCard(article, isSinhala),
-                    ),
-                  )
-                  .toList(),
-            );
-          },
-        ),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFAF5FF), Color(0xFFECFDF5)],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.lilac, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  LucideIcons.lightbulb,
-                  color: Color(0xFFD97706),
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isSinhala
-                          ? '🧩 අද දවසේ පත්තරේ තේරවිල්ල'
-                          : '🧩 Morning Paper Riddle',
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isSinhala
-                          ? '“පාද නැතත් ඇවිදියි, කට නැතත් කතා කරයි — ඔබට ලෝකයේ විස්තර කියා දෙයි. මම කවුද?”'
-                          : '"I have pages instead of wings, yet carry stories across the world. What am I?"',
-                      style: TextStyle(
-                        fontSize: _readerFontSize - 3,
-                        color: AppColors.body,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (_showRiddleAnswer) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        isSinhala
-                            ? 'පිළිතුර: පුවත්පත / පොත 📖'
-                            : 'Answer: A Book or Newspaper 📖',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF15803D),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              ElevatedButton(
-                onPressed: () {
-                  setState(() => _showRiddleAnswer = !_showRiddleAnswer);
-                  if (_showRiddleAnswer) {
-                    _speak(
-                      isSinhala
-                          ? 'නිවැරදි පිළිතුර පුවත්පත හෝ පොතයි!'
-                          : 'The answer is a book or newspaper!',
-                      isSinhala: isSinhala,
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  _showRiddleAnswer
-                      ? (isSinhala ? 'සඟවන්න' : 'Hide')
-                      : (isSinhala ? 'පිළිතුර බලන්න' : 'Show Answer'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        )
+        .toList();
+
+    return SanctuaryNewspaperView(
+      isSinhala: isSinhala,
+      dateText: dateText,
+      readerFontSize: _readerFontSize,
+      isLoadingFreshNews: _safeLoadingNews,
+      readingArticleId: _readingArticleId,
+      leadHeadline: isSinhala ? leadHeadlineSi : leadHeadlineEn,
+      leadBody: isSinhala ? leadBodySi : leadBodyEn,
+      articles: items,
+      showRiddleAnswer: _showRiddleAnswer,
+      onRefreshLiveNews: () => _fetchLiveNewspaperStories(isSinhala),
+      onListenLeadStory: () => _speak(
+        isSinhala
+            ? '$leadHeadlineSi. $leadBodySi'
+            : '$leadHeadlineEn. $leadBodyEn',
+        isSinhala: isSinhala,
+        articleId: 'lead',
+      ),
+      onListenArticle: (article) => _speak(
+        '${article.headline}. ${article.body}',
+        isSinhala: isSinhala,
+        articleId: article.id,
+      ),
+      onStopVoice: _stopVoice,
+      onToggleRiddleAnswer: () => _toggleRiddle(isSinhala),
+      onOpenRiddleCorner: () {
+        _stopVoice();
+        setState(() => _activeTab = _ReadingLoungeTab.riddles);
+      },
     );
   }
 
-  Widget _buildNewspaperColumnCard(
-    _NewspaperArticle article,
-    bool isSinhala,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: article.accent.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
+  // =========================================================================
+  // TAB 3: RIDDLE CORNER
+  // =========================================================================
+  Widget _buildRiddleCornerView(bool isSinhala) {
+    final riddleSpeech = isSinhala
+        ? 'පාද නැතත් ඇවිදියි, කට නැතත් කතා කරයි — ඔබට ලෝකයේ විස්තර කියා දෙයි. මම කවුද?'
+        : 'I have pages instead of wings, yet carry stories across the world. What am I?';
+
+    return SanctuaryRiddleCornerView(
+      isSinhala: isSinhala,
+      readerFontSize: _readerFontSize,
+      showAnswer: _showRiddleAnswer,
+      isReadingRiddle: _readingArticleId == 'riddle',
+      onToggleAnswer: () => _toggleRiddle(isSinhala),
+      onListenRiddle: () => _speak(
+        riddleSpeech,
+        isSinhala: isSinhala,
+        articleId: 'riddle',
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: article.bgTint,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(article.icon, size: 18, color: article.accent),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  isSinhala ? article.sectionSi : article.sectionEn,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: article.accent,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: () {
-                  final text = isSinhala
-                      ? '${article.headlineSi}. ${article.bodySi}'
-                      : '${article.headlineEn}. ${article.bodyEn}';
-                  _speak(text, isSinhala: isSinhala, articleId: article.id);
-                },
-                icon: Icon(
-                  _readingArticleId == article.id
-                      ? LucideIcons.volumeX
-                      : LucideIcons.volume2,
-                  size: 18,
-                  color: article.accent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isSinhala ? article.headlineSi : article.headlineEn,
-            style: TextStyle(
-              fontSize: _readerFontSize - 1,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isSinhala ? article.bodySi : article.bodyEn,
-            style: TextStyle(
-              fontSize: _readerFontSize - 3,
-              color: AppColors.body,
-              height: 1.55,
-            ),
-          ),
-        ],
-      ),
+      onStopVoice: _stopVoice,
     );
   }
 }
