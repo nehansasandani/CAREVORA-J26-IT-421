@@ -1279,9 +1279,6 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   // =========================================================================
   Widget _buildBooksLibraryView(bool isSinhala) {
     final allBooks = _allAvailableBooks;
-    final completedIds = _safeCompletedIds;
-    final unreadBooks =
-        allBooks.where((b) => !completedIds.contains(b.id)).toList();
 
     // Genuine Recently Read books (only shown when real saved history exists).
     final recentBooks = <_ElderBook>[];
@@ -1293,18 +1290,6 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
         }
       }
       if (recentBooks.length >= 3) break;
-    }
-
-    // Balanced unread suggestions across distinct genres (existing logic).
-    final recommended = <_ElderBook>[];
-    for (final g in _BookGenre.values) {
-      final candidate = (unreadBooks.isNotEmpty ? unreadBooks : allBooks)
-          .where((b) => b.genre == g)
-          .cast<_ElderBook?>()
-          .firstWhere((_) => true, orElse: () => null);
-      if (candidate != null && recommended.length < 3) {
-        recommended.add(candidate);
-      }
     }
 
     return Column(
@@ -1328,25 +1313,7 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
           const SizedBox(height: 22),
         ],
 
-        // 2. Visual Category Shelves Navigation (4 Distinct Photographic Genres)
-        _buildCategoryShowcaseSection(allBooks, isSinhala),
-        const SizedBox(height: 22),
-
-        // 3. Recommended Complete Books (Existing balanced logic)
-        _buildEditorialSectionFrame(
-          icon: LucideIcons.bookMarked,
-          title: isSinhala
-              ? 'අද ඔබට විශේෂයෙන් යෝජිත සම්පූර්ණ පොත්'
-              : 'Recommended Reading for Today',
-          subtitle: isSinhala
-              ? 'සෑම පොතක්ම පරිච්ඡේද 6–7 කින් යුක්තව සම්පූර්ණයෙන් කියවිය හැක'
-              : 'Complete multi-chapter reads selected from across our library shelves',
-          isSinhala: isSinhala,
-          child: _buildCompactBookRow(recommended, isSinhala),
-        ),
-        const SizedBox(height: 22),
-
-        // 4. Online Book Discovery & Search Bar
+        // 2. Online Book Discovery & Search Bar
         _buildDiscoverFreshBooksCard(isSinhala),
         const SizedBox(height: 26),
 
@@ -1530,138 +1497,6 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       progressNote: progressNote,
       isSinhala: isSinhala,
       onTap: () => _openBookForReading(book, isSinhala),
-    );
-  }
-
-  Widget _buildCategoryShowcaseSection(
-    List<_ElderBook> allBooks,
-    bool isSinhala,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isSinhala ? 'පොත් අංශ තෝරන්න' : 'Browse by Library Shelf',
-                  style: ReadingTypography.sectionTitle(
-                    isSinhala: isSinhala,
-                    fontSize: 21,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  isSinhala
-                      ? 'ඔබ කැමති විෂය අංශය තෝරා සම්පූර්ණ පොත් කියවන්න'
-                      : 'Choose a collection below or view all shelves together',
-                  style: ReadingTypography.body(
-                    isSinhala: isSinhala,
-                    fontSize: 15.5,
-                    color: ReadingRoomPalette.mutedText,
-                  ),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                SanctuaryActionButton(
-                  icon: LucideIcons.library,
-                  label: isSinhala
-                      ? 'සියලුම අංශ (${allBooks.length})'
-                      : 'All Shelves (${allBooks.length})',
-                  variant: _selectedCategoryKey == 'all'
-                      ? SanctuaryButtonVariant.primary
-                      : SanctuaryButtonVariant.secondary,
-                  minHeight: 46,
-                  horizontalPadding: 16,
-                  onTap: () => setState(() => _selectedCategoryKey = 'all'),
-                ),
-                SanctuaryActionButton(
-                  icon: Icons.bookmark,
-                  label: isSinhala
-                      ? 'සුරැකි (${_bookmarkedIds.length})'
-                      : 'Bookmarked (${_bookmarkedIds.length})',
-                  variant: _selectedCategoryKey == 'saved'
-                      ? SanctuaryButtonVariant.primary
-                      : SanctuaryButtonVariant.secondary,
-                  minHeight: 46,
-                  horizontalPadding: 16,
-                  onTap: () => setState(() => _selectedCategoryKey = 'saved'),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final genres = _BookGenre.values;
-            if (constraints.maxWidth < 560) {
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: genres.map((genre) {
-                    final count =
-                        allBooks.where((b) => b.genre == genre).length;
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        right: genre == genres.last ? 0 : 12,
-                      ),
-                      child: SizedBox(
-                        width: 220,
-                        child: SanctuaryCategoryCard(
-                          visual: ReadingCategoryVisual.forGenreKey(genre.name),
-                          title: _genreTitle(genre, isSinhala),
-                          countLabel:
-                              isSinhala ? 'පොත් $count' : '$count books',
-                          selected: _selectedCategoryKey == genre.name,
-                          isSinhala: isSinhala,
-                          onTap: () => setState(
-                            () => _selectedCategoryKey = genre.name,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              );
-            }
-
-            final cols = constraints.maxWidth >= 980 ? 4 : 2;
-            const spacing = 14.0;
-            final cardWidth =
-                (constraints.maxWidth - spacing * (cols - 1)) / cols;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: genres.map((genre) {
-                final count = allBooks.where((b) => b.genre == genre).length;
-                return SizedBox(
-                  width: cardWidth,
-                  child: SanctuaryCategoryCard(
-                    visual: ReadingCategoryVisual.forGenreKey(genre.name),
-                    title: _genreTitle(genre, isSinhala),
-                    countLabel: isSinhala ? 'පොත් $count' : '$count books',
-                    selected: _selectedCategoryKey == genre.name,
-                    isSinhala: isSinhala,
-                    onTap: () =>
-                        setState(() => _selectedCategoryKey = genre.name),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ],
     );
   }
 
