@@ -133,9 +133,7 @@ class _WellnessHoverCardState extends State<WellnessHoverCard> {
       onEnter: reduce ? null : (_) => setState(() => _hovered = true),
       onExit: reduce ? null : (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: reduce
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         transform: Matrix4.translationValues(0, _hovered ? -3.0 : 0.0, 0),
         decoration: BoxDecoration(
@@ -178,20 +176,21 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
     return WellnessEntrance(
       child: Container(
         width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 196),
         decoration: BoxDecoration(
           color: WellnessGamesPalette.crispWhite,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: WellnessGamesPalette.hairline, width: 1.0),
           boxShadow: [
             BoxShadow(
               color: WellnessGamesPalette.deepNavy.withValues(alpha: 0.04),
-              blurRadius: 20,
-              offset: const Offset(0, 6),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(15),
           child: LayoutBuilder(
             builder: (context, heroBox) {
               final isCompact = heroBox.maxWidth < 740;
@@ -207,27 +206,27 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: WellnessGamesPalette.lavender,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: WellnessGamesPalette.lavenderBorder,
                       ),
                     ),
                     child: Text(
-                      isSi
-                          ? 'CAREVORA • මානසික සුවතා ක්‍රීඩා'
-                          : 'CAREVORA • EMOTIONAL WELLNESS',
+                      isSi ? 'ආයුබෝවන්, $elderName' : 'Hello, $elderName',
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: WellnessGamesPalette.primary,
-                        letterSpacing: 0.4,
+                        letterSpacing: 0.2,
                         fontFamilyFallback: WellnessGamesPalette.fontFallback,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(
-                    isSi ? 'ආයුබෝවන්, $elderName!' : 'Welcome, $elderName!',
+                    isSi
+                        ? 'අපි සතුටින් ක්‍රීඩා කරමු!'
+                        : "Let's Enjoy Some Happy Moments!",
                     style: TextStyle(
                       fontSize: isCompact ? 24 : 30,
                       fontWeight: FontWeight.w800,
@@ -242,8 +241,8 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 460),
                     child: Text(
                       isSi
-                          ? 'සිතට සතුට සහ සැනසුම ගෙනෙන පහසු ක්‍රීඩා සමඟ ඔබේ දවස ප්‍රබෝධමත්ව ගත කරන්න.'
-                          : 'Enjoy calm, uplifting games designed to bring warmth, joy, and gentle relaxation to your day.',
+                          ? 'ඔබ කැමති ක්‍රීඩාවක් තෝරාගෙන සතුටින් කාලය ගත කරන්න.'
+                          : 'Choose a game, relax, and enjoy a little moment of joy.',
                       style: const TextStyle(
                         fontSize: 14.5,
                         color: WellnessGamesPalette.bodyText,
@@ -252,7 +251,7 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Wrap(
                     spacing: 12,
                     runSpacing: 10,
@@ -262,7 +261,7 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                         onPressed: onPlayNow,
                         icon: const Icon(LucideIcons.playCircle, size: 18),
                         label: Text(
-                          isSi ? 'ක්‍රීඩා ආරම්භ කරන්න' : 'Play Games',
+                          isSi ? 'ක්‍රීඩා බලමු' : 'Explore Games',
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
@@ -278,7 +277,7 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                             vertical: 14,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           elevation: 0,
                         ),
@@ -353,7 +352,7 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                     child: Image.asset(
                       WellnessGamesPalette.heroAsset,
                       fit: BoxFit.cover,
-                      alignment: Alignment.center,
+                      alignment: const Alignment(0.35, -0.35),
                       errorBuilder: (_, _, _) => const ColoredBox(
                         color: WellnessGamesPalette.lavender,
                       ),
@@ -366,18 +365,20 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.42, 0.70, 1.0],
+                            stops: const [0.0, 0.42, 0.72, 1.0],
                             colors: [
                               WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.76,
+                                alpha: 0.86,
                               ),
                               WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.52,
+                                alpha: 0.62,
                               ),
                               WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.14,
+                                alpha: 0.20,
                               ),
-                              Colors.transparent,
+                              WellnessGamesPalette.crispWhite.withValues(
+                                alpha: 0.08,
+                              ),
                             ],
                           ),
                         ),
@@ -432,41 +433,30 @@ class WellnessGameHeaderBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 196),
       decoration: BoxDecoration(
         color: WellnessGamesPalette.crispWhite,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: WellnessGamesPalette.hairline, width: 1.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: WellnessGamesPalette.hairline, width: 1.0),
         boxShadow: [
           BoxShadow(
             color: WellnessGamesPalette.deepNavy.withValues(alpha: 0.04),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(15),
         child: Stack(
           children: [
             Positioned.fill(
-              child: Row(
-                children: [
-                  const Expanded(
-                    flex: 52,
-                    child: ColoredBox(color: WellnessGamesPalette.crispWhite),
-                  ),
-                  Expanded(
-                    flex: 48,
-                    child: Image.asset(
-                      imageAsset,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                      errorBuilder: (_, _, _) => const ColoredBox(
-                        color: WellnessGamesPalette.sageTint,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Image.asset(
+                imageAsset,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.35, -0.35),
+                errorBuilder: (_, _, _) =>
+                    const ColoredBox(color: WellnessGamesPalette.lavender),
               ),
             ),
             Positioned.fill(
@@ -476,12 +466,12 @@ class WellnessGameHeaderBanner extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
-                      stops: const [0.0, 0.48, 0.72, 1.0],
+                      stops: const [0.0, 0.42, 0.72, 1.0],
                       colors: [
-                        WellnessGamesPalette.crispWhite,
-                        WellnessGamesPalette.crispWhite,
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.86),
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.25),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.84),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.56),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.12),
+                        Colors.transparent,
                       ],
                     ),
                   ),

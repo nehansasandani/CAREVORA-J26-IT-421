@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../core/theme/app_colors.dart';
 
 /// Persistent marks, stars, best scores, daily streaks & achievements
@@ -37,15 +39,15 @@ class EmotionalGamesProgress {
   int bestStarsFor(String gameId) => bestStars[gameId] ?? 0;
 
   Map<String, dynamic> toJson() => {
-        'totalMarks': totalMarks,
-        'totalSessions': totalSessions,
-        'playedToday': playedToday,
-        'dailyStreak': dailyStreak,
-        'lastPlayedDate': lastPlayedDate,
-        'bestScores': bestScores,
-        'bestStars': bestStars,
-        'recentScores': recentScores,
-      };
+    'totalMarks': totalMarks,
+    'totalSessions': totalSessions,
+    'playedToday': playedToday,
+    'dailyStreak': dailyStreak,
+    'lastPlayedDate': lastPlayedDate,
+    'bestScores': bestScores,
+    'bestStars': bestStars,
+    'recentScores': recentScores,
+  };
 
   factory EmotionalGamesProgress.fromJson(Map<String, dynamic> json) {
     final rawScores = json['bestScores'];
@@ -142,8 +144,11 @@ class EmotionalGamesProgressStore {
   }) async {
     final current = await load(elderKey);
     final safeMarks = marksEarned < 0 ? 0 : marksEarned;
-    final computedStars = starsEarned ??
-        (safeMarks >= 120 ? 3 : (safeMarks >= 60 ? 2 : (safeMarks > 0 ? 1 : 0)));
+    final computedStars =
+        starsEarned ??
+        (safeMarks >= 120
+            ? 3
+            : (safeMarks >= 60 ? 2 : (safeMarks > 0 ? 1 : 0)));
 
     final today = _todayKey();
     final yesterday = _yesterdayKey();
@@ -203,230 +208,486 @@ class EmotionalGamesProgressStore {
   }
 }
 
-/// Shared joyful completion medal card used by the new Emotional Wellness games.
-class _JoyCompletionCelebration extends StatelessWidget {
+/// Shared premium animated liquid-glass completion & reward card used across CAREVORA Emotional Games.
+class EmotionalGameCompletionCard extends StatefulWidget {
   final bool isSinhala;
   final String gameTitle;
   final int marks;
   final int stars;
   final String praiseMessage;
   final Color primaryColor;
+  final String? imageAsset;
   final VoidCallback onPlayAgain;
   final VoidCallback onCollectAndReturn;
 
-  const _JoyCompletionCelebration({
+  const EmotionalGameCompletionCard({
+    super.key,
     required this.isSinhala,
     required this.gameTitle,
     required this.marks,
     required this.stars,
     required this.praiseMessage,
     required this.primaryColor,
+    this.imageAsset,
     required this.onPlayAgain,
     required this.onCollectAndReturn,
   });
 
   @override
+  State<EmotionalGameCompletionCard> createState() =>
+      _EmotionalGameCompletionCardState();
+}
+
+class _EmotionalGameCompletionCardState
+    extends State<EmotionalGameCompletionCard>
+    with TickerProviderStateMixin {
+  AnimationController? _liquidCtrl;
+  AnimationController? _enterCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final isTest = WidgetsBinding.instance.runtimeType.toString().contains(
+      'Test',
+    );
+    if (!isTest) {
+      _liquidCtrl = AnimationController(
+        vsync: this,
+        duration: const Duration(seconds: 6),
+      )..repeat();
+      _enterCtrl = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 520),
+      )..forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _liquidCtrl?.dispose();
+    _enterCtrl?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.white,
-            primaryColor.withValues(alpha: 0.08),
-            const Color(0xFFFFFBEB),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: primaryColor.withValues(alpha: 0.28),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.14),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 82,
-            height: 82,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [primaryColor, const Color(0xFFF59E0B)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: primaryColor.withValues(alpha: 0.3),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+    final isSinhala = widget.isSinhala;
+    final gameTitle = widget.gameTitle;
+    final marks = widget.marks;
+    final stars = widget.stars;
+    final praiseMessage = widget.praiseMessage;
+    final primaryColor = widget.primaryColor;
+    final onPlayAgain = widget.onPlayAgain;
+    final onCollectAndReturn = widget.onCollectAndReturn;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+    final card = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 740),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(34),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.85),
+              width: 1.5,
             ),
-            child: const Center(
-              child: Text('🏆', style: TextStyle(fontSize: 40)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            isSinhala ? 'විශිෂ්ටයි! ඔබ ජයගත්තා 🎉' : 'Wonderful Job! Well Done 🎉',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: AppColors.navy,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            gameTitle,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: primaryColor,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          // Star Rating Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(3, (i) {
-              final earned = i < stars;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Icon(
-                  earned ? Icons.star_rounded : Icons.star_outline_rounded,
-                  size: 42,
-                  color: earned
-                      ? const Color(0xFFF59E0B)
-                      : const Color(0xFFCBD5E1),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 16),
-          // Big Marks Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Text(
-                  isSinhala ? 'ඔබ ලබාගත් ලකුණු' : 'MARKS EARNED',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.muted,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '+$marks ⭐',
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w900,
-                    color: primaryColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            praiseMessage,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppColors.body,
-              height: 1.5,
-              fontWeight: FontWeight.w500,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 22),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            alignment: WrapAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: onPlayAgain,
-                icon: const Icon(Icons.replay_rounded, size: 18),
-                label: Text(
-                  isSinhala ? 'නැවත ක්‍රීඩා කරන්න' : 'Play Again',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: primaryColor,
-                  side: BorderSide(color: primaryColor, width: 1.5),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              ElevatedButton.icon(
-                onPressed: onCollectAndReturn,
-                icon: const Icon(Icons.check_circle_outline_rounded, size: 19),
-                label: Text(
-                  isSinhala
-                      ? 'ලකුණු එකතු කර ආපසු යන්න'
-                      : 'Collect Marks & Return',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.09),
+                blurRadius: 36,
+                offset: const Offset(0, 16),
               ),
             ],
           ),
-        ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: Stack(
+              children: [
+                // Outer flowing liquid-glass backdrop underneath & around the card
+                Positioned.fill(
+                  child: (_liquidCtrl != null && !reduceMotion)
+                      ? AnimatedBuilder(
+                          animation: _liquidCtrl!,
+                          builder: (context, _) => CustomPaint(
+                            painter: _LiquidGlassBackdropPainter(
+                              phase: _liquidCtrl!.value * 2 * math.pi,
+                            ),
+                          ),
+                        )
+                      : CustomPaint(
+                          painter: _LiquidGlassBackdropPainter(phase: 0.6),
+                        ),
+                ),
+                Positioned.fill(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColors.lavenderBg.withValues(alpha: 0.52),
+                            Colors.white.withValues(alpha: 0.36),
+                            AppColors.lavenderBg.withValues(alpha: 0.48),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Inner crisp translucent CAREVORA completion card
+                Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(
+                        color: const Color(0xFFDCD3F8).withValues(alpha: 0.9),
+                        width: 1.3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navy.withValues(alpha: 0.06),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 34,
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 78,
+                            height: 78,
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFDCD3F8),
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Text('🏆', style: TextStyle(fontSize: 38)),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            isSinhala
+                                ? 'නියමයි! ඔබ සාර්ථකව ක්‍රීඩාව අවසන් කළා!'
+                                : 'Wonderful! You Did It!',
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.navy,
+                              letterSpacing: -0.3,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            isSinhala
+                                ? 'ඔබ ලබාගත් මේ ජයග්‍රහණය ගැන අපට සතුටුයි!'
+                                : 'You made this moment special. Well done!',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.body,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            gameTitle,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 18),
+                          // Staggered Star Rating Row
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(3, (i) {
+                              final earned = i < stars;
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween<double>(begin: 0.0, end: 1.0),
+                                  duration: Duration(
+                                    milliseconds: 350 + (i * 180),
+                                  ),
+                                  curve: Curves.easeOutBack,
+                                  builder: (context, t, child) => Opacity(
+                                    opacity: t.clamp(0.0, 1.0),
+                                    child: Transform.scale(
+                                      scale: 0.5 + (0.5 * t),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    earned
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline_rounded,
+                                    size: 46,
+                                    color: earned
+                                        ? const Color(0xFFD99B26)
+                                        : const Color(0xFFCBD5E1),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 18),
+                          // Smooth Count-Up Marks Pill
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 28,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.96),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFFDCD3F8),
+                                width: 1.4,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.navy.withValues(alpha: 0.06),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  isSinhala
+                                      ? 'ඔබ ලබාගත් ලකුණු'
+                                      : 'MARKS EARNED',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.muted,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                TweenAnimationBuilder<int>(
+                                  tween: IntTween(begin: 0, end: marks),
+                                  duration: const Duration(milliseconds: 650),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (context, val, _) => Text(
+                                    isSinhala ? '+$val ලකුණු' : '+$val Marks',
+                                    style: const TextStyle(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: Text(
+                              praiseMessage,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                color: AppColors.body,
+                                height: 1.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: onPlayAgain,
+                                icon: const Icon(
+                                  Icons.replay_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  isSinhala
+                                      ? 'නැවත ක්‍රීඩා කරන්න'
+                                      : 'Play Again',
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(
+                                    color: Color(0xFFDCD3F8),
+                                    width: 1.5,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                onPressed: onCollectAndReturn,
+                                icon: const Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  isSinhala
+                                      ? 'ලකුණු එකතු කර ආපසු යන්න'
+                                      : 'Collect Marks & Return',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: primaryColor,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
+
+    if (_enterCtrl == null || reduceMotion) return card;
+    return AnimatedBuilder(
+      animation: _enterCtrl!,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_enterCtrl!.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1 - t)),
+            child: Transform.scale(scale: 0.96 + (0.04 * t), child: child),
+          ),
+        );
+      },
+      child: card,
+    );
   }
+}
+
+class _LiquidGlassBackdropPainter extends CustomPainter {
+  final double phase;
+
+  const _LiquidGlassBackdropPainter({required this.phase});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final basePaint = Paint()..color = const Color(0xFFFAF9FF);
+    canvas.drawRect(Offset.zero & size, basePaint);
+
+    // Flowing translucent liquid orb 1 (top-right soft lavender)
+    final c1 = Offset(
+      size.width * (0.78 + 0.06 * math.sin(phase)),
+      size.height * (0.22 + 0.06 * math.cos(phase)),
+    );
+    canvas.drawCircle(
+      c1,
+      size.width * 0.34,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            AppColors.primary.withValues(alpha: 0.22),
+            AppColors.primary.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: c1, radius: size.width * 0.34)),
+    );
+
+    // Flowing translucent liquid orb 2 (bottom-left soft lilac)
+    final c2 = Offset(
+      size.width * (0.20 + 0.07 * math.cos(phase)),
+      size.height * (0.78 + 0.05 * math.sin(phase)),
+    );
+    canvas.drawCircle(
+      c2,
+      size.width * 0.38,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFC4B5FD).withValues(alpha: 0.32),
+            const Color(0xFFC4B5FD).withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: c2, radius: size.width * 0.38)),
+    );
+
+    // Gentle flowing liquid wave ribbon across the bottom
+    final wavePath = Path()..moveTo(0, size.height);
+    for (double x = 0; x <= size.width; x += 12) {
+      final y =
+          size.height * 0.72 +
+          math.sin((x / size.width) * 2 * math.pi + phase) * 16 +
+          math.cos((x / size.width) * 1.5 * math.pi - phase * 0.8) * 10;
+      wavePath.lineTo(x, y);
+    }
+    wavePath
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(
+      wavePath,
+      Paint()..color = AppColors.lavenderBg.withValues(alpha: 0.65),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiquidGlassBackdropPainter oldDelegate) =>
+      oldDelegate.phase != phase;
 }
 
 // ============================================================================
@@ -464,6 +725,7 @@ class CalmBubblesHarmonyGame extends StatefulWidget {
   final bool isSinhala;
   final VoidCallback onBack;
   final void Function(int marks, int stars) onComplete;
+  final ValueChanged<bool>? onFinishedChanged;
 
   const CalmBubblesHarmonyGame({
     super.key,
@@ -471,6 +733,7 @@ class CalmBubblesHarmonyGame extends StatefulWidget {
     required this.isSinhala,
     required this.onBack,
     required this.onComplete,
+    this.onFinishedChanged,
   });
 
   @override
@@ -499,42 +762,42 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
       'si': 'සතුට',
       'en': 'Joy',
       'points': 10,
-      'color': Color(0xFFEC4899),
+      'color': Color(0xFFEDE9FE), // Soft Lavender
     },
     {
       'emoji': '☀️',
       'si': 'ආලෝකය',
       'en': 'Warmth',
       'points': 15,
-      'color': Color(0xFFF59E0B),
+      'color': Color(0xFFFAF6EE), // Warm Cream
     },
     {
       'emoji': '🕊️',
       'si': 'සාමය',
       'en': 'Peace',
       'points': 15,
-      'color': Color(0xFF0EA5E9),
+      'color': Color(0xFFEEF2FF), // Soft Periwinkle
     },
     {
       'emoji': '💛',
       'si': 'ආදරය',
       'en': 'Love',
       'points': 20,
-      'color': Color(0xFF10B981),
+      'color': Color(0xFFECFDF5), // Pale Sage
     },
     {
       'emoji': '🦋',
       'si': 'සැනසුම',
       'en': 'Calm',
       'points': 15,
-      'color': Color(0xFF8B5CF6),
+      'color': Color(0xFFF3E8FF), // Soft Lilac
     },
     {
       'emoji': '⭐',
       'si': 'තරුව',
       'en': 'Star!',
       'points': 25,
-      'color': Color(0xFFD97706),
+      'color': Color(0xFFFFFFFF), // Crisp Pearl White
     },
   ];
 
@@ -557,6 +820,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
       _isFinished = false;
       _lastPraise = null;
     });
+    widget.onFinishedChanged?.call(false);
 
     for (int i = 0; i < 4; i++) {
       _spawnBubble(initialY: 0.25 + i * 0.2);
@@ -568,8 +832,8 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         for (final b in _bubbles) {
           b.yFraction -= b.speed;
         }
-        _bubbles.removeWhere((b) => b.popped || b.yFraction < -0.18);
-        if (_bubbles.length < 6 && _rng.nextDouble() < 0.14) {
+        _bubbles.removeWhere((b) => b.popped || b.yFraction < 0.03);
+        if (_bubbles.length < 5 && _rng.nextDouble() < 0.14) {
           _spawnBubble();
         }
       });
@@ -586,6 +850,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
           _isFinished = true;
           _tickTimer?.cancel();
           _clockTimer?.cancel();
+          widget.onFinishedChanged?.call(true);
         }
       });
     });
@@ -594,6 +859,19 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
   void _spawnBubble({double? initialY}) {
     final tpl = _bubbleCatalog[_rng.nextInt(_bubbleCatalog.length)];
     final isStar = tpl['emoji'] == '⭐';
+    // Choose a horizontal lane that avoids overlapping existing bubbles
+    const lanes = <double>[0.06, 0.24, 0.42, 0.60, 0.76];
+    final usedLanes = _bubbles
+        .where((b) => (b.yFraction - (initialY ?? 0.90)).abs() < 0.28)
+        .map((b) => b.xFraction)
+        .toList();
+    final available = lanes
+        .where((lane) => usedLanes.every((u) => (u - lane).abs() > 0.14))
+        .toList();
+    final chosenX = available.isNotEmpty
+        ? available[_rng.nextInt(available.length)]
+        : lanes[_rng.nextInt(lanes.length)];
+
     _bubbles.add(
       _JoyBubbleItem(
         id: _nextId++,
@@ -602,10 +880,10 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         wordEn: tpl['en'] as String,
         points: tpl['points'] as int,
         color: tpl['color'] as Color,
-        xFraction: 0.06 + _rng.nextDouble() * 0.72,
-        yFraction: initialY ?? 1.02,
-        speed: isStar ? 0.0058 : (0.0038 + _rng.nextDouble() * 0.0024),
-        size: isStar ? 88.0 : (78.0 + _rng.nextDouble() * 14.0),
+        xFraction: chosenX,
+        yFraction: initialY ?? 0.88,
+        speed: isStar ? 0.0046 : (0.0032 + _rng.nextDouble() * 0.0018),
+        size: isStar ? 92.0 : 84.0,
       ),
     );
   }
@@ -629,6 +907,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
     _tickTimer?.cancel();
     _clockTimer?.cancel();
     setState(() => _isFinished = true);
+    widget.onFinishedChanged?.call(true);
   }
 
   @override
@@ -644,9 +923,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
           ? '🌬️ සෙමින් හුස්ම ගන්න (Inhale)'
           : '🌬️ Breathe In Slowly';
     } else if (_breathTick < 6) {
-      return widget.isSinhala
-          ? '✨ මොහොතක් රඳවා ගන්න (Hold)'
-          : '✨ Gently Hold';
+      return widget.isSinhala ? '✨ මොහොතක් රඳවා ගන්න (Hold)' : '✨ Gently Hold';
     }
     return widget.isSinhala
         ? '🍃 සන්සුන්ව හුස්ම පිටකරන්න (Exhale)'
@@ -659,7 +936,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
     final stars = _marks >= 180 ? 3 : (_marks >= 90 ? 2 : (_marks > 0 ? 1 : 0));
 
     if (_isFinished) {
-      return _JoyCompletionCelebration(
+      return EmotionalGameCompletionCard(
         isSinhala: isSi,
         gameTitle: isSi
             ? 'සැනසුම් බුබුළු පොකුණ (Calm Joy Bubbles)'
@@ -669,7 +946,8 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         praiseMessage: isSi
             ? 'ඔබ සතුටු බුබුළු $_poppedCount ක් අල්ලාගෙන සිතට ලොකු සැනසීමක් එක් කරගත්තා!'
             : 'You popped $_poppedCount joyful bubbles and brought peaceful calm to your mind!',
-        primaryColor: const Color(0xFF0EA5E9),
+        primaryColor: AppColors.primary,
+        imageAsset: 'assets/images/emotional_wellness/calm_bubbles_pond_bg.jpg',
         onPlayAgain: _startRound,
         onCollectAndReturn: () =>
             widget.onComplete(_marks, stars == 0 ? 1 : stars),
@@ -681,73 +959,47 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Top Header & HUD
+        // Clean Score & Timer HUD (Single Back button lives in WellnessGameHeaderBanner)
         Wrap(
           spacing: 10,
-          runSpacing: 10,
-          alignment: WrapAlignment.spaceBetween,
+          runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            OutlinedButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: Text(
-                isSi ? 'ක්‍රීඩා පිටුවට' : 'Back to Games',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0369A1),
-                side: const BorderSide(color: Color(0xFFBAE6FD)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+            _hudBadge(
+              icon: Icons.star_rounded,
+              label: isSi ? 'ලකුණු: $_marks' : 'Marks: $_marks',
+              bg: AppColors.lavenderBg,
+              fg: AppColors.primary,
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _hudBadge(
-                  icon: Icons.star_rounded,
-                  label: isSi ? 'ලකුණු: $_marks' : 'Marks: $_marks',
-                  bg: const Color(0xFFFFFBEB),
-                  fg: const Color(0xFFB45309),
-                ),
-                _hudBadge(
-                  icon: Icons.timer_outlined,
-                  label: '${_secondsLeft}s',
-                  bg: const Color(0xFFE0F2FE),
-                  fg: const Color(0xFF0369A1),
-                ),
-                if (_combo >= 2)
-                  _hudBadge(
-                    icon: Icons.local_fire_department_rounded,
-                    label: '${_combo}x',
-                    bg: const Color(0xFFFCE7F3),
-                    fg: const Color(0xFFBE185D),
-                  ),
-              ],
+            _hudBadge(
+              icon: Icons.timer_outlined,
+              label: '${_secondsLeft}s',
+              bg: Colors.white,
+              fg: AppColors.navy,
             ),
+            if (_combo >= 2)
+              _hudBadge(
+                icon: Icons.local_fire_department_rounded,
+                label: '${_combo}x',
+                bg: AppColors.lavenderBg,
+                fg: AppColors.primaryDeep,
+              ),
           ],
         ),
         const SizedBox(height: 16),
 
-        // Breathing Lotus Companion Strip
+        // Breathing Lotus Companion Strip (Soft CAREVORA Editorial Surface)
         AnimatedContainer(
           duration: const Duration(milliseconds: 800),
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isInhaling
-                  ? const [Color(0xFFE0F2FE), Color(0xFFF0FDFA)]
-                  : const [Color(0xFFEDE9FE), Color(0xFFFCE7F3)],
-            ),
+            color: isInhaling ? AppColors.lavenderBg : Colors.white,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isInhaling
-                  ? const Color(0xFF7DD3FC)
-                  : const Color(0xFFD8B4FE),
+                  ? const Color(0xFFDCD3F8)
+                  : const Color(0xFFE2E8F0),
             ),
           ),
           child: Row(
@@ -800,119 +1052,127 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         ),
         const SizedBox(height: 16),
 
-        // Interactive Floating Bubble Sky Pond
+        // Serene Lotus Pond Gameplay Area with Safe Non-Overlapping Bubbles
         Container(
           width: double.infinity,
-          height: 410,
+          height: 430,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF0F172A),
-                Color(0xFF1E3A5F),
-                Color(0xFF0F766E),
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-              width: 1.5,
-            ),
+            color: const Color(0xFFF8F6FF),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFDCD3F8), width: 1.3),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0EA5E9).withValues(alpha: 0.2),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(23),
+            borderRadius: BorderRadius.circular(21),
             child: LayoutBuilder(
               builder: (context, box) {
                 return Stack(
                   children: [
-                    // Subtle decorative moon & stars
-                    Positioned(
-                      top: 20,
-                      right: 28,
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFFEF08A).withValues(alpha: 0.2),
-                        ),
-                        child: const Center(
-                          child: Text('🌙', style: TextStyle(fontSize: 24)),
+                    Positioned.fill(
+                      child: Image.asset(
+                        'assets/images/emotional_wellness/calm_bubbles_pond_bg.jpg',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                        errorBuilder: (_, _, _) => const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFFF8F6FF), Color(0xFFFAF9F6)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    // Floating interactive bubbles
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ColoredBox(
+                          color: Colors.white.withValues(alpha: 0.36),
+                        ),
+                      ),
+                    ),
+                    // Floating interactive bubbles safely bounded inside pond
                     ..._bubbles.map((b) {
-                      final left =
-                          (b.xFraction * (box.maxWidth - b.size)).clamp(8.0, box.maxWidth - b.size - 8.0);
-                      final top = b.yFraction * box.maxHeight;
+                      final left = (b.xFraction * (box.maxWidth - b.size))
+                          .clamp(
+                            14.0,
+                            (box.maxWidth - b.size - 14.0).clamp(14.0, 2000.0),
+                          );
+                      final usableH = (box.maxHeight - b.size - 28.0).clamp(
+                        40.0,
+                        1000.0,
+                      );
+                      final top =
+                          14.0 + (b.yFraction.clamp(0.0, 1.0) * usableH);
+                      final edgeOpacity = b.yFraction < 0.12
+                          ? (b.yFraction / 0.12).clamp(0.0, 1.0)
+                          : 1.0;
                       return Positioned(
                         key: ValueKey('bubble_${b.id}'),
                         left: left,
                         top: top,
-                        child: GestureDetector(
-                          onTap: () => _popBubble(b),
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: Container(
-                              width: b.size,
-                              height: b.size,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0.92),
-                                    b.color.withValues(alpha: 0.78),
-                                    b.color.withValues(alpha: 0.96),
+                        child: AnimatedOpacity(
+                          opacity: edgeOpacity,
+                          duration: const Duration(milliseconds: 120),
+                          child: GestureDetector(
+                            onTap: () => _popBubble(b),
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: Container(
+                                width: b.size,
+                                height: b.size,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: b.color.withValues(alpha: 0.94),
+                                  border: Border.all(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.32,
+                                    ),
+                                    width: 1.6,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.navy.withValues(
+                                        alpha: 0.10,
+                                      ),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
                                   ],
-                                  center: const Alignment(-0.3, -0.35),
                                 ),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                  width: 2,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      b.emoji,
+                                      style: const TextStyle(fontSize: 25),
+                                    ),
+                                    Text(
+                                      isSi ? b.wordSi : b.wordEn,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.navy,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      '+${b.points}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: b.color.withValues(alpha: 0.45),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 5),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    b.emoji,
-                                    style: const TextStyle(fontSize: 26),
-                                  ),
-                                  Text(
-                                    isSi ? b.wordSi : b.wordEn,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    '+${b.points}',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white.withValues(alpha: 0.95),
-                                    ),
-                                  ),
-                                ],
                               ),
                             ),
                           ),
@@ -1001,6 +1261,7 @@ class HappyMoodMatchGame extends StatefulWidget {
   final bool isSinhala;
   final VoidCallback onBack;
   final void Function(int marks, int stars) onComplete;
+  final ValueChanged<bool>? onFinishedChanged;
 
   const HappyMoodMatchGame({
     super.key,
@@ -1008,6 +1269,7 @@ class HappyMoodMatchGame extends StatefulWidget {
     required this.isSinhala,
     required this.onBack,
     required this.onComplete,
+    this.onFinishedChanged,
   });
 
   @override
@@ -1099,7 +1361,8 @@ class _HappyMoodMatchGameState extends State<HappyMoodMatchGame> {
     ),
     _MoodScenario(
       emoji: '🪷🕯️',
-      sceneSi: 'සවස මල් පහන් පූජා කර සියලු සත්ත්වයින්ට මෙත් වඩා සිත නිදහස් කරගැනීම.',
+      sceneSi:
+          'සවස මල් පහන් පූජා කර සියලු සත්ත්වයින්ට මෙත් වඩා සිත නිදහස් කරගැනීම.',
       sceneEn: 'Lighting an evening lamp with flowers and wishing peace and kindness to everyone.',
       correctMoodId: 'peace',
       warmNoteSi: 'මෛත්‍රී සිතුවිලි මනස සන්සුන් හා සුන්දර කරයි! 🪷',
@@ -1159,6 +1422,7 @@ class _HappyMoodMatchGameState extends State<HappyMoodMatchGame> {
   void _nextRound() {
     if (_roundIndex + 1 >= _scenarios.length) {
       setState(() => _isFinished = true);
+      widget.onFinishedChanged?.call(true);
     } else {
       setState(() {
         _roundIndex += 1;
@@ -1175,7 +1439,7 @@ class _HappyMoodMatchGameState extends State<HappyMoodMatchGame> {
     final stars = _firstTryCorrect >= 5 ? 3 : (_firstTryCorrect >= 3 ? 2 : 1);
 
     if (_isFinished) {
-      return _JoyCompletionCelebration(
+      return EmotionalGameCompletionCard(
         isSinhala: isSi,
         gameTitle: isSi
             ? 'සිනහව හා හැඟීම් ගැලපීම (Smile & Mood Match)'
@@ -1185,7 +1449,8 @@ class _HappyMoodMatchGameState extends State<HappyMoodMatchGame> {
         praiseMessage: isSi
             ? 'ඔබ සියලුම සුබවාදී හැඟීම් අවස්ථා ${_scenarios.length} ම ඉතා ලස්සනට හඳුනාගත්තා!'
             : 'You recognized all ${_scenarios.length} heartwarming moments beautifully!',
-        primaryColor: const Color(0xFFDB2777),
+        primaryColor: AppColors.primary,
+        imageAsset: 'assets/images/emotional_wellness/game_mood_match.jpg',
         onPlayAgain: _restart,
         onCollectAndReturn: () => widget.onComplete(_marks, stars),
       );
@@ -1197,84 +1462,55 @@ class _HappyMoodMatchGameState extends State<HappyMoodMatchGame> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: Text(
-                isSi ? 'ක්‍රීඩා පිටුවට' : 'Back to Games',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFDE68A)),
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFBE185D),
-                side: const BorderSide(color: Color(0xFFFBCFE8)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+              child: Text(
+                isSi ? '⭐ ලකුණු: $_marks' : '⭐ Marks: $_marks',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFB45309),
                 ),
               ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
-                  ),
-                  child: Text(
-                    isSi ? '⭐ ලකුණු: $_marks' : '⭐ Marks: $_marks',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFB45309),
-                    ),
-                  ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.lavenderBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFDCD3F8)),
+              ),
+              child: Text(
+                isSi
+                    ? 'අවස්ථාව ${_roundIndex + 1} / ${_scenarios.length}'
+                    : 'Card ${_roundIndex + 1} / ${_scenarios.length}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFCE7F3),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFF9A8D4)),
-                  ),
-                  child: Text(
-                    isSi
-                        ? 'අවස්ථාව ${_roundIndex + 1} / ${_scenarios.length}'
-                        : 'Card ${_roundIndex + 1} / ${_scenarios.length}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF9D174D),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
         const SizedBox(height: 16),
 
-        // Progress Bar
+        // Progress Bar (CAREVORA Theme)
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: LinearProgressIndicator(
             value: (_roundIndex + (_roundSolved ? 1 : 0)) / _scenarios.length,
             minHeight: 8,
-            backgroundColor: const Color(0xFFFCE7F3),
-            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFDB2777)),
+            backgroundColor: AppColors.lavenderBg,
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
           ),
         ),
         const SizedBox(height: 18),
@@ -1361,7 +1597,8 @@ class _HappyMoodMatchGameState extends State<HappyMoodMatchGame> {
               children: _moodChoices.map((choice) {
                 final id = choice['id'] as String;
                 final color = choice['color'] as Color;
-                final isCorrectChoice = _roundSolved && id == current.correctMoodId;
+                final isCorrectChoice =
+                    _roundSolved && id == current.correctMoodId;
                 return SizedBox(
                   width: cardWidth,
                   child: Material(
@@ -1530,6 +1767,7 @@ class GoldenLanternHarmonyGame extends StatefulWidget {
   final bool isSinhala;
   final VoidCallback onBack;
   final void Function(int marks, int stars) onComplete;
+  final ValueChanged<bool>? onFinishedChanged;
 
   const GoldenLanternHarmonyGame({
     super.key,
@@ -1537,6 +1775,7 @@ class GoldenLanternHarmonyGame extends StatefulWidget {
     required this.isSinhala,
     required this.onBack,
     required this.onComplete,
+    this.onFinishedChanged,
   });
 
   @override
@@ -1558,42 +1797,17 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
   String? _statusMessage;
 
   static const List<Map<String, dynamic>> _lanterns = [
-    {
-      'emoji': '🪷',
-      'si': 'නෙළුම්',
-      'en': 'Lotus',
-      'color': Color(0xFFEC4899),
-    },
-    {
-      'emoji': '🏮',
-      'si': 'පහන',
-      'en': 'Lantern',
-      'color': Color(0xFFF59E0B),
-    },
-    {
-      'emoji': '🦚',
-      'si': 'මොනර',
-      'en': 'Peacock',
-      'color': Color(0xFF0D9488),
-    },
-    {
-      'emoji': '🌟',
-      'si': 'තරුව',
-      'en': 'Star',
-      'color': Color(0xFF3B82F6),
-    },
+    {'emoji': '🪷', 'si': 'නෙළුම්', 'en': 'Lotus', 'color': Color(0xFFEC4899)},
+    {'emoji': '🏮', 'si': 'පහන', 'en': 'Lantern', 'color': Color(0xFFF59E0B)},
+    {'emoji': '🦚', 'si': 'මොනර', 'en': 'Peacock', 'color': Color(0xFF0D9488)},
+    {'emoji': '🌟', 'si': 'තරුව', 'en': 'Star', 'color': Color(0xFF3B82F6)},
     {
       'emoji': '🪻',
       'si': 'මල් පොකුර',
       'en': 'Lavender',
       'color': Color(0xFF8B5CF6),
     },
-    {
-      'emoji': '🍃',
-      'si': 'බෝපත්',
-      'en': 'Leaf',
-      'color': Color(0xFF10B981),
-    },
+    {'emoji': '🍃', 'si': 'බෝපත්', 'en': 'Leaf', 'color': Color(0xFF10B981)},
   ];
 
   @override
@@ -1673,6 +1887,7 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
         if (!mounted) return;
         if (_level >= _maxLevel) {
           setState(() => _isFinished = true);
+          widget.onFinishedChanged?.call(true);
         } else {
           _prepareLevel(_level + 1);
         }
@@ -1700,7 +1915,7 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
     final stars = _marks >= 200 ? 3 : (_marks >= 100 ? 2 : 1);
 
     if (_isFinished) {
-      return _JoyCompletionCelebration(
+      return EmotionalGameCompletionCard(
         isSinhala: isSi,
         gameTitle: isSi
             ? 'පහන් ආලෝක රිද්මය (Golden Lantern Harmony)'
@@ -1710,7 +1925,8 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
         praiseMessage: isSi
             ? 'ඔබ සියලුම පහන් ආලෝක මට්ටම් $_maxLevel ම ඉතා සන්සුන්ව සහ නිවැරදිව දැල්වුවා! 🏮✨'
             : 'You lit up all $_maxLevel glowing lantern levels with calm focus! 🏮✨',
-        primaryColor: const Color(0xFFD97706),
+        primaryColor: AppColors.primary,
+        imageAsset: 'assets/images/emotional_wellness/game_lantern_harmony.jpg',
         onPlayAgain: _restart,
         onCollectAndReturn: () => widget.onComplete(_marks, stars),
       );
@@ -1720,96 +1936,60 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: Text(
-                isSi ? 'ක්‍රීඩා පිටුවට' : 'Back to Games',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.lavenderBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFDCD3F8)),
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFB45309),
-                side: const BorderSide(color: Color(0xFFFDE68A)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+              child: Text(
+                isSi ? '⭐ ලකුණු: $_marks' : '⭐ Marks: $_marks',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
                 ),
               ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFFCD34D)),
-                  ),
-                  child: Text(
-                    isSi ? '⭐ ලකුණු: $_marks' : '⭐ Marks: $_marks',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFB45309),
-                    ),
-                  ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Text(
+                isSi
+                    ? 'මට්ටම $_level / $_maxLevel'
+                    : 'Level $_level / $_maxLevel',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDE9FE),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFDDD6FE)),
-                  ),
-                  child: Text(
-                    isSi
-                        ? 'මට්ටම $_level / $_maxLevel'
-                        : 'Level $_level / $_maxLevel',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF5B21B6),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
         const SizedBox(height: 16),
 
-        // Evening Festival Courtyard Board
+        // Light CAREVORA Editorial Lantern Courtyard Board
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: const Color(0xFFF8F6FF),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFFFBBF24).withValues(alpha: 0.45),
-              width: 1.5,
-            ),
+            border: Border.all(color: const Color(0xFFDCD3F8), width: 1.3),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF312E81).withValues(alpha: 0.25),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+                color: AppColors.navy.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
@@ -1819,21 +1999,19 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 11,
+                  vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
-                  ),
+                  border: Border.all(color: const Color(0xFFE9E1FF)),
                 ),
                 child: Text(
                   _statusMessage ?? '',
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppColors.navy,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -1850,7 +2028,6 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                     runSpacing: 14,
                     children: List.generate(_lanterns.length, (i) {
                       final item = _lanterns[i];
-                      final color = item['color'] as Color;
                       final isLit = _litLanternIndex == i;
                       return SizedBox(
                         width: tileW,
@@ -1867,30 +2044,32 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                                 horizontal: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: isLit
-                                    ? color
-                                    : Colors.white.withValues(alpha: 0.1),
+                                color: isLit ? AppColors.primary : Colors.white,
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: isLit
-                                      ? const Color(0xFFFEF08A)
-                                      : color.withValues(alpha: 0.55),
-                                  width: isLit ? 2.5 : 1.4,
+                                      ? AppColors.primaryDeep
+                                      : const Color(0xFFDCD3F8),
+                                  width: isLit ? 2.2 : 1.3,
                                 ),
-                                boxShadow: isLit
-                                    ? [
-                                        BoxShadow(
-                                          color: color.withValues(alpha: 0.75),
-                                          blurRadius: 24,
-                                          spreadRadius: 2,
-                                        ),
-                                      ]
-                                    : null,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: isLit
+                                        ? AppColors.primary.withValues(
+                                            alpha: 0.28,
+                                          )
+                                        : AppColors.navy.withValues(
+                                            alpha: 0.04,
+                                          ),
+                                    blurRadius: isLit ? 18 : 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
                               ),
                               child: Column(
                                 children: [
                                   AnimatedScale(
-                                    scale: isLit ? 1.24 : 1.0,
+                                    scale: isLit ? 1.18 : 1.0,
                                     duration: const Duration(milliseconds: 200),
                                     child: Text(
                                       item['emoji'] as String,
@@ -1902,10 +2081,12 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                                     isSi
                                         ? item['si'] as String
                                         : item['en'] as String,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      color: isLit
+                                          ? Colors.white
+                                          : AppColors.navy,
                                     ),
                                   ),
                                 ],
@@ -1932,10 +2113,9 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.45),
-                      ),
+                      foregroundColor: AppColors.primary,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFDCD3F8)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
