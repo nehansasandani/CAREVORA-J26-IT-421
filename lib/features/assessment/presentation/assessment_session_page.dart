@@ -2365,42 +2365,27 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
     final progressPct = _getProgressPct(isElder);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F2FF),
+      backgroundColor: isElder ? AppColors.page : const Color(0xFFF6F2FF),
       body: SizedBox.expand(
         child: Stack(
           children: [
-            // Subtle, calm therapeutic animated background suitable for elderly users
-            Positioned.fill(
-              child: _buildSubtleTherapeuticBackground(),
-            ),
-
-            // Gentle falling blossom petals, pastel butterflies & sky sparkles around Elder view
-            if (isElder)
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: _ElderCognitiveFallingPetalsBackdrop(),
-                ),
-              ),
-
-            // Animated swaying floral garden along the bottom of the screen for Elder view
-            if (isElder)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _buildAnimatedBottomFlowerGarden(),
+            // Caregiver view keeps its subtle therapeutic backdrop; Elder view uses the
+            // clean, calm Overview & Emotional Wellness canvas (AppColors.page).
+            if (!isElder)
+              Positioned.fill(
+                child: _buildSubtleTherapeuticBackground(),
               ),
 
             // Main scrollable workspace
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                isElder ? 20 : 24,
-                isElder ? 12 : 20,
-                isElder ? 20 : 24,
+                isElder ? 24 : 24,
+                isElder ? 20 : 20,
+                isElder ? 24 : 24,
                 isElder
                     ? (isSinhala && hasStartedForLang && _isSinhalaKeyboardOpen
                         ? 320
-                        : 85)
+                        : 40)
                     : 20,
               ),
               child: isElder
@@ -2553,640 +2538,914 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
         ? 'දැන් අපි මතක පරීක්ෂාව ආරම්භ කරමු'
         : "Now let's start the assessment";
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 12),
-          child: Container(
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Full-Width Overview/Emotional-matched Hero Banner (crisp foregroundDecoration border — zero corner seam)
+          Container(
             width: double.infinity,
+            constraints: const BoxConstraints(minHeight: 196),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFFFFFFFF),
-                  Color(0xFFFCF9FF),
-                  Color(0xFFF5EEFF),
-                  Color(0xFFEDE4FF),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: const Color(0xFFD8B4FE).withValues(alpha: 0.72),
-                width: 1.5,
-              ),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF6C3FC5).withValues(alpha: 0.13),
-                  blurRadius: 34,
-                  offset: const Offset(0, 14),
-                ),
-                BoxShadow(
-                  color: const Color(0xFFEC4899).withValues(alpha: 0.05),
+                  color: AppColors.navy.withValues(alpha: 0.05),
                   blurRadius: 20,
-                  offset: const Offset(0, 4),
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(27),
-              child: Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  // Symmetrical soft ambient glowing orbs (top-left & top-right)
-                  Positioned(
-                    top: -85,
-                    right: -65,
-                    child: IgnorePointer(
-                      child: AnimatedBuilder(
-                        animation: _ambientPulseAnimation,
-                        builder: (context, _) {
-                          final s = _ambientPulseAnimation.value;
-                          return Container(
-                            width: 220 * s,
-                            height: 220 * s,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  const Color(0xFFC4B5FD).withValues(alpha: 0.34),
-                                  const Color(0xFFC4B5FD).withValues(alpha: 0.0),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFFE5E0F3),
+                width: 1.0,
+              ),
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/journey_memory.jpg',
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0.35, 0.0),
+                    errorBuilder: (_, _, _) => Image.asset(
+                      'assets/images/elder_hero_banner_bg.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const ColoredBox(
+                        color: AppColors.lavenderBg,
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: -85,
-                    left: -65,
-                    child: IgnorePointer(
-                      child: AnimatedBuilder(
-                        animation: _ambientPulseAnimation,
-                        builder: (context, _) {
-                          final s = _ambientPulseAnimation.value;
-                          return Container(
-                            width: 220 * s,
-                            height: 220 * s,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  const Color(0xFFFBCFE8).withValues(alpha: 0.32),
-                                  const Color(0xFFFBCFE8).withValues(alpha: 0.0),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-
-                  // Top multi-color wellness ribbon
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: Container(
-                      height: 5,
-                      decoration: const BoxDecoration(
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          stops: const [0.0, 0.44, 0.68, 0.88, 1.0],
                           colors: [
-                            Color(0xFF6C3FC5),
-                            Color(0xFF8B5CF6),
-                            Color(0xFFEC4899),
-                            Color(0xFF0D9488),
+                            Colors.white.withValues(alpha: 0.96),
+                            Colors.white.withValues(alpha: 0.88),
+                            Colors.white.withValues(alpha: 0.48),
+                            Colors.white.withValues(alpha: 0.14),
+                            Colors.transparent,
                           ],
                         ),
                       ),
                     ),
                   ),
-
-                  // Main symmetrically centered content
-                  SizedBox(
-                    width: double.infinity,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // Soft pill badge
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(
+                            color: const Color(0xFFE9E1FF),
+                            width: 1.8,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.navy.withValues(alpha: 0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.92),
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(
-                                color: const Color(0xFFDDD6FE),
-                                width: 1.2,
+                          ],
+                        ),
+                        child: CarevoraAvatar(
+                          key: const ValueKey('elder_start_screen_avatar'),
+                          avatarUrl: avatarUrl,
+                          radius: 34,
+                          initials: initials,
+                          backgroundColor: AppColors.lavenderBg,
+                          foregroundColor: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 4.5,
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF6C3FC5)
-                                      .withValues(alpha: 0.08),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: const Color(0xFFE9E1FF),
                                 ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.sparkles,
-                                  size: 14,
-                                  color: Color(0xFF7C3AED),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isSinhala
-                                      ? 'සුවපහසු මතක පරීක්ෂාව'
-                                      : 'Friendly Memory Check',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF5B21B6),
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Floating Glowing Elder Avatar Centerpiece
-                          AnimatedBuilder(
-                            animation: Listenable.merge([
-                              _floatingAnimation,
-                              _ambientPulseAnimation,
-                            ]),
-                            builder: (context, child) {
-                              final pulse = _ambientPulseAnimation.value;
-                              return Transform.translate(
-                                offset: Offset(0, _floatingAnimation.value * 0.6),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Container(
-                                      width: 98 * pulse,
-                                      height: 98 * pulse,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: RadialGradient(
-                                          colors: [
-                                            const Color(0xFF8B5CF6)
-                                                .withValues(alpha: 0.22),
-                                            const Color(0xFFEC4899)
-                                                .withValues(alpha: 0.06),
-                                            Colors.transparent,
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.all(3.5),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFF6C3FC5),
-                                            Color(0xFFEC4899),
-                                            Color(0xFF8B5CF6),
-                                          ],
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF6C3FC5)
-                                                .withValues(alpha: 0.26),
-                                            blurRadius: 18,
-                                            offset: const Offset(0, 6),
-                                          ),
-                                        ],
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(2.5),
-                                        decoration: const BoxDecoration(
-                                          color: Colors.white,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: CarevoraAvatar(
-                                          key: const ValueKey(
-                                            'elder_start_screen_avatar',
-                                          ),
-                                          avatarUrl: avatarUrl,
-                                          radius: 33,
-                                          initials: initials,
-                                          backgroundColor: const Color(0xFFEDE9FE),
-                                          foregroundColor: const Color(0xFF6C3FC5),
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 2,
-                                      bottom: 4,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(5),
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFF10B981),
-                                              Color(0xFF0D9488),
-                                            ],
-                                          ),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 2,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: const Color(0xFF0D9488)
-                                                  .withValues(alpha: 0.35),
-                                              blurRadius: 6,
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Icon(
-                                          LucideIcons.brain,
-                                          size: 12,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Warm Personal Greeting
-                          Text(
-                            isSinhala
-                                ? 'ආයුබෝවන්, $displayName! 👋'
-                                : 'Welcome, $rawName! 👋',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 23,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
-                              letterSpacing: -0.3,
-                              height: 1.25,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Interactive Voice Announcement Bubble ("Now let's start the assessment")
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 15,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: _isSpeakingWelcome
-                                    ? const Color(0xFF8B5CF6)
-                                    : const Color(0xFFE2D9F9),
-                                width: _isSpeakingWelcome ? 1.7 : 1.2,
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF6C3FC5).withValues(
-                                    alpha: _isSpeakingWelcome ? 0.14 : 0.05,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.sparkles,
+                                    size: 12.5,
+                                    color: AppColors.primary,
                                   ),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 5),
-                                ),
-                              ],
-                            ),
-                            child: Wrap(
-                              spacing: 12,
-                              runSpacing: 8,
-                              alignment: WrapAlignment.center,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: _isSpeakingWelcome
-                                              ? const [
-                                                  Color(0xFF6C3FC5),
-                                                  Color(0xFFEC4899),
-                                                ]
-                                              : const [
-                                                  Color(0xFFEDE9FE),
-                                                  Color(0xFFF5F3FF),
-                                                ],
-                                        ),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        LucideIcons.volume2,
-                                        size: 17,
-                                        color: _isSpeakingWelcome
-                                            ? Colors.white
-                                            : const Color(0xFF6C3FC5),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 340),
-                                      child: Text(
-                                        '“$voicePhrase”',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF3B1F7A),
-                                          height: 1.3,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: () => _speakElderWelcomeIntro(
-                                      toggleIfSpeaking: true,
-                                    ),
-                                    borderRadius: BorderRadius.circular(18),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _isSpeakingWelcome
-                                            ? const Color(0xFF6C3FC5)
-                                            : const Color(0xFFF3ECFF),
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(
-                                          color: const Color(0xFFC4B5FD),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (_isSpeakingWelcome)
-                                            AnimatedBuilder(
-                                              animation: _waveformController,
-                                              builder: (context, _) {
-                                                final t =
-                                                    _waveformController.value *
-                                                        2 *
-                                                        math.pi;
-                                                return Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children:
-                                                      List.generate(3, (idx) {
-                                                    final h = 5.0 +
-                                                        6.0 *
-                                                            (0.5 +
-                                                                0.5 *
-                                                                    math.sin(
-                                                                      t +
-                                                                          idx *
-                                                                              1.4,
-                                                                    ));
-                                                    return Container(
-                                                      width: 2.8,
-                                                      height: h,
-                                                      margin: const EdgeInsets
-                                                          .symmetric(
-                                                        horizontal: 1.1,
-                                                      ),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white,
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                          4,
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }),
-                                                );
-                                              },
-                                            )
-                                          else
-                                            const Icon(
-                                              LucideIcons.volume2,
-                                              size: 13.5,
-                                              color: Color(0xFF6C3FC5),
-                                            ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            _isSpeakingWelcome
-                                                ? (isSinhala
-                                                    ? 'කියවමින්...'
-                                                    : 'Speaking...')
-                                                : (isSinhala
-                                                    ? 'නැවත අසන්න'
-                                                    : 'Listen Again'),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: _isSpeakingWelcome
-                                                  ? Colors.white
-                                                  : const Color(0xFF6C3FC5),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    isSinhala
+                                        ? 'CAREVORA • සුවපහසු මතක පරීක්ෂාව'
+                                        : 'CAREVORA • FRIENDLY MEMORY CHECK',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                      letterSpacing: 0.35,
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Reassuring Subtitle
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: Text(
+                            const SizedBox(height: 9),
+                            Text(
                               isSinhala
-                                  ? 'කිසිම කලබලයක් නැතුව සන්සුන්ව පිළිතුරු දෙන්න. ඔබට කටහඬින් හෝ ටයිප් කර පහසුවෙන් පිළිතුරු දිය හැකිය.'
-                                  : 'Take your time and relax. You can answer these 10 simple questions easily using your voice or by typing.',
-                              textAlign: TextAlign.center,
+                                  ? 'ආයුබෝවන්, $displayName!'
+                                  : 'Welcome, $rawName!',
                               style: const TextStyle(
-                                fontSize: 13.8,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF4B4266),
-                                height: 1.45,
+                                fontSize: 25,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.35,
+                                height: 1.2,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 16),
+                            const SizedBox(height: 5),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: Text(
+                                isSinhala
+                                    ? 'කිසිම කලබලයක් නැතුව සන්සුන්ව පිළිතුරු දෙන්න. ඔබට කටහඬින් හෝ ටයිප් කර පහසුවෙන් පිළිතුරු දිය හැකිය.'
+                                    : 'Take your time and relax. You can answer these 10 simple questions easily using your voice or by typing.',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.body,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      // Right-side Overview-style Frosted Summary Tile
+                      Container(
+                        width: 132,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFECE8F7)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.navy.withValues(alpha: 0.08),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$_answeredCount / $_totalCount',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isSinhala ? 'ප්‍රශ්න' : 'QUESTIONS',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              isSinhala ? 'මිනිත්තු 5–8' : '~5–8 Mins',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.body,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
 
-                          // 3 Friendly Reassurance Pills
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.center,
+          const SizedBox(height: 20),
+
+          // 2. Full-Width Equal-Height 2-Column Content (Voice Launch Card + Session Overview Card)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isWide = constraints.maxWidth >= 820;
+
+              final launchCard = Container(
+                padding: const EdgeInsets.all(26),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFE5E0F3)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: 0.04),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE9E1FF)),
+                              ),
+                              child: const Icon(
+                                LucideIcons.brain,
+                                size: 20,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isSinhala
+                                        ? 'ඔබගේ මතක පරීක්ෂාව ආරම්භ කිරීමට සූදානම්'
+                                        : 'Ready to Begin Your Guided Memory Check',
+                                    style: const TextStyle(
+                                      fontSize: 17.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isSinhala
+                                        ? 'සූදානම් වූ විට පහත බොත්තම ඔබා ආරම්භ කරන්න'
+                                        : 'Tap the button below whenever you feel comfortable',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.body,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Interactive Voice Announcement Strip
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceSecondary,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: _isSpeakingWelcome
+                                  ? AppColors.primary
+                                  : const Color(0xFFE9E1FF),
+                              width: _isSpeakingWelcome ? 1.5 : 1.0,
+                            ),
+                          ),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 10,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              _buildWelcomeHighlightChip(
-                                icon: LucideIcons.listChecks,
-                                label: isSinhala
-                                    ? 'සරල ප්‍රශ්න 10ක්'
-                                    : '10 Simple Questions',
-                                bgColor: const Color(0xFFF3ECFF),
-                                borderColor: const Color(0xFFDDD6FE),
-                                iconColor: const Color(0xFF6C3FC5),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: _isSpeakingWelcome
+                                          ? AppColors.primary
+                                          : AppColors.lavenderBg,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      LucideIcons.volume2,
+                                      size: 18,
+                                      color: _isSpeakingWelcome
+                                          ? Colors.white
+                                          : AppColors.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 340),
+                                    child: Text(
+                                      '“$voicePhrase”',
+                                      style: const TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.navy,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              _buildWelcomeHighlightChip(
-                                icon: LucideIcons.mic,
-                                label: isSinhala
-                                    ? 'කටහඬ සහාය ඇත'
-                                    : 'Voice Support Ready',
-                                bgColor: const Color(0xFFECFEFF),
-                                borderColor: const Color(0xFFA5F3FC),
-                                iconColor: const Color(0xFF0D9488),
-                              ),
-                              _buildWelcomeHighlightChip(
-                                icon: LucideIcons.heart,
-                                label: isSinhala
-                                    ? 'නිදහසේ • කලබල නැත'
-                                    : 'Relaxed • No Rush',
-                                bgColor: const Color(0xFFFDF2F8),
-                                borderColor: const Color(0xFFFBCFE8),
-                                iconColor: const Color(0xFFDB2777),
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _speakElderWelcomeIntro(
+                                    toggleIfSpeaking: true,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _isSpeakingWelcome
+                                          ? AppColors.primary
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: _isSpeakingWelcome
+                                            ? AppColors.primary
+                                            : const Color(0xFFDDD6FE),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_isSpeakingWelcome)
+                                          AnimatedBuilder(
+                                            animation: _waveformController,
+                                            builder: (context, _) {
+                                              final t =
+                                                  _waveformController.value *
+                                                      2 *
+                                                      math.pi;
+                                              return Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: List.generate(3, (idx) {
+                                                  final h = 5.0 +
+                                                      6.0 *
+                                                          (0.5 +
+                                                              0.5 *
+                                                                  math.sin(
+                                                                    t + idx * 1.4,
+                                                                  ));
+                                                  return Container(
+                                                    width: 2.8,
+                                                    height: h,
+                                                    margin: const EdgeInsets.symmetric(
+                                                      horizontal: 1.1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white,
+                                                      borderRadius:
+                                                          BorderRadius.circular(4),
+                                                    ),
+                                                  );
+                                                }),
+                                              );
+                                            },
+                                          )
+                                        else
+                                          const Icon(
+                                            LucideIcons.volume2,
+                                            size: 14,
+                                            color: AppColors.primary,
+                                          ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          _isSpeakingWelcome
+                                              ? (isSinhala
+                                                  ? 'කියවමින්...'
+                                                  : 'Speaking...')
+                                              : (isSinhala
+                                                  ? 'නැවත අසන්න'
+                                                  : 'Listen Again'),
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: _isSpeakingWelcome
+                                                ? Colors.white
+                                                : AppColors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 20),
+                        ),
+                        const SizedBox(height: 18),
 
-                          // Attractive Hero Start Assessment Button
-                          AnimatedBuilder(
-                            animation: _ambientPulseAnimation,
-                            builder: (context, child) {
-                              final glow = _ambientPulseAnimation.value;
-                              return Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(24),
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF6C3FC5),
-                                      Color(0xFF8B5CF6),
-                                      Color(0xFFEC4899),
-                                    ],
-                                    begin: Alignment.centerLeft,
-                                    end: Alignment.centerRight,
+                        // Simple 3-Step Visual Journey Bar
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildMiniStepPill(
+                                step: '1',
+                                label: isSinhala ? 'ප්‍රශ්නය අසන්න' : 'Listen or Read',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildMiniStepPill(
+                                step: '2',
+                                label: isSinhala ? 'කතා / ටයිප් කරන්න' : 'Speak or Type',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _buildMiniStepPill(
+                                step: '3',
+                                label: isSinhala ? 'සුවපහසුව අවසන් කරන්න' : 'Calm Finish',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+
+                    // Primary Start Assessment CTA + Reassuring Note
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Material(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(999),
+                          elevation: 0,
+                          child: InkWell(
+                            onTap: _beginElderAssessment,
+                            borderRadius: BorderRadius.circular(999),
+                            splashColor: Colors.white.withValues(alpha: 0.2),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 30,
+                                vertical: 15,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(alpha: 0.22),
+                                    blurRadius: 16,
+                                    offset: const Offset(0, 6),
                                   ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF6C3FC5)
-                                          .withValues(alpha: 0.28 * glow),
-                                      blurRadius: 22 * glow,
-                                      offset: const Offset(0, 8),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    hasSavedProgress
+                                        ? (isSinhala
+                                            ? 'පරීක්ෂාව දිගටම කරන්න'
+                                            : 'Continue Assessment')
+                                        : (isSinhala
+                                            ? 'පරීක්ෂාව ආරම්භ කරන්න'
+                                            : 'Start Assessment'),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                      letterSpacing: 0.15,
                                     ),
-                                    BoxShadow(
-                                      color: const Color(0xFFEC4899)
-                                          .withValues(alpha: 0.16 * glow),
-                                      blurRadius: 14 * glow,
-                                      offset: const Offset(0, 5),
-                                    ),
-                                  ],
-                                ),
-                                child: child,
-                              );
-                            },
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: _beginElderAssessment,
-                                borderRadius: BorderRadius.circular(24),
-                                splashColor:
-                                    Colors.white.withValues(alpha: 0.22),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 28,
-                                    vertical: 14,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        hasSavedProgress
-                                            ? (isSinhala
-                                                ? 'පරීක්ෂාව දිගටම කරන්න'
-                                                : 'Continue Assessment')
-                                            : (isSinhala
-                                                ? 'පරීක්ෂාව ආරම්භ කරන්න'
-                                                : 'Start Assessment'),
-                                        style: const TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Container(
-                                        width: 30,
-                                        height: 30,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.22),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.45),
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          LucideIcons.arrowRight,
-                                          size: 17,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(width: 10),
+                                  const Icon(
+                                    LucideIcons.arrowRight,
+                                    size: 18,
+                                    color: Colors.white,
                                   ),
-                                ),
+                                ],
                               ),
                             ),
                           ),
-                          const SizedBox(height: 10),
-
-                          Text(
-                            isSinhala
-                                ? 'සූදානම් වූ විට ඉහත බොත්තම ඔබා ආරම්භ කරන්න'
-                                : 'Tap the button above whenever you are ready',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF7C7199),
-                            ),
+                        ),
+                        Text(
+                          isSinhala
+                              ? 'ඔබේ පිළිතුරු ස්වයංක්‍රීයව සුරැකේ'
+                              : 'Your answers save automatically at every step',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.muted,
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+
+              final infoCard = Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFE5E0F3)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: 0.04),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isSinhala ? 'පහසු මාර්ගෝපදේශය' : 'Session Overview',
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _buildWelcomeGuideRow(
+                      icon: LucideIcons.listChecks,
+                      title: isSinhala ? 'සරල ප්‍රශ්න 10ක්' : '10 Simple Questions',
+                      subtitle: isSinhala
+                          ? 'දෛනික මතකය සහ අවධානය සඳහා පහසු ප්‍රශ්න'
+                          : 'Short, friendly memory & orientation prompts',
+                      bgColor: AppColors.lavenderBg,
+                      iconColor: AppColors.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildWelcomeGuideRow(
+                      icon: LucideIcons.mic,
+                      title: isSinhala ? 'කටහඬ සහාය ඇත' : 'Voice Support Ready',
+                      subtitle: isSinhala
+                          ? 'කටහඬින් කියන්න හෝ ටයිප් කර පිළිතුරු දෙන්න'
+                          : 'Answer comfortably by speaking or typing',
+                      bgColor: const Color(0xFFECFDF5),
+                      iconColor: const Color(0xFF059669),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildWelcomeGuideRow(
+                      icon: LucideIcons.heart,
+                      title: isSinhala ? 'නිදහසේ • කලබල නැත' : 'Relaxed • No Rush',
+                      subtitle: isSinhala
+                          ? 'ඔබට අවශ්‍ය තරම් වේලාව ගෙන සන්සුන්ව කරන්න'
+                          : 'Go at your own calm pace — pause anytime',
+                      bgColor: const Color(0xFFF8FAFC),
+                      iconColor: AppColors.primaryDeep,
+                    ),
+                  ],
+                ),
+              );
+
+              if (isWide) {
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 6, child: launchCard),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 4, child: infoCard),
+                    ],
                   ),
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  launchCard,
+                  const SizedBox(height: 16),
+                  infoCard,
                 ],
+              );
+            },
+          ),
+
+          const SizedBox(height: 20),
+
+          // 3. Full-Width "What We Gently Check Today" 3-Card Row (fills viewport cleanly like Overview)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isSinhala ? 'අද අපි පරීක්ෂා කරන අංශ' : 'What We Gently Check Today',
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFE5E0F3)),
+                ),
+                child: Text(
+                  isSinhala ? 'ප්‍රධාන අංශ 3ක්' : '3 Core Wellness Areas',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.body,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isWide = constraints.maxWidth >= 780;
+              final cards = [
+                _buildWelcomeDomainHighlightCard(
+                  indexTag: '01 • ${isSinhala ? 'දැනුවත්භාවය' : 'ORIENTATION'}',
+                  title: isSinhala ? 'දිනය සහ අවට පරිසරය' : 'Everyday Orientation',
+                  subtitle: isSinhala
+                      ? 'අද දවස, මාසය සහ ඔබ සිටින ස්ථානය පිළිබඳ සරල ප්‍රශ්න'
+                      : 'Calm prompts about today’s day, date, and familiar surroundings',
+                  icon: LucideIcons.compass,
+                  iconBg: AppColors.lavenderBg,
+                  iconColor: AppColors.primary,
+                ),
+                _buildWelcomeDomainHighlightCard(
+                  indexTag: '02 • ${isSinhala ? 'මතකය' : 'MEMORY & RECALL'}',
+                  title: isSinhala ? 'වචන සහ කෙටි මතකය' : 'Gentle Memory Recall',
+                  subtitle: isSinhala
+                      ? 'කෙටි වචන කිහිපයක් මතක තබා ගැනීම සහ නැවත කීම'
+                      : 'Easy, friendly word remembrance designed to keep your mind sharp',
+                  icon: LucideIcons.sparkles,
+                  iconBg: const Color(0xFFECFDF5),
+                  iconColor: const Color(0xFF059669),
+                ),
+                _buildWelcomeDomainHighlightCard(
+                  indexTag: '03 • ${isSinhala ? 'අවධානය' : 'ATTENTION'}',
+                  title: isSinhala ? 'අවධානය සහ සිතීම' : 'Focus & Reasoning',
+                  subtitle: isSinhala
+                      ? 'සරල ගණන් කිරීම සහ දෛනික සිතීමේ පුරුදු'
+                      : 'Light number thinking and everyday problem-solving at your own pace',
+                  icon: LucideIcons.lightbulb,
+                  iconBg: const Color(0xFFEEF2FF),
+                  iconColor: const Color(0xFF4F46E5),
+                ),
+              ];
+
+              if (isWide) {
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: cards[0]),
+                      const SizedBox(width: 16),
+                      Expanded(child: cards[1]),
+                      const SizedBox(width: 16),
+                      Expanded(child: cards[2]),
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  cards[0],
+                  const SizedBox(height: 12),
+                  cards[1],
+                  const SizedBox(height: 12),
+                  cards[2],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiniStepPill({required String step, required String label}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSecondary,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFECE8F7)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.lavenderBg,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              step,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
               ),
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWelcomeDomainHighlightCard({
+    required String indexTag,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.035),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  indexTag,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: iconColor,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: AppColors.body,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWelcomeGuideRow({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color bgColor,
+    required Color iconColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSecondary,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFECE8F7)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -3238,29 +3497,104 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
         ? currentQ.promptSinhala
         : currentQ.prompt;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 920),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. Attractive Welcome Elder Hero Banner (Minimal Words + Profile Picture)
-            _buildElderWelcomeHeroBanner(progressPct, isSinhala),
-            const SizedBox(height: 14),
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Full-Width Overview/Emotional-matched Elder Hero Banner
+          _buildElderWelcomeHeroBanner(progressPct, isSinhala),
+          const SizedBox(height: 18),
 
-            // 2. Smart, Minimal, Attractive Question & Voice Studio Card
-            _buildElderSmartQuestionStudio(
-              currentQ: currentQ,
-              promptText: promptText,
-              progressPct: progressPct,
-              isSinhala: isSinhala,
-              isLastQuestion: isLastQuestion,
-              isAnswered: isAnswered,
-              hasStatus: hasStatus,
-              statusOk: statusOk,
+          // 2. Full-Width Question & Voice Studio Card
+          _buildElderSmartQuestionStudio(
+            currentQ: currentQ,
+            promptText: promptText,
+            progressPct: progressPct,
+            isSinhala: isSinhala,
+            isLastQuestion: isLastQuestion,
+            isAnswered: isAnswered,
+            hasStatus: hasStatus,
+            statusOk: statusOk,
+          ),
+          const SizedBox(height: 16),
+
+          // 3. Calm Comfort Reassurance Strip below Question Studio
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE5E0F3)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-          ],
-        ),
+            child: Wrap(
+              spacing: 18,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: AppColors.lavenderBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        LucideIcons.heartHandshake,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      isSinhala
+                          ? 'කලබල නොවී සන්සුන්ව පිළිතුරු දෙන්න — අවශ්‍ය ඕනෑම වේලාවක "කියවන්න" ඔබා ප්‍රශ්නය නැවත අසන්න.'
+                          : 'Take your time — tap "Read Aloud" anytime to hear the question again, or switch freely between voice and typing.',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.body,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.shieldCheck, size: 13, color: Color(0xFF059669)),
+                      const SizedBox(width: 5),
+                      Text(
+                        isSinhala ? 'ස්වයංක්‍රීයව සුරැකේ' : 'Auto-Saved',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -3284,95 +3618,67 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
 
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 118),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFFFFFF),
-            Color(0xFFFAF7FF),
-            Color(0xFFF3ECFF),
-            Color(0xFFEDE4FF),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: const Color(0xFFD8B4FE).withValues(alpha: 0.65),
-          width: 1.5,
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6C3FC5).withValues(alpha: 0.12),
-            blurRadius: 34,
-            offset: const Offset(0, 12),
+            color: AppColors.navy.withValues(alpha: 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(27),
-        child: Stack(
-          children: [
-            // Decorative glowing AI rings on the right
-            Positioned(
-              top: -70,
-              right: -50,
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _ambientPulseAnimation,
-                  builder: (context, _) {
-                    final s = _ambientPulseAnimation.value;
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          width: 260 * s,
-                          height: 260 * s,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                const Color(0xFFC4B5FD).withValues(alpha: 0.42),
-                                const Color(0xFFC4B5FD).withValues(alpha: 0.0),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 190,
-                          height: 190,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFE5E0F3),
+          width: 1.0,
+        ),
+      ),
+      child: Stack(
+        children: [
+          // Soft Overview/Emotional-matched photographic backdrop
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/journey_memory.jpg',
+              fit: BoxFit.cover,
+              alignment: const Alignment(0.35, 0.0),
+              errorBuilder: (_, _, _) => Image.asset(
+                'assets/images/elder_hero_banner_bg.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const ColoredBox(
+                  color: AppColors.lavenderBg,
                 ),
               ),
             ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    stops: const [0.0, 0.44, 0.72, 1.0],
+                    colors: [
+                      Colors.white.withValues(alpha: 0.96),
+                      Colors.white.withValues(alpha: 0.86),
+                      Colors.white.withValues(alpha: 0.46),
+                      Colors.white.withValues(alpha: 0.14),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
 
-            // Top multi-color Smart AI gradient bar
-            Container(
-              height: 5,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
+            child: SizedBox(
               width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF6C3FC5),
-                    Color(0xFF8B5CF6),
-                    Color(0xFFEC4899),
-                    Color(0xFF0D9488),
-                  ],
-                ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
               child: Wrap(
                 spacing: 16,
                 runSpacing: 12,
@@ -3382,124 +3688,85 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Glowing Elder Profile Picture Avatar
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Color(0xFF6C3FC5),
-                                  Color(0xFFEC4899),
-                                  Color(0xFF8B5CF6),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF6C3FC5).withValues(alpha: 0.28),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                              ),
-                              child: CarevoraAvatar(
-                                key: const ValueKey('elder_welcome_hero_avatar'),
-                                avatarUrl: avatarUrl,
-                                radius: 26,
-                                initials: initials,
-                                backgroundColor: const Color(0xFFEDE9FE),
-                                foregroundColor: const Color(0xFF6C3FC5),
-                              ),
-                            ),
+                      // Clean Overview/Emotional-style bordered Carevora Avatar
+                      Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(
+                            color: const Color(0xFFE9E1FF),
+                            width: 1.8,
                           ),
-                          Positioned(
-                            right: 1,
-                            bottom: 1,
-                            child: Container(
-                              width: 14,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                              ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.navy.withValues(alpha: 0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
                             ),
-                          ),
-                          Positioned(
-                            top: -2,
-                            right: -2,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFFF59E0B), Color(0xFFF97316)],
-                                ),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 1.5),
-                              ),
-                              child: const Icon(
-                                LucideIcons.sparkles,
-                                size: 9,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        child: CarevoraAvatar(
+                          key: const ValueKey('elder_welcome_hero_avatar'),
+                          avatarUrl: avatarUrl,
+                          radius: 26,
+                          initials: initials,
+                          backgroundColor: AppColors.lavenderBg,
+                          foregroundColor: AppColors.primary,
+                        ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 16),
 
-                      // Short, Clear Welcome Name & Subtitle
+                      // Short, Clear Welcome Name & Overview-style Pill Subtitle
                       Flexible(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: const Color(0xFFE9E1FF)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.sparkles,
+                                    size: 11.5,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      isSinhala
+                                          ? 'මතක පරීක්ෂාව • $facilityName'
+                                          : 'SMART MEMORY CHECK • $facilityName',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                        letterSpacing: 0.3,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
                             Text(
                               isSinhala
-                                  ? 'ආයුබෝවන්, $displayName! 👋'
-                                  : 'Welcome, $rawName! 👋',
+                                  ? 'ආයුබෝවන්, $displayName!'
+                                  : 'Welcome, $rawName!',
                               style: const TextStyle(
-                                fontSize: 20,
+                                fontSize: 21,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.navy,
                                 letterSpacing: -0.3,
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.sparkles,
-                                  size: 13,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    isSinhala
-                                        ? 'මතක පරීක්ෂාව • $facilityName'
-                                        : 'Smart Memory Check • $facilityName',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF5B21B6),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
                             ),
                           ],
                         ),
@@ -3507,35 +3774,35 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                     ],
                   ),
 
-                  // Right-side Compact Progress Ring & Quick Buttons
+                  // Right-side Compact Progress Ring & Clean Carevora Buttons
                   Wrap(
                     spacing: 10,
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFDDD6FE)),
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             SizedBox(
-                              width: 38,
-                              height: 38,
+                              width: 36,
+                              height: 36,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
                                   CircularProgressIndicator(
                                     value: _totalCount == 0 ? 0.0 : (progressPct / 100.0),
-                                    strokeWidth: 4.5,
+                                    strokeWidth: 4.0,
                                     strokeCap: StrokeCap.round,
-                                    backgroundColor: const Color(0xFFEDE9FE),
+                                    backgroundColor: AppColors.lavenderBg,
                                     valueColor: const AlwaysStoppedAnimation<Color>(
-                                      Color(0xFF6C3FC5),
+                                      AppColors.primary,
                                     ),
                                   ),
                                   Text(
@@ -3553,7 +3820,7 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                             Text(
                               '$_answeredCount / $_totalCount',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.navy,
                               ),
@@ -3564,53 +3831,36 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.96),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: const Color(0xFFD4C5FC),
-                            width: 1.5,
+                            color: const Color(0xFFDDD6FE),
+                            width: 1.2,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF6C3FC5).withValues(alpha: 0.10),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                         child: Material(
                           color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(17),
+                          borderRadius: BorderRadius.circular(999),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: _returnToElderWelcomeScreen,
-                            hoverColor: const Color(0xFF6C3FC5).withValues(alpha: 0.06),
-                            splashColor: const Color(0xFF6C3FC5).withValues(alpha: 0.12),
+                            hoverColor: AppColors.lavenderBg,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF3EEFF),
-                                      borderRadius: BorderRadius.circular(11),
-                                    ),
-                                    child: const Icon(
-                                      LucideIcons.arrowLeft,
-                                      size: 18,
-                                      color: AppColors.primary,
-                                    ),
+                                  const Icon(
+                                    LucideIcons.arrowLeft,
+                                    size: 16,
+                                    color: AppColors.primary,
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 7),
                                   Text(
                                     isSinhala ? 'ආපසු' : 'Back',
                                     style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
                                       color: AppColors.primary,
-                                      letterSpacing: 0.1,
                                     ),
                                   ),
                                 ],
@@ -3621,62 +3871,33 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                       ),
                       Container(
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFFFFFF), Color(0xFFF5F0FF)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: const Color(0xFFC4B5FD),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF6C3FC5).withValues(alpha: 0.13),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Material(
                           color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(17),
+                          borderRadius: BorderRadius.circular(999),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: _startNewAssessmentSession,
-                            hoverColor: const Color(0xFF6C3FC5).withValues(alpha: 0.08),
-                            splashColor: const Color(0xFF6C3FC5).withValues(alpha: 0.15),
+                            hoverColor: Colors.white.withValues(alpha: 0.12),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [Color(0xFF6C3FC5), Color(0xFF8B5CF6)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      borderRadius: BorderRadius.circular(11),
-                                    ),
-                                    child: const Icon(
-                                      LucideIcons.rotateCcw,
-                                      size: 18,
-                                      color: Colors.white,
-                                    ),
+                                  const Icon(
+                                    LucideIcons.rotateCcw,
+                                    size: 15,
+                                    color: Colors.white,
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 7),
                                   Text(
                                     isSinhala ? 'මුල සිට' : 'Reset',
                                     style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF5B21B6),
-                                      letterSpacing: 0.1,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
                                     ),
                                   ),
                                 ],
@@ -3690,8 +3911,8 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -3712,56 +3933,31 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
   }) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFFFFF), Color(0xFFFCF9FF), Color(0xFFF9F5FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(28),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFD8B4FE).withValues(alpha: 0.72),
-          width: 1.6,
+          color: const Color(0xFFE2E8F0),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6C3FC5).withValues(alpha: 0.11),
-            blurRadius: 34,
-            offset: const Offset(0, 12),
-          ),
-          BoxShadow(
-            color: const Color(0xFFEC4899).withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(27),
+        borderRadius: BorderRadius.circular(21),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top multi-color Aurora ribbon harmonized with the Hero Banner
-            Container(
-              height: 5.5,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF6C3FC5),
-                    Color(0xFF9333EA),
-                    Color(0xFFEC4899),
-                    Color(0xFF0D9488),
-                  ],
-                ),
-              ),
-            ),
-
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Question Header + Saved Badge
+                  // 1. Clean Emotional-matched Question Header + Saved Badge
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -3771,35 +3967,20 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              width: 42,
-                              height: 42,
+                              width: 40,
+                              height: 40,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF6C3FC5),
-                                    Color(0xFF9333EA),
-                                    Color(0xFFEC4899),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF7C3AED)
-                                        .withValues(alpha: 0.30),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE9E1FF)),
                               ),
                               child: Text(
                                 '${_currentIndex + 1}',
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18.5,
-                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.primary,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
@@ -3809,25 +3990,33 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    isSinhala
-                                        ? 'ප්‍රශ්නය ${_currentIndex + 1} / $_totalCount'
-                                        : 'Question ${_currentIndex + 1} of $_totalCount',
-                                    style: const TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFF1E1B4B),
-                                      letterSpacing: -0.2,
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.lavenderBg,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: const Color(0xFFDDD6FE)),
+                                    ),
+                                    child: Text(
+                                      isSinhala
+                                          ? 'මතක ප්‍රශ්නය ${_currentIndex + 1} / $_totalCount'
+                                          : 'Question ${_currentIndex + 1} of $_totalCount',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primaryDeep,
+                                      ),
                                     ),
                                   ),
+                                  const SizedBox(height: 4),
                                   Text(
                                     isSinhala
                                         ? 'සන්සුන්ව සිතා හඬින් හෝ ටයිප් කර පිළිතුරු දෙන්න'
                                         : 'Take your time — speak or type your answer',
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF64748B),
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.body,
                                     ),
                                   ),
                                 ],
@@ -3840,13 +4029,13 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                       _buildAnimatedAnswerSavedChip(currentQ.id),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
                   // 2. Interactive 10-Step Bar
                   _buildStepIndicator(true),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
-                  // 3. Radiant Pastel Question Prompt Stage (Minimal Text + Read Aloud)
+                  // 3. Clean Serene Question Prompt Card (Matching Emotional Wellness)
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 280),
                     switchInCurve: Curves.easeOutCubic,
@@ -3856,127 +4045,65 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                       child: Container(
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [
-                              Color(0xFFFAF5FF),
-                              Color(0xFFF3E8FF),
-                              Color(0xFFFDF2F8),
-                              Color(0xFFF0FDFA),
-                            ],
-                            stops: [0.0, 0.42, 0.78, 1.0],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(22),
+                          color: AppColors.surfaceSecondary,
+                          borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: const Color(0xFFD8B4FE),
-                            width: 1.5,
+                            color: const Color(0xFFE9E1FF),
+                            width: 1.0,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF7C3AED)
-                                  .withValues(alpha: 0.08),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(21),
-                          child: Stack(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Soft decorative ambient corner circle
-                              Positioned(
-                                right: -26,
-                                bottom: -32,
-                                child: IgnorePointer(
-                                  child: Container(
-                                    width: 130,
-                                    height: 130,
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  _buildInfoChip(
+                                    label: _translateCategory(
+                                      currentQ.category,
+                                      isSinhala,
+                                    ),
+                                    icon: LucideIcons.brain,
+                                    background: Colors.white,
+                                    color: AppColors.primary,
+                                    borderColor: const Color(0xFFDDD6FE),
+                                  ),
+                                  _buildListenButton(promptText),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 4,
+                                    height: 32,
+                                    margin: const EdgeInsets.only(
+                                      top: 3,
+                                      right: 12,
+                                    ),
                                     decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: RadialGradient(
-                                        colors: [
-                                          const Color(0xFFEC4899)
-                                              .withValues(alpha: 0.12),
-                                          const Color(0xFFEC4899)
-                                              .withValues(alpha: 0.0),
-                                        ],
+                                      color: AppColors.primary,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      promptText,
+                                      style: const TextStyle(
+                                        fontSize: 23,
+                                        height: 1.38,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.navy,
+                                        letterSpacing: -0.25,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  16,
-                                  20,
-                                  18,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        _buildInfoChip(
-                                          label: _translateCategory(
-                                            currentQ.category,
-                                            isSinhala,
-                                          ),
-                                          icon: LucideIcons.brain,
-                                          background: Colors.white.withValues(
-                                            alpha: 0.94,
-                                          ),
-                                          color: const Color(0xFF6D28D9),
-                                          borderColor: const Color(0xFFD8B4FE),
-                                        ),
-                                        _buildListenButton(promptText),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Container(
-                                          width: 4.5,
-                                          height: 34,
-                                          margin: const EdgeInsets.only(
-                                            top: 3,
-                                            right: 12,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: const LinearGradient(
-                                              colors: [
-                                                Color(0xFF6C3FC5),
-                                                Color(0xFFEC4899),
-                                              ],
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            promptText,
-                                            style: const TextStyle(
-                                              fontSize: 25,
-                                              height: 1.38,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF1E1B4B),
-                                              letterSpacing: -0.25,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
+                                ],
                               ),
                             ],
                           ),
@@ -3984,41 +4111,21 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
-                  // 4. Smart Voice + Text Answer Studio (Tactile & Warm)
+                  // 4. Clean Voice + Text Answer Studio (Matching Emotional Wellness Voice Card)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      gradient: _isListening
-                          ? const LinearGradient(
-                              colors: [Color(0xFFECFDF5), Color(0xFFF0FDFA)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            )
-                          : const LinearGradient(
-                              colors: [Color(0xFFFFFFFF), Color(0xFFF7F5FF)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                      borderRadius: BorderRadius.circular(22),
+                      color: _isListening ? const Color(0xFFECFDF5) : Colors.white,
+                      borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: _isListening
                             ? const Color(0xFF34D399)
-                            : const Color(0xFFE2DAF8),
-                        width: _isListening ? 2.0 : 1.4,
+                            : const Color(0xFFE2E8F0),
+                        width: _isListening ? 1.8 : 1.0,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (_isListening
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFF6C3FC5))
-                              .withValues(alpha: _isListening ? 0.14 : 0.05),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4214,39 +4321,24 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                             ],
                             Container(
                               decoration: BoxDecoration(
-                                gradient: isLastQuestion
-                                    ? const LinearGradient(
-                                        colors: [
-                                          Color(0xFF059669),
-                                          Color(0xFF0D9488),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      )
-                                    : const LinearGradient(
-                                        colors: [
-                                          Color(0xFF6C3FC5),
-                                          Color(0xFF9333EA),
-                                          Color(0xFFEC4899),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                borderRadius: BorderRadius.circular(16),
+                                color: isLastQuestion
+                                    ? const Color(0xFF059669)
+                                    : AppColors.primary,
+                                borderRadius: BorderRadius.circular(14),
                                 boxShadow: [
                                   BoxShadow(
                                     color: (isLastQuestion
-                                            ? const Color(0xFF0D9488)
-                                            : const Color(0xFF7C3AED))
-                                        .withValues(alpha: 0.32),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 5),
+                                            ? const Color(0xFF059669)
+                                            : AppColors.primary)
+                                        .withValues(alpha: 0.22),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
                                   ),
                                 ],
                               ),
                               child: Material(
                                 color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(14),
                                 clipBehavior: Clip.antiAlias,
                                 child: InkWell(
                                   onTap: () {

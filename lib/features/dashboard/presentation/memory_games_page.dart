@@ -197,6 +197,24 @@ class _MemoryGamesPageState extends ConsumerState<MemoryGamesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authProvider).state;
+    final isElderHub = auth.isElder && _activeGame == MemoryGameType.none;
+
+    if (isElderHub) {
+      return Scaffold(
+        backgroundColor: AppColors.page,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: _buildCurrentView(),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.dashboardBg,
       body: _GentleAmbientBackground(
@@ -273,6 +291,7 @@ class _MemoryGamesPageState extends ConsumerState<MemoryGamesPage> {
           return ElderMemoryGameWorldHub(
             isSinhala: isSinhala,
             userName: auth.userName ?? 'Friend',
+            userAvatarUrl: auth.avatarUrl,
             incomingInvites: _hubIncomingInvitesForMe,
             onPlaySequence: () => _selectGame(MemoryGameType.sequence),
             onPlayPairs: () => _selectGame(MemoryGameType.pairs),
