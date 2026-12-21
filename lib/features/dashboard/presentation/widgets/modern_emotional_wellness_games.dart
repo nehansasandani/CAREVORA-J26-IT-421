@@ -499,42 +499,42 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
       'si': 'සතුට',
       'en': 'Joy',
       'points': 10,
-      'color': Color(0xFFEC4899),
+      'color': Color(0xFFEDE9FE), // Soft Lavender
     },
     {
       'emoji': '☀️',
       'si': 'ආලෝකය',
       'en': 'Warmth',
       'points': 15,
-      'color': Color(0xFFF59E0B),
+      'color': Color(0xFFFAF6EE), // Warm Cream
     },
     {
       'emoji': '🕊️',
       'si': 'සාමය',
       'en': 'Peace',
       'points': 15,
-      'color': Color(0xFF0EA5E9),
+      'color': Color(0xFFEEF2FF), // Soft Periwinkle
     },
     {
       'emoji': '💛',
       'si': 'ආදරය',
       'en': 'Love',
       'points': 20,
-      'color': Color(0xFF10B981),
+      'color': Color(0xFFECFDF5), // Pale Sage
     },
     {
       'emoji': '🦋',
       'si': 'සැනසුම',
       'en': 'Calm',
       'points': 15,
-      'color': Color(0xFF8B5CF6),
+      'color': Color(0xFFF3E8FF), // Soft Lilac
     },
     {
       'emoji': '⭐',
       'si': 'තරුව',
       'en': 'Star!',
       'points': 25,
-      'color': Color(0xFFD97706),
+      'color': Color(0xFFFFFFFF), // Crisp Pearl White
     },
   ];
 
@@ -669,7 +669,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         praiseMessage: isSi
             ? 'ඔබ සතුටු බුබුළු $_poppedCount ක් අල්ලාගෙන සිතට ලොකු සැනසීමක් එක් කරගත්තා!'
             : 'You popped $_poppedCount joyful bubbles and brought peaceful calm to your mind!',
-        primaryColor: const Color(0xFF0EA5E9),
+        primaryColor: AppColors.primary,
         onPlayAgain: _startRound,
         onCollectAndReturn: () =>
             widget.onComplete(_marks, stars == 0 ? 1 : stars),
@@ -681,7 +681,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Top Header & HUD
+        // Top Header & HUD (CAREVORA Dashboard Theme)
         Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -696,8 +696,9 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF0369A1),
-                side: const BorderSide(color: Color(0xFFBAE6FD)),
+                foregroundColor: AppColors.primary,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFE9E1FF)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -710,21 +711,21 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
                 _hudBadge(
                   icon: Icons.star_rounded,
                   label: isSi ? 'ලකුණු: $_marks' : 'Marks: $_marks',
-                  bg: const Color(0xFFFFFBEB),
-                  fg: const Color(0xFFB45309),
+                  bg: AppColors.lavenderBg,
+                  fg: AppColors.primary,
                 ),
                 _hudBadge(
                   icon: Icons.timer_outlined,
                   label: '${_secondsLeft}s',
-                  bg: const Color(0xFFE0F2FE),
-                  fg: const Color(0xFF0369A1),
+                  bg: Colors.white,
+                  fg: AppColors.navy,
                 ),
                 if (_combo >= 2)
                   _hudBadge(
                     icon: Icons.local_fire_department_rounded,
                     label: '${_combo}x',
-                    bg: const Color(0xFFFCE7F3),
-                    fg: const Color(0xFFBE185D),
+                    bg: AppColors.lavenderBg,
+                    fg: AppColors.primaryDeep,
                   ),
               ],
             ),
@@ -732,22 +733,18 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         ),
         const SizedBox(height: 16),
 
-        // Breathing Lotus Companion Strip
+        // Breathing Lotus Companion Strip (Soft CAREVORA Editorial Surface)
         AnimatedContainer(
           duration: const Duration(milliseconds: 800),
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isInhaling
-                  ? const [Color(0xFFE0F2FE), Color(0xFFF0FDFA)]
-                  : const [Color(0xFFEDE9FE), Color(0xFFFCE7F3)],
-            ),
+            color: isInhaling ? AppColors.lavenderBg : Colors.white,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isInhaling
-                  ? const Color(0xFF7DD3FC)
-                  : const Color(0xFFD8B4FE),
+                  ? const Color(0xFFDCD3F8)
+                  : const Color(0xFFE2E8F0),
             ),
           ),
           child: Row(
@@ -800,30 +797,29 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
         ),
         const SizedBox(height: 16),
 
-        // Interactive Floating Bubble Sky Pond
+        // Calm CAREVORA Light Lavender & Ivory Bubble Pond
         Container(
           width: double.infinity,
           height: 410,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [
-                Color(0xFF0F172A),
-                Color(0xFF1E3A5F),
-                Color(0xFF0F766E),
+                Color(0xFFF8F6FF),
+                Color(0xFFFAF9F6),
               ],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-              width: 1.5,
+              color: const Color(0xFFDCD3F8),
+              width: 1.3,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0EA5E9).withValues(alpha: 0.2),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
+                color: AppColors.navy.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
@@ -833,23 +829,7 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
               builder: (context, box) {
                 return Stack(
                   children: [
-                    // Subtle decorative moon & stars
-                    Positioned(
-                      top: 20,
-                      right: 28,
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFFEF08A).withValues(alpha: 0.2),
-                        ),
-                        child: const Center(
-                          child: Text('🌙', style: TextStyle(fontSize: 24)),
-                        ),
-                      ),
-                    ),
-                    // Floating interactive bubbles
+                    // Floating interactive bubbles (soft pastel, dark-navy readable text)
                     ..._bubbles.map((b) {
                       final left =
                           (b.xFraction * (box.maxWidth - b.size)).clamp(8.0, box.maxWidth - b.size - 8.0);
@@ -867,23 +847,16 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
                               height: b.size,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0.92),
-                                    b.color.withValues(alpha: 0.78),
-                                    b.color.withValues(alpha: 0.96),
-                                  ],
-                                  center: const Alignment(-0.3, -0.35),
-                                ),
+                                color: b.color,
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                  width: 2,
+                                  color: AppColors.primary.withValues(alpha: 0.28),
+                                  width: 1.6,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: b.color.withValues(alpha: 0.45),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 5),
+                                    color: AppColors.navy.withValues(alpha: 0.08),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
                                   ),
                                 ],
                               ),
@@ -892,24 +865,24 @@ class _CalmBubblesHarmonyGameState extends State<CalmBubblesHarmonyGame> {
                                 children: [
                                   Text(
                                     b.emoji,
-                                    style: const TextStyle(fontSize: 26),
+                                    style: const TextStyle(fontSize: 25),
                                   ),
                                   Text(
                                     isSi ? b.wordSi : b.wordEn,
                                     style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
                                     '+${b.points}',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white.withValues(alpha: 0.95),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ],
@@ -1790,26 +1763,22 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
         ),
         const SizedBox(height: 16),
 
-        // Evening Festival Courtyard Board
+        // Light CAREVORA Editorial Lantern Courtyard Board
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: const Color(0xFFF8F6FF),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: const Color(0xFFFBBF24).withValues(alpha: 0.45),
-              width: 1.5,
+              color: const Color(0xFFDCD3F8),
+              width: 1.3,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF312E81).withValues(alpha: 0.25),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+                color: AppColors.navy.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
@@ -1819,13 +1788,13 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 11,
+                  vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
+                    color: const Color(0xFFE9E1FF),
                   ),
                 ),
                 child: Text(
@@ -1833,7 +1802,7 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppColors.navy,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -1850,7 +1819,6 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                     runSpacing: 14,
                     children: List.generate(_lanterns.length, (i) {
                       final item = _lanterns[i];
-                      final color = item['color'] as Color;
                       final isLit = _litLanternIndex == i;
                       return SizedBox(
                         width: tileW,
@@ -1868,29 +1836,33 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                               ),
                               decoration: BoxDecoration(
                                 color: isLit
-                                    ? color
-                                    : Colors.white.withValues(alpha: 0.1),
+                                    ? AppColors.primary
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: isLit
-                                      ? const Color(0xFFFEF08A)
-                                      : color.withValues(alpha: 0.55),
-                                  width: isLit ? 2.5 : 1.4,
+                                      ? AppColors.primaryDeep
+                                      : const Color(0xFFDCD3F8),
+                                  width: isLit ? 2.2 : 1.3,
                                 ),
-                                boxShadow: isLit
-                                    ? [
-                                        BoxShadow(
-                                          color: color.withValues(alpha: 0.75),
-                                          blurRadius: 24,
-                                          spreadRadius: 2,
-                                        ),
-                                      ]
-                                    : null,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: isLit
+                                        ? AppColors.primary.withValues(
+                                            alpha: 0.28,
+                                          )
+                                        : AppColors.navy.withValues(
+                                            alpha: 0.04,
+                                          ),
+                                    blurRadius: isLit ? 18 : 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
                               ),
                               child: Column(
                                 children: [
                                   AnimatedScale(
-                                    scale: isLit ? 1.24 : 1.0,
+                                    scale: isLit ? 1.18 : 1.0,
                                     duration: const Duration(milliseconds: 200),
                                     child: Text(
                                       item['emoji'] as String,
@@ -1902,10 +1874,12 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                                     isSi
                                         ? item['si'] as String
                                         : item['en'] as String,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      color: isLit
+                                          ? Colors.white
+                                          : AppColors.navy,
                                     ),
                                   ),
                                 ],
@@ -1932,10 +1906,9 @@ class _GoldenLanternHarmonyGameState extends State<GoldenLanternHarmonyGame> {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.45),
-                      ),
+                      foregroundColor: AppColors.primary,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFDCD3F8)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
