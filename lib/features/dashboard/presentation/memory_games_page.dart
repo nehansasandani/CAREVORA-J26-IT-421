@@ -198,9 +198,8 @@ class _MemoryGamesPageState extends ConsumerState<MemoryGamesPage> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider).state;
-    final isElderHub = auth.isElder && _activeGame == MemoryGameType.none;
 
-    if (isElderHub) {
+    if (auth.isElder) {
       return Scaffold(
         backgroundColor: AppColors.page,
         body: SafeArea(
@@ -2849,7 +2848,7 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
         _buildGameNavBar(
           gameTitle: isSi ? 'අනුපිළිවෙල මතකය' : 'Remember the Sequence',
           gameIcon: LucideIcons.sparkles,
-          gameColor: const Color(0xFF7C3AED),
+          gameColor: AppColors.primary,
           onBack: widget.onBack,
           onReset: _resetToBeginning,
           backLabel: isSi ? 'සියලුම ක්‍රීඩා' : 'All Games',
@@ -2857,206 +2856,181 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
               ? 'මට්ටම $_currentLevel / $_maxLevels • අංක $_sequenceLength'
               : 'Level $_currentLevel of $_maxLevels • $_sequenceLength Tiles',
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
 
         Container(
           width: double.infinity,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFFFFFFFF),
-                Color(0xFFFBF9FE),
-                Color(0xFFF5F3FF),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF8B5CF6).withValues(alpha: 0.22),
-              width: 1.5,
-            ),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF7C3AED).withValues(alpha: 0.10),
-                blurRadius: 30,
-                offset: const Offset(0, 10),
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22.5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Attractive Cosmic Header Banner with 3-Level Stepper, Voice & How to Play
-                _buildSequenceCosmicHeader(isSi),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFE5E0F3),
+              width: 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Clean Carevora Photographic Header Banner with 3-Level Stepper, Voice & How to Play
+              _buildSequenceCosmicHeader(isSi),
 
-                // 2. Main Interactive Game Content with Gentle Animated Pastel Backdrop
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 462),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const Positioned.fill(
-                        child: IgnorePointer(
-                          child: _SeqAmbientPlayBackdrop(),
-                        ),
+              // 2. Main Interactive Game Content
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 462),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: _SeqAmbientPlayBackdrop(),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                      if (!(_phase == _SeqPhase.success && _isFinalLevel) &&
-                          _phase != _SeqPhase.retry) ...[
-                        _buildInstructionBanner(isSi),
-                        const SizedBox(height: 12),
-                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 22),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!(_phase == _SeqPhase.success && _isFinalLevel) &&
+                              _phase != _SeqPhase.retry) ...[
+                            _buildInstructionBanner(isSi),
+                            const SizedBox(height: 14),
+                          ],
 
-                      if (_phase == _SeqPhase.showing) ...[
-                        const SizedBox(height: 14),
-                        _buildSequencePreview(isSi),
-                        const SizedBox(height: 28),
-                        SizedBox(
-                          height: 56,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF7C3AED), Color(0xFF4F46E5)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                          if (_phase == _SeqPhase.showing) ...[
+                            const SizedBox(height: 14),
+                            _buildSequencePreview(isSi),
+                            const SizedBox(height: 28),
+                            SizedBox(
+                              height: 54,
+                              child: ElevatedButton(
+                                key: const ValueKey('start_sequence_input_button'),
+                                onPressed: _startInputPhase,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shadowColor: AppColors.primary.withValues(alpha: 0.25),
+                                  padding: const EdgeInsets.symmetric(horizontal: 34),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(LucideIcons.sparkles, size: 19),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      isSi
+                                          ? 'මතකයි! සඟවා මගේ වාරය අරඹන්න'
+                                          : 'I Remember! Hide & Start My Turn',
+                                      style: AppTextStyles.button.copyWith(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(17),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF7C3AED).withValues(alpha: 0.38),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 6),
+                            ),
+                            const SizedBox(height: 14),
+                          ] else if (_phase == _SeqPhase.input) ...[
+                            const SizedBox(height: 4),
+                            _buildProgressSlots(isSi),
+                            const SizedBox(height: 16),
+                            _buildInteractiveTilesGrid(isSi),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [
+                                if (_userTaps.isNotEmpty && _isCheckingResult != true)
+                                  OutlinedButton.icon(
+                                    key: const ValueKey('seq_undo_tap_button'),
+                                    onPressed: _undoLastTap,
+                                    icon: const Icon(Icons.backspace_outlined, size: 17),
+                                    label: Text(
+                                      isSi ? 'පසුපසට (Undo)' : 'Undo Last Tap',
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: const Color(0xFFB45309),
+                                      side: const BorderSide(
+                                        color: Color(0xFFFDE68A),
+                                        width: 1.2,
+                                      ),
+                                      backgroundColor: const Color(0xFFFFFBEB),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 12,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                    ),
+                                  ),
+                                OutlinedButton.icon(
+                                  key: const ValueKey('replay_sequence_button'),
+                                  onPressed: _isCheckingResult == true ? null : _replaySequence,
+                                  icon: const Icon(LucideIcons.rotateCcw, size: 16),
+                                  label: Text(
+                                    isSi
+                                        ? 'පිළිවෙල නැවත බලන්න'
+                                        : 'Replay Sequence to Watch Again',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.primary,
+                                    side: const BorderSide(
+                                      color: Color(0xFFE9E1FF),
+                                      width: 1.2,
+                                    ),
+                                    backgroundColor: AppColors.lavenderBg,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                      vertical: 12,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    elevation: 0,
+                                  ),
                                 ),
                               ],
                             ),
-                            child: ElevatedButton(
-                              key: const ValueKey('start_sequence_input_button'),
-                              onPressed: _startInputPhase,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                foregroundColor: Colors.white,
-                                shadowColor: Colors.transparent,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 38),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(17),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(LucideIcons.sparkles, size: 21),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    isSi
-                                        ? 'මතකයි! සඟවා මගේ වාරය අරඹන්න'
-                                        : 'I Remember! Hide & Start My Turn',
-                                    style: AppTextStyles.button.copyWith(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      letterSpacing: 0.2,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ] else if (_phase == _SeqPhase.input) ...[
-                        const SizedBox(height: 4),
-                        _buildProgressSlots(isSi),
-                        const SizedBox(height: 16),
-                        _buildInteractiveTilesGrid(isSi),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 14,
-                          runSpacing: 8,
-                          children: [
-                            if (_userTaps.isNotEmpty && _isCheckingResult != true)
-                              OutlinedButton.icon(
-                                key: const ValueKey('seq_undo_tap_button'),
-                                onPressed: _undoLastTap,
-                                icon: const Icon(Icons.backspace_outlined, size: 18),
-                                label: Text(
-                                  isSi ? 'පසුපසට (Undo)' : 'Undo Last Tap',
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFEA580C),
-                                  side: const BorderSide(
-                                    color: Color(0xFFFDBA74),
-                                    width: 1.6,
-                                  ),
-                                  backgroundColor: const Color(0xFFFFF7ED),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                            OutlinedButton.icon(
-                              key: const ValueKey('replay_sequence_button'),
-                              onPressed: _isCheckingResult == true ? null : _replaySequence,
-                              icon: const Icon(LucideIcons.rotateCcw, size: 17),
-                              label: Text(
-                                isSi
-                                    ? 'පිළිවෙල නැවත බලන්න'
-                                    : 'Replay Sequence to Watch Again',
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF6D28D9),
-                                side: const BorderSide(
-                                  color: Color(0xFFDDD6FE),
-                                  width: 1.6,
-                                ),
-                                backgroundColor: const Color(0xFFFAF5FF),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 22,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                            ),
+                          ] else if (_phase == _SeqPhase.success) ...[
+                            _isFinalLevel
+                                ? _buildGrandFinishCard(isSi)
+                                : _buildSuccessView(isSi),
+                          ] else if (_phase == _SeqPhase.retry) ...[
+                            _buildRetryView(isSi),
                           ],
-                        ),
-                      ] else if (_phase == _SeqPhase.success) ...[
-                        _isFinalLevel
-                            ? _buildGrandFinishCard(isSi)
-                            : _buildSuccessView(isSi),
-                      ] else if (_phase == _SeqPhase.retry) ...[
-                        _buildRetryView(isSi),
-                      ],
                         ],
                       ),
                     ),
                   ],
                 ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
@@ -3065,221 +3039,257 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
 
   Widget _buildSequenceCosmicHeader(bool isSi) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color(0xFF2E1065),
-            Color(0xFF5B21B6),
-            Color(0xFF1D4ED8),
-            Color(0xFF0D9488),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        color: Colors.white,
+        border: Border(
+          bottom: BorderSide(color: Color(0xFFECE8F7), width: 1.0),
         ),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 14,
-        runSpacing: 10,
+      child: Stack(
         children: [
-          // Left: Title + 3-Level Visual Stepper
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 14,
-            runSpacing: 8,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                    child: const Center(
-                      child: Text('🔢', style: TextStyle(fontSize: 22)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isSi ? 'අනුපිළිවෙල මතක ක්‍රීඩාව ✨' : 'Remember the Sequence ✨',
-                        style: const TextStyle(
-                          fontSize: 18.5,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isSi
-                            ? 'මට්ටම් 3ම සම්පූර්ණ කර ජය ගන්න'
-                            : 'Complete all 3 levels to finish the challenge',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.88),
-                        ),
-                      ),
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/leisure_games.jpg',
+              fit: BoxFit.cover,
+              alignment: const Alignment(0.4, 0.0),
+              errorBuilder: (_, _, _) => const ColoredBox(
+                color: AppColors.lavenderBg,
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    stops: const [0.0, 0.50, 0.78, 1.0],
+                    colors: [
+                      Colors.white.withValues(alpha: 0.97),
+                      Colors.white.withValues(alpha: 0.92),
+                      Colors.white.withValues(alpha: 0.68),
+                      Colors.white.withValues(alpha: 0.32),
                     ],
                   ),
-                ],
+                ),
               ),
-
-              // 3-Level Progress Pills
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(_maxLevels, (idx) {
-                  final lvl = idx + 1;
-                  final tilesCount = 2 + lvl;
-                  final isCompleted = lvl < _currentLevel ||
-                      (lvl == _currentLevel && _phase == _SeqPhase.success);
-                  final isCurrent = lvl == _currentLevel && !isCompleted;
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isCompleted
-                              ? const Color(0xFF10B981)
-                              : (isCurrent
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.14)),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isCompleted
-                                ? const Color(0xFF6EE7B7)
-                                : (isCurrent
-                                    ? const Color(0xFFFDE68A)
-                                    : Colors.white.withValues(alpha: 0.30)),
-                            width: isCurrent ? 2 : 1,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 14,
+              runSpacing: 10,
+              children: [
+                // Left: Title + 3-Level Visual Stepper
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 14,
+                  runSpacing: 8,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: const Color(0xFFE9E1FF),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Text('🔢', style: TextStyle(fontSize: 20)),
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (isCompleted)
-                              const Icon(Icons.check_circle, size: 13, color: Colors.white)
-                            else
-                              Icon(
-                                isCurrent ? Icons.play_circle_fill : Icons.circle_outlined,
-                                size: 13,
-                                color: isCurrent
-                                    ? const Color(0xFF6D28D9)
-                                    : Colors.white.withValues(alpha: 0.80),
-                              ),
-                            const SizedBox(width: 4),
                             Text(
-                              isSi ? 'L$lvl ($tilesCount)' : 'L$lvl • $tilesCount',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w900,
-                                color: isCompleted
-                                    ? Colors.white
-                                    : (isCurrent
-                                        ? const Color(0xFF1E1B4B)
-                                        : Colors.white.withValues(alpha: 0.85)),
+                              isSi ? 'අනුපිළිවෙල මතක ක්‍රීඩාව' : 'Remember the Sequence',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.25,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isSi
+                                  ? 'මට්ටම් 3ම සම්පූර්ණ කර ජය ගන්න'
+                                  : 'Complete all 3 levels to finish the challenge',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.body,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      if (idx < _maxLevels - 1)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: Icon(
-                            Icons.chevron_right_rounded,
-                            size: 16,
-                            color: Colors.white.withValues(alpha: 0.60),
-                          ),
-                        ),
-                    ],
-                  );
-                }),
-              ),
-            ],
-          ),
+                      ],
+                    ),
 
-          // Right: Voice Toggle + How to Play Button
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('seq_voice_toggle_button'),
-                onPressed: _toggleVoice,
-                icon: Icon(
-                  _isVoiceOn ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                  size: 16,
+                    // 3-Level Progress Pills
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List.generate(_maxLevels, (idx) {
+                        final lvl = idx + 1;
+                        final tilesCount = 2 + lvl;
+                        final isCompleted = lvl < _currentLevel ||
+                            (lvl == _currentLevel && _phase == _SeqPhase.success);
+                        final isCurrent = lvl == _currentLevel && !isCompleted;
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isCompleted
+                                    ? const Color(0xFFECFDF5)
+                                    : (isCurrent
+                                        ? AppColors.primary
+                                        : Colors.white.withValues(alpha: 0.90)),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: isCompleted
+                                      ? const Color(0xFFA7F3D0)
+                                      : (isCurrent
+                                          ? AppColors.primary
+                                          : const Color(0xFFE5E0F3)),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isCompleted)
+                                    const Icon(
+                                      Icons.check_circle,
+                                      size: 13,
+                                      color: Color(0xFF059669),
+                                    )
+                                  else
+                                    Icon(
+                                      isCurrent
+                                          ? Icons.play_circle_fill
+                                          : Icons.circle_outlined,
+                                      size: 13,
+                                      color: isCurrent
+                                          ? Colors.white
+                                          : AppColors.muted,
+                                    ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isSi ? 'L$lvl ($tilesCount)' : 'L$lvl • $tilesCount',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: isCompleted
+                                          ? const Color(0xFF047857)
+                                          : (isCurrent
+                                              ? Colors.white
+                                              : AppColors.body),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (idx < _maxLevels - 1)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 3),
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 15,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ],
                 ),
-                label: Text(
-                  _isVoiceOn
-                      ? (isSi ? 'හඬ: ON' : 'Voice: ON')
-                      : (isSi ? 'හඬ: OFF' : 'Voice: OFF'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+
+                // Right: Voice Toggle + How to Play Button
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const ValueKey('seq_voice_toggle_button'),
+                      onPressed: _toggleVoice,
+                      icon: Icon(
+                        _isVoiceOn ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                        size: 15.5,
+                      ),
+                      label: Text(
+                        _isVoiceOn
+                            ? (isSi ? 'හඬ: ON' : 'Voice: ON')
+                            : (isSi ? 'හඬ: OFF' : 'Voice: OFF'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _isVoiceOn
+                            ? const Color(0xFF047857)
+                            : AppColors.body,
+                        backgroundColor: _isVoiceOn
+                            ? const Color(0xFFECFDF5)
+                            : Colors.white.withValues(alpha: 0.94),
+                        side: BorderSide(
+                          color: _isVoiceOn
+                              ? const Color(0xFFA7F3D0)
+                              : const Color(0xFFE5E0F3),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                        minimumSize: Size.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('seq_how_to_play_button'),
+                      onPressed: _showSequenceHowToPlayDialog,
+                      icon: const Icon(Icons.help_outline_rounded, size: 16),
+                      label: Text(
+                        isSi ? 'ක්‍රීඩා කරන ආකාරය' : 'How to Play',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        backgroundColor: Colors.white.withValues(alpha: 0.95),
+                        side: const BorderSide(
+                          color: Color(0xFFE9E1FF),
+                          width: 1.2,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        minimumSize: Size.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _isVoiceOn
-                      ? const Color(0xFFA7F3D0)
-                      : Colors.white.withValues(alpha: 0.78),
-                  backgroundColor: _isVoiceOn
-                      ? const Color(0xFF10B981).withValues(alpha: 0.22)
-                      : Colors.white.withValues(alpha: 0.08),
-                  side: BorderSide(
-                    color: _isVoiceOn
-                        ? const Color(0xFF6EE7B7).withValues(alpha: 0.75)
-                        : Colors.white.withValues(alpha: 0.35),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  minimumSize: Size.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('seq_how_to_play_button'),
-                onPressed: _showSequenceHowToPlayDialog,
-                icon: const Icon(Icons.help_outline_rounded, size: 17),
-                label: Text(
-                  isSi ? 'ක්‍රීඩා කරන ආකාරය' : 'How to Play',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: Colors.white.withValues(alpha: 0.18),
-                  side: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    width: 1.5,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  minimumSize: Size.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -4335,15 +4345,29 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
     final overall = _overallAverageScore;
     final starCount = overall >= 90 ? 5 : (overall >= 75 ? 4 : 3);
 
-    return AuroraGradientBorderFrame(
-      borderRadius: 24,
-      borderWidth: 2.8,
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.0),
+      ),
       child: _SequenceGrandCelebrationStage(
         isSinhala: isSi,
         centerContent: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('🎉 🏆 ✨', style: TextStyle(fontSize: 40)),
+            const Text('🎉 🏆 ✨', style: TextStyle(fontSize: 38)),
             const SizedBox(height: 10),
             Text(
               isSi
@@ -4351,9 +4375,10 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
                   : 'Memory Champion! Game Complete!',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
+                letterSpacing: -0.3,
               ),
             ),
             const SizedBox(height: 6),
@@ -4362,9 +4387,9 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
                   ? 'සමස්ත නිවැරදි බව: ${overall.toStringAsFixed(0)}%'
                   : 'Overall 3-Level Accuracy: ${overall.toStringAsFixed(0)}%',
               style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFFFDE68A),
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
               ),
             ),
             const SizedBox(height: 8),
@@ -4374,10 +4399,10 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
                 5,
                 (i) => Icon(
                   Icons.star_rounded,
-                  size: 30,
+                  size: 28,
                   color: i < starCount
-                      ? const Color(0xFFFACC15)
-                      : Colors.white.withValues(alpha: 0.25),
+                      ? const Color(0xFFF59E0B)
+                      : const Color(0xFFE2E8F0),
                 ),
               ),
             ),
@@ -4391,10 +4416,10 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.32),
+                        color: const Color(0xFFE9E1FF),
                       ),
                     ),
                     child: Text(
@@ -4403,8 +4428,8 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
                           : 'Level ${i + 1}: ${scores[i].toStringAsFixed(0)}%',
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
                       ),
                     ),
                   );
@@ -4416,18 +4441,18 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: const Color(0xFF6EE7B7).withValues(alpha: 0.65),
+                    color: const Color(0xFFA7F3D0),
                   ),
                 ),
                 child: Text(
                   '✓ ${_saveSuccessMessage!}',
                   style: const TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFA7F3D0),
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF047857),
                   ),
                 ),
               ),
@@ -4441,41 +4466,42 @@ class _SequenceGameViewState extends State<_SequenceGameView> {
                 ElevatedButton.icon(
                   key: const ValueKey('seq_play_again_finish_button'),
                   onPressed: _resetToBeginning,
-                  icon: const Icon(LucideIcons.rotateCcw, size: 17),
+                  icon: const Icon(LucideIcons.rotateCcw, size: 16),
                   label: Text(
                     isSi ? 'නැවත ක්‍රීඩා කරන්න' : 'Play Again',
                     style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF4C1D95),
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('seq_finish_back_to_games_button'),
                   onPressed: widget.onBack,
-                  icon: const Icon(Icons.home_rounded, size: 18),
+                  icon: const Icon(Icons.home_rounded, size: 17),
                   label: Text(
                     isSi ? 'සියලුම ක්‍රීඩා වෙත' : 'Back to All Games',
                     style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    backgroundColor: Colors.white.withValues(alpha: 0.14),
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.65)),
+                    foregroundColor: AppColors.navy,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFFE5E0F3)),
                     padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
@@ -5152,10 +5178,9 @@ class _SequenceGrandCelebrationStageState
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              Color(0xFF2E1065),
-              Color(0xFF4C1D95),
-              Color(0xFF1D4ED8),
-              Color(0xFF0F766E),
+              Color(0xFFFAF8FF),
+              Color(0xFFF4F0FF),
+              Color(0xFFECFDF5),
             ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -5755,10 +5780,13 @@ class _SeqAmbientPlayBackdropState extends State<_SeqAmbientPlayBackdrop>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (_, __) => CustomPaint(
-        painter: _SeqAmbientPlayPainter(progress: _controller.value),
+    return Opacity(
+      opacity: 0.22,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (_, __) => CustomPaint(
+          painter: _SeqAmbientPlayPainter(progress: _controller.value),
+        ),
       ),
     );
   }
@@ -6722,459 +6750,459 @@ class _PairsGameViewState extends State<_PairsGameView> {
         _buildGameNavBar(
           gameTitle: 'Find the Matching Pairs',
           gameIcon: LucideIcons.puzzle,
-          gameColor: const Color(0xFF0D9488),
+          gameColor: AppColors.primary,
           onBack: widget.onBack,
           onReset: _startNewGame,
           statusBadge: 'Pairs Found: $_pairsFound / ${_symbols.length}',
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
         Container(
           width: double.infinity,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF0D9488).withValues(alpha: 0.24),
-              width: 1.6,
-            ),
+            borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0D9488).withValues(alpha: 0.11),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22.5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Attractive Emerald-Teal-Ocean Header Banner with Live Pair Progress
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Color(0xFF115E59),
-                        Color(0xFF0D9488),
-                        Color(0xFF0284C7),
-                        Color(0xFF4F46E5),
-                      ],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFE5E0F3),
+              width: 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Clean Carevora Photographic Header Banner with Live Pair Progress
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFECE8F7), width: 1.0),
                   ),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.14),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(
+                        'assets/images/leisure_games.jpg',
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.4, 0.0),
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: AppColors.lavenderBg,
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              stops: const [0.0, 0.50, 0.78, 1.0],
+                              colors: [
+                                Colors.white.withValues(alpha: 0.97),
+                                Colors.white.withValues(alpha: 0.92),
+                                Colors.white.withValues(alpha: 0.68),
+                                Colors.white.withValues(alpha: 0.32),
                               ],
                             ),
-                            child: Center(
-                              child: Icon(
-                                isGameCompleted
-                                    ? LucideIcons.trophy
-                                    : LucideIcons.puzzle,
-                                color: const Color(0xFF0D9488),
-                                size: 22,
-                              ),
-                            ),
                           ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                isGameCompleted
-                                    ? 'Well done! All Pairs Matched! 🎉'
-                                    : 'Find the Matching Pairs ✨',
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  letterSpacing: -0.2,
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFECFDF5),
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(
+                                    color: const Color(0xFFA7F3D0),
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    isGameCompleted
+                                        ? LucideIcons.trophy
+                                        : LucideIcons.puzzle,
+                                    color: const Color(0xFF059669),
+                                    size: 20,
+                                  ),
                                 ),
                               ),
-                              Text(
-                                isGameCompleted
-                                    ? 'Fantastic memory and focus!'
-                                    : 'Tap any two cards to discover matching pairs — no rush!',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.88),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isGameCompleted
+                                        ? 'Well done! All Pairs Matched!'
+                                        : 'Find the Matching Pairs',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                      letterSpacing: -0.25,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isGameCompleted
+                                        ? 'Fantastic memory and focus!'
+                                        : 'Tap any two cards to discover matching pairs — no rush!',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.body,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+
+                          // Live 6-Pair Clean Progress Dots + Turns Pill + Voice Controls
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.94),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: const Color(0xFFE5E0F3),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ...List.generate(_symbols.length, (i) {
+                                      final done = i < _pairsFound;
+                                      return AnimatedContainer(
+                                        duration: const Duration(milliseconds: 260),
+                                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                                        width: done ? 16 : 9,
+                                        height: 9,
+                                        decoration: BoxDecoration(
+                                          color: done
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFE5E0F3),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                      );
+                                    }),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '$_pairsFound / ${_symbols.length}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.navy,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.lavenderBg,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: const Color(0xFFE9E1FF),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.sparkles,
+                                      size: 13,
+                                      color: AppColors.primary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Turns: $_turnsTaken',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              InkWell(
+                                key: const ValueKey('pairs_voice_toggle_button'),
+                                onTap: () {
+                                  final next = !_isVoiceOn;
+                                  setState(() => _voiceEnabled = next);
+                                  if (!next) {
+                                    TtsService.instance.stop();
+                                  } else if (isGameCompleted) {
+                                    _speakCompletePrompt();
+                                  } else {
+                                    _speakStartPrompt();
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isVoiceOn
+                                        ? const Color(0xFFECFDF5)
+                                        : Colors.white.withValues(alpha: 0.94),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: _isVoiceOn
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFFE5E0F3),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _isVoiceOn
+                                            ? Icons.volume_up_rounded
+                                            : Icons.volume_off_rounded,
+                                        size: 14.5,
+                                        color: _isVoiceOn
+                                            ? const Color(0xFF047857)
+                                            : AppColors.body,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        widget.isSinhala
+                                            ? (_isVoiceOn ? 'හඬ: ON' : 'හඬ: OFF')
+                                            : (_isVoiceOn ? 'Voice: ON' : 'Voice: OFF'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _isVoiceOn
+                                              ? const Color(0xFF047857)
+                                              : AppColors.body,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Tooltip(
+                                message: widget.isSinhala ? 'නැවත අසන්න' : 'Listen Again',
+                                child: InkWell(
+                                  key: const ValueKey('pairs_listen_again_button'),
+                                  onTap: () {
+                                    if (!_isVoiceOn) {
+                                      setState(() => _voiceEnabled = true);
+                                    }
+                                    if (isGameCompleted) {
+                                      _speakCompletePrompt();
+                                    } else {
+                                      _speakStartPrompt();
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6.5),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.94),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFFE9E1FF),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.record_voice_over_rounded,
+                                      size: 15,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ],
                       ),
-
-                      // Live 6-Pair Glowing Progress Dots + Turns Pill
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ...List.generate(_symbols.length, (i) {
-                                  final done = i < _pairsFound;
-                                  return AnimatedContainer(
-                                    duration: const Duration(milliseconds: 260),
-                                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                                    width: done ? 16 : 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: done
-                                          ? const Color(0xFF6EE7B7)
-                                          : Colors.white.withValues(alpha: 0.34),
-                                      borderRadius: BorderRadius.circular(6),
-                                      boxShadow: done
-                                          ? [
-                                              BoxShadow(
-                                                color: const Color(0xFF6EE7B7)
-                                                    .withValues(alpha: 0.65),
-                                                blurRadius: 6,
-                                              ),
-                                            ]
-                                          : null,
-                                    ),
-                                  );
-                                }),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '$_pairsFound / ${_symbols.length}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.38),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.sparkles,
-                                  size: 13.5,
-                                  color: Color(0xFFFDE68A),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'Turns: $_turnsTaken',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          InkWell(
-                            key: const ValueKey('pairs_voice_toggle_button'),
-                            onTap: () {
-                              final next = !_isVoiceOn;
-                              setState(() => _voiceEnabled = next);
-                              if (!next) {
-                                TtsService.instance.stop();
-                              } else if (isGameCompleted) {
-                                _speakCompletePrompt();
-                              } else {
-                                _speakStartPrompt();
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _isVoiceOn
-                                    ? Colors.white.withValues(alpha: 0.20)
-                                    : Colors.black.withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Colors.white.withValues(
-                                    alpha: _isVoiceOn ? 0.45 : 0.25,
-                                  ),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _isVoiceOn
-                                        ? Icons.volume_up_rounded
-                                        : Icons.volume_off_rounded,
-                                    size: 15,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    widget.isSinhala
-                                        ? (_isVoiceOn ? 'හඬ: ON' : 'හඬ: OFF')
-                                        : (_isVoiceOn ? 'Voice: ON' : 'Voice: OFF'),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Tooltip(
-                            message: widget.isSinhala ? 'නැවත අසන්න' : 'Listen Again',
-                            child: InkWell(
-                              key: const ValueKey('pairs_listen_again_button'),
-                              onTap: () {
-                                if (!_isVoiceOn) {
-                                  setState(() => _voiceEnabled = true);
-                                }
-                                if (isGameCompleted) {
-                                  _speakCompletePrompt();
-                                } else {
-                                  _speakStartPrompt();
-                                }
-                              },
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                padding: const EdgeInsets.all(6.5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.20),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.45),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.record_voice_over_rounded,
-                                  size: 15,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                // 2. Animated Pastel Background + Interactive Cards Grid
-                Stack(
-                  children: [
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: _PairsAmbientPlayBackdrop(),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
-                      child: Column(
-                        children: [
-                          // Cards Grid (Zero-scroll balanced height for desktop & tablet)
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final crossAxisCount =
-                                  constraints.maxWidth > 650 ? 4 : 3;
-                              final double cardExtent =
-                                  crossAxisCount == 4 ? 118 : 98;
-                              return GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: _cards.length,
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: crossAxisCount,
-                                  crossAxisSpacing: 15,
-                                  mainAxisSpacing: 13,
-                                  mainAxisExtent: cardExtent,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final card = _cards[index];
-                                  final isFlipped = card.isMatched ||
-                                      _flippedIndices.contains(index);
-                                  return _PairsInteractiveCard(
-                                    key: ValueKey('pair_card_$index'),
-                                    card: card,
-                                    isFlipped: isFlipped,
-                                    index: index,
-                                    onTap: () => _onCardTap(index),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-
-                          const SizedBox(height: 14),
-
-                          if (isGameCompleted) ...[
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: _showCompletionDialog,
-                                  icon: const Icon(LucideIcons.sparkles, size: 17),
-                                  label: const Text(
-                                    'View Results',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFF0F766E),
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.92),
-                                    side: const BorderSide(
-                                      color: Color(0xFF0D9488),
-                                      width: 1.5,
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 22,
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF0D9488),
-                                        Color(0xFF0284C7),
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(13),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF0D9488)
-                                            .withValues(alpha: 0.34),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ElevatedButton.icon(
-                                    key: const ValueKey('play_pairs_again_button'),
-                                    onPressed: _startNewGame,
-                                    icon: const Icon(LucideIcons.rotateCcw, size: 18),
-                                    label: const Text(
-                                      'Play Again with Fresh Cards',
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.transparent,
-                                      foregroundColor: Colors.white,
-                                      shadowColor: Colors.transparent,
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 24,
-                                        vertical: 12,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ] else ...[
-                            OutlinedButton.icon(
-                              key: const ValueKey('restart_pairs_button'),
-                              onPressed: _startNewGame,
-                              icon: const Icon(LucideIcons.rotateCcw, size: 17),
-                              label: const Text(
-                                'Shuffle & Restart Game',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF0F766E),
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.90),
-                                side: const BorderSide(
-                                  color: Color(0xFF99F6E4),
-                                  width: 1.6,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 22,
-                                  vertical: 11,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+
+              // 2. Clean Serene Card Grid
+              Stack(
+                children: [
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: _PairsAmbientPlayBackdrop(),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
+                    child: Column(
+                      children: [
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final crossAxisCount =
+                                constraints.maxWidth > 650 ? 4 : 3;
+                            final double cardExtent =
+                                crossAxisCount == 4 ? 122 : 102;
+                            return GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: _cards.length,
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 14,
+                                mainAxisExtent: cardExtent,
+                              ),
+                              itemBuilder: (context, index) {
+                                final card = _cards[index];
+                                final isFlipped = card.isMatched ||
+                                    _flippedIndices.contains(index);
+                                return _PairsInteractiveCard(
+                                  key: ValueKey('pair_card_$index'),
+                                  card: card,
+                                  isFlipped: isFlipped,
+                                  index: index,
+                                  onTap: () => _onCardTap(index),
+                                );
+                              },
+                            );
+                          },
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        if (isGameCompleted) ...[
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _showCompletionDialog,
+                                icon: const Icon(LucideIcons.sparkles, size: 16),
+                                label: const Text(
+                                  'View Results',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  backgroundColor: AppColors.lavenderBg,
+                                  side: const BorderSide(
+                                    color: Color(0xFFE9E1FF),
+                                    width: 1.2,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 22,
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              ),
+                              ElevatedButton.icon(
+                                key: const ValueKey('play_pairs_again_button'),
+                                onPressed: _startNewGame,
+                                icon: const Icon(LucideIcons.rotateCcw, size: 16),
+                                label: const Text(
+                                  'Play Again with Fresh Cards',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 12,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else ...[
+                          OutlinedButton.icon(
+                            key: const ValueKey('restart_pairs_button'),
+                            onPressed: _startNewGame,
+                            icon: const Icon(LucideIcons.rotateCcw, size: 16),
+                            label: const Text(
+                              'Shuffle & Restart Game',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              backgroundColor: AppColors.lavenderBg,
+                              side: const BorderSide(
+                                color: Color(0xFFE9E1FF),
+                                width: 1.2,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 22,
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ],
@@ -7205,10 +7233,10 @@ class _PairsInteractiveCardState extends State<_PairsInteractiveCard> {
   bool _pressed = false;
 
   static const _hiddenAccents = [
-    (Color(0xFF0D9488), Color(0xFF0284C7)),
-    (Color(0xFF7C3AED), Color(0xFF4F46E5)),
-    (Color(0xFF0EA5E9), Color(0xFF0D9488)),
-    (Color(0xFF6366F1), Color(0xFF0284C7)),
+    (AppColors.primary, Color(0xFF7C3AED)),
+    (Color(0xFF5B2FB0), AppColors.primary),
+    (Color(0xFF6D28D9), Color(0xFF8B5CF6)),
+    (AppColors.primary, Color(0xFF6366F1)),
   ];
 
   @override
@@ -7259,13 +7287,11 @@ class _PairsInteractiveCardState extends State<_PairsInteractiveCard> {
                     colors: _hovered
                         ? const [
                             Color(0xFFFFFFFF),
-                            Color(0xFFECFEFF),
-                            Color(0xFFEEF2FF),
+                            Color(0xFFF6F2FF),
                           ]
                         : const [
                             Color(0xFFFFFFFF),
-                            Color(0xFFF0FDFA),
-                            Color(0xFFF5F3FF),
+                            Color(0xFFFAF8FF),
                           ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -7275,9 +7301,9 @@ class _PairsInteractiveCardState extends State<_PairsInteractiveCard> {
               color: isFlipped
                   ? (isMatched ? const Color(0xFF10B981) : card.symbol.color)
                   : (_hovered
-                      ? accentA.withValues(alpha: 0.65)
-                      : const Color(0xFF99F6E4)),
-              width: isFlipped ? 2.4 : (_hovered ? 2.0 : 1.5),
+                      ? AppColors.primary.withValues(alpha: 0.50)
+                      : const Color(0xFFE5E0F3)),
+              width: isFlipped ? 2.0 : (_hovered ? 1.6 : 1.1),
             ),
             boxShadow: [
               BoxShadow(
@@ -7503,10 +7529,13 @@ class _PairsAmbientPlayBackdropState extends State<_PairsAmbientPlayBackdrop>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (_, __) => CustomPaint(
-        painter: _PairsAmbientPlayPainter(progress: _controller.value),
+    return Opacity(
+      opacity: 0.18,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (_, __) => CustomPaint(
+          painter: _PairsAmbientPlayPainter(progress: _controller.value),
+        ),
       ),
     );
   }
@@ -8052,7 +8081,7 @@ class _ItemsGameViewState extends State<_ItemsGameView> {
         _buildGameNavBar(
           gameTitle: isSi ? 'භාණ්ඩ මතක ක්‍රීඩාව' : 'Remember the Items',
           gameIcon: LucideIcons.bookOpen,
-          gameColor: const Color(0xFFDB2777),
+          gameColor: AppColors.primary,
           onBack: widget.onBack,
           onReset: () => _startNewRound(speakIntro: true),
           backLabel: isSi ? 'සියලුම ක්‍රීඩා' : 'All Games',
@@ -8068,253 +8097,285 @@ class _ItemsGameViewState extends State<_ItemsGameView> {
 
         Container(
           width: double.infinity,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFFDB2777).withValues(alpha: 0.24),
-              width: 1.6,
-            ),
+            borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFDB2777).withValues(alpha: 0.11),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22.5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Attractive Rose-Berry-Violet Gradient Header with 2-Step Stepper & Voice Controls
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Color(0xFF9D174D),
-                        Color(0xFFDB2777),
-                        Color(0xFF7C3AED),
-                        Color(0xFF4F46E5),
-                      ],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFE5E0F3),
+              width: 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Clean Carevora Photographic Header with 2-Step Stepper & Voice Controls
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFECE8F7), width: 1.0),
                   ),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.95),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.14),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(
+                        'assets/images/leisure_games.jpg',
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.4, 0.0),
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: AppColors.lavenderBg,
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              stops: const [0.0, 0.50, 0.78, 1.0],
+                              colors: [
+                                Colors.white.withValues(alpha: 0.97),
+                                Colors.white.withValues(alpha: 0.92),
+                                Colors.white.withValues(alpha: 0.68),
+                                Colors.white.withValues(alpha: 0.32),
                               ],
                             ),
-                            child: const Center(
-                              child: Icon(
-                                LucideIcons.bookOpen,
-                                color: Color(0xFFDB2777),
-                                size: 21,
-                              ),
-                            ),
                           ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                isSi
-                                    ? 'භාණ්ඩ මතක ක්‍රීඩාව ✨'
-                                    : 'Remember the Items ✨',
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  letterSpacing: -0.2,
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFDF2F8),
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(
+                                    color: const Color(0xFFFBCFE8),
+                                    width: 1.2,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                isSi
-                                    ? 'හුරුපුරුදු භාණ්ඩ 4 මතක තබාගෙන තෝරන්න'
-                                    : 'Memorize 4 familiar items & pick them out',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-
-                      // 2-Step Phase Pills
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildPhaseStepChip(
-                            label: isSi ? '1. බලන්න (4)' : '1. Study 4',
-                            active: _phase == _ItemPhase.memorize,
-                            done: _phase != _ItemPhase.memorize,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            child: Icon(
-                              Icons.chevron_right_rounded,
-                              size: 16,
-                              color: Colors.white.withValues(alpha: 0.65),
-                            ),
-                          ),
-                          _buildPhaseStepChip(
-                            label: isSi ? '2. තෝරන්න (4)' : '2. Pick 4',
-                            active: _phase == _ItemPhase.select,
-                            done: _phase == _ItemPhase.feedback,
-                          ),
-                        ],
-                      ),
-
-                      // Voice ON/OFF & Listen Again
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          InkWell(
-                            key: const ValueKey('items_voice_toggle_button'),
-                            onTap: () {
-                              final next = !_isVoiceOn;
-                              setState(() => _voiceEnabled = next);
-                              if (!next) {
-                                TtsService.instance.stop();
-                              } else {
-                                _speakPhasePrompt(_phase);
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _isVoiceOn
-                                    ? Colors.white.withValues(alpha: 0.20)
-                                    : Colors.black.withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Colors.white.withValues(
-                                    alpha: _isVoiceOn ? 0.45 : 0.25,
+                                child: const Center(
+                                  child: Icon(
+                                    LucideIcons.bookOpen,
+                                    color: Color(0xFF9D174D),
+                                    size: 20,
                                   ),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(
-                                    _isVoiceOn
-                                        ? Icons.volume_up_rounded
-                                        : Icons.volume_off_rounded,
-                                    size: 15,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 5),
                                   Text(
                                     isSi
-                                        ? (_isVoiceOn ? 'හඬ: ON' : 'හඬ: OFF')
-                                        : (_isVoiceOn ? 'Voice: ON' : 'Voice: OFF'),
+                                        ? 'භාණ්ඩ මතක ක්‍රීඩාව'
+                                        : 'Remember the Items',
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                      letterSpacing: -0.25,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isSi
+                                        ? 'හුරුපුරුදු භාණ්ඩ 4 මතක තබාගෙන තෝරන්න'
+                                        : 'Memorize 4 familiar items & pick them out',
                                     style: const TextStyle(
                                       fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.body,
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 7),
-                          Tooltip(
-                            message: isSi ? 'නැවත අසන්න' : 'Listen Again',
-                            child: InkWell(
-                              key: const ValueKey('items_listen_again_button'),
-                              onTap: () {
-                                if (!_isVoiceOn) {
-                                  setState(() => _voiceEnabled = true);
-                                }
-                                _speakPhasePrompt(_phase);
-                              },
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                padding: const EdgeInsets.all(7),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.20),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.45),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.record_voice_over_rounded,
-                                  size: 15,
-                                  color: Colors.white,
+
+                          // 2-Step Phase Pills
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildPhaseStepChip(
+                                label: isSi ? '1. බලන්න (4)' : '1. Study 4',
+                                active: _phase == _ItemPhase.memorize,
+                                done: _phase != _ItemPhase.memorize,
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 5),
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 16,
+                                  color: AppColors.muted,
                                 ),
                               ),
-                            ),
+                              _buildPhaseStepChip(
+                                label: isSi ? '2. තෝරන්න (4)' : '2. Pick 4',
+                                active: _phase == _ItemPhase.select,
+                                done: _phase == _ItemPhase.feedback,
+                              ),
+                            ],
+                          ),
+
+                          // Voice ON/OFF & Listen Again
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              InkWell(
+                                key: const ValueKey('items_voice_toggle_button'),
+                                onTap: () {
+                                  final next = !_isVoiceOn;
+                                  setState(() => _voiceEnabled = next);
+                                  if (!next) {
+                                    TtsService.instance.stop();
+                                  } else {
+                                    _speakPhasePrompt(_phase);
+                                  }
+                                },
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isVoiceOn
+                                        ? const Color(0xFFECFDF5)
+                                        : Colors.white.withValues(alpha: 0.94),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: _isVoiceOn
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFFE5E0F3),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _isVoiceOn
+                                            ? Icons.volume_up_rounded
+                                            : Icons.volume_off_rounded,
+                                        size: 15,
+                                        color: _isVoiceOn
+                                            ? const Color(0xFF047857)
+                                            : AppColors.body,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        isSi
+                                            ? (_isVoiceOn ? 'හඬ: ON' : 'හඬ: OFF')
+                                            : (_isVoiceOn ? 'Voice: ON' : 'Voice: OFF'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _isVoiceOn
+                                              ? const Color(0xFF047857)
+                                              : AppColors.body,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Tooltip(
+                                message: isSi ? 'නැවත අසන්න' : 'Listen Again',
+                                child: InkWell(
+                                  key: const ValueKey('items_listen_again_button'),
+                                  onTap: () {
+                                    if (!_isVoiceOn) {
+                                      setState(() => _voiceEnabled = true);
+                                    }
+                                    _speakPhasePrompt(_phase);
+                                  },
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(6.5),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.94),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFFE9E1FF),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.record_voice_over_rounded,
+                                      size: 15,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+              ),
 
-                // 2. Uniform Height Animated Pastel Game Stage (Zero Scroll!)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 462),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      const Positioned.fill(
-                        child: IgnorePointer(
-                          child: _ItemsAmbientPlayBackdrop(),
-                        ),
+              // 2. Uniform Height Clean Game Stage
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 462),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: _ItemsAmbientPlayBackdrop(),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildInstructionBanner(isSi),
-                            const SizedBox(height: 16),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 22),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildInstructionBanner(isSi),
+                          const SizedBox(height: 16),
 
-                            if (_phase == _ItemPhase.memorize) ...[
-                              _buildMemorizeView(isSi),
-                            ] else if (_phase == _ItemPhase.select) ...[
-                              _buildSelectionView(isSi),
-                            ] else if (_phase == _ItemPhase.feedback) ...[
-                              _buildFeedbackView(isSi),
-                            ],
+                          if (_phase == _ItemPhase.memorize) ...[
+                            _buildMemorizeView(isSi),
+                          ] else if (_phase == _ItemPhase.select) ...[
+                            _buildSelectionView(isSi),
+                          ] else if (_phase == _ItemPhase.feedback) ...[
+                            _buildFeedbackView(isSi),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
@@ -8330,13 +8391,15 @@ class _ItemsGameViewState extends State<_ItemsGameView> {
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
         color: done
-            ? const Color(0xFF10B981)
-            : (active ? Colors.white : Colors.white.withValues(alpha: 0.16)),
-        borderRadius: BorderRadius.circular(16),
+            ? const Color(0xFFECFDF5)
+            : (active
+                ? AppColors.primary
+                : Colors.white.withValues(alpha: 0.90)),
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: done
-              ? const Color(0xFF6EE7B7)
-              : (active ? Colors.white : Colors.white.withValues(alpha: 0.35)),
+              ? const Color(0xFFA7F3D0)
+              : (active ? AppColors.primary : const Color(0xFFE5E0F3)),
         ),
       ),
       child: Row(
@@ -8345,21 +8408,21 @@ class _ItemsGameViewState extends State<_ItemsGameView> {
           if (done)
             const Padding(
               padding: EdgeInsets.only(right: 4),
-              child: Icon(Icons.check_circle_rounded, size: 13.5, color: Colors.white),
+              child: Icon(Icons.check_circle_rounded, size: 13.5, color: Color(0xFF059669)),
             )
           else if (active)
             const Padding(
               padding: EdgeInsets.only(right: 4),
-              child: Icon(Icons.play_circle_fill_rounded, size: 13.5, color: Color(0xFFDB2777)),
+              child: Icon(Icons.play_circle_fill_rounded, size: 13.5, color: Colors.white),
             ),
           Text(
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               color: done
-                  ? Colors.white
-                  : (active ? const Color(0xFF831843) : Colors.white),
+                  ? const Color(0xFF047857)
+                  : (active ? Colors.white : AppColors.body),
             ),
           ),
         ],
@@ -8617,44 +8680,27 @@ class _ItemsGameViewState extends State<_ItemsGameView> {
         ),
         const SizedBox(height: 28),
         SizedBox(
-          height: 56,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFDB2777), Color(0xFFE11D48), Color(0xFF9333EA)],
+          height: 54,
+          child: ElevatedButton.icon(
+            key: const ValueKey('ready_items_button'),
+            onPressed: _startSelectionPhase,
+            icon: const Icon(LucideIcons.sparkles, size: 19),
+            label: Text(
+              isSi
+                  ? 'මට මතකයි! භාණ්ඩ තෝරන්න යමු'
+                  : 'I Remember These Items! Continue',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
               ),
-              borderRadius: BorderRadius.circular(17),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFDB2777).withValues(alpha: 0.36),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
             ),
-            child: ElevatedButton.icon(
-              key: const ValueKey('ready_items_button'),
-              onPressed: _startSelectionPhase,
-              icon: const Icon(LucideIcons.sparkles, size: 21),
-              label: Text(
-                isSi
-                    ? 'මට මතකයි! භාණ්ඩ තෝරන්න යමු'
-                    : 'I Remember These Items! Continue',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.2,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                foregroundColor: Colors.white,
-                shadowColor: Colors.transparent,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 36),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(17),
-                ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 34),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
           ),
@@ -8702,73 +8748,52 @@ class _ItemsGameViewState extends State<_ItemsGameView> {
           spacing: 14,
           runSpacing: 10,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: _selectedIds.isNotEmpty
-                    ? const LinearGradient(
-                        colors: [Color(0xFF7C3AED), Color(0xFFDB2777)],
-                      )
-                    : null,
-                color: _selectedIds.isNotEmpty ? null : const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: _selectedIds.isNotEmpty
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFF7C3AED).withValues(alpha: 0.34),
-                          blurRadius: 14,
-                          offset: const Offset(0, 5),
-                        ),
-                      ]
-                    : null,
+            ElevatedButton.icon(
+              key: const ValueKey('check_answers_button'),
+              onPressed: _selectedIds.isNotEmpty ? _checkAnswers : null,
+              icon: const Icon(LucideIcons.check, size: 18),
+              label: Text(
+                isSi
+                    ? 'පිළිතුරු පරීක්ෂා කරන්න (${_selectedIds.length} තෝරා ඇත)'
+                    : 'Check My Answers (${_selectedIds.length} Picked)',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-              child: ElevatedButton.icon(
-                key: const ValueKey('check_answers_button'),
-                onPressed: _selectedIds.isNotEmpty ? _checkAnswers : null,
-                icon: const Icon(LucideIcons.check, size: 19),
-                label: Text(
-                  isSi
-                      ? 'පිළිතුරු පරීක්ෂා කරන්න (${_selectedIds.length} තෝරා ඇත)'
-                      : 'Check My Answers (${_selectedIds.length} Picked)',
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: const Color(0xFFE2E8F0),
+                disabledForegroundColor: const Color(0xFF94A3B8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 26,
+                  vertical: 14,
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.transparent,
-                  disabledForegroundColor: const Color(0xFF94A3B8),
-                  shadowColor: Colors.transparent,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
                 ),
+                elevation: 0,
               ),
             ),
             OutlinedButton.icon(
               key: const ValueKey('peek_items_button'),
               onPressed: _peekOriginalItems,
-              icon: const Icon(LucideIcons.rotateCcw, size: 18),
+              icon: const Icon(LucideIcons.rotateCcw, size: 16),
               label: Text(
                 isSi ? 'මුල් භාණ්ඩ නැවත බලන්න' : 'Peek at Original Items',
                 style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF831843),
-                backgroundColor: Colors.white.withValues(alpha: 0.92),
-                side: const BorderSide(color: Color(0xFFFBCFE8), width: 1.6),
+                foregroundColor: AppColors.primary,
+                backgroundColor: AppColors.lavenderBg,
+                side: const BorderSide(color: Color(0xFFE9E1FF), width: 1.2),
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
             ),
@@ -9631,10 +9656,13 @@ class _ItemsAmbientPlayBackdropState extends State<_ItemsAmbientPlayBackdrop>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (_, __) => CustomPaint(
-        painter: _ItemsAmbientPlayPainter(progress: _controller.value),
+    return Opacity(
+      opacity: 0.18,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (_, __) => CustomPaint(
+          painter: _ItemsAmbientPlayPainter(progress: _controller.value),
+        ),
       ),
     );
   }
@@ -9807,26 +9835,18 @@ Widget _buildGameNavBar({
   String backLabel = 'All Games',
 }) {
   return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [
-          Color(0xFFFFFFFF),
-          Color(0xFFFBF9FE),
-          Color(0xFFF7F4FD),
-        ],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
+      color: Colors.white,
       borderRadius: BorderRadius.circular(18),
       border: Border.all(
-        color: const Color(0xFF8B5CF6).withValues(alpha: 0.16),
-        width: 1.3,
+        color: const Color(0xFFE5E0F3),
+        width: 1.0,
       ),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF7C3AED).withValues(alpha: 0.05),
-          blurRadius: 14,
+          color: AppColors.navy.withValues(alpha: 0.04),
+          blurRadius: 16,
           offset: const Offset(0, 4),
         ),
       ],
@@ -9840,43 +9860,38 @@ Widget _buildGameNavBar({
               ElevatedButton.icon(
                 key: const ValueKey('back_to_games_button'),
                 onPressed: onBack,
-                icon: const Icon(LucideIcons.arrowLeft, size: 18),
+                icon: const Icon(LucideIcons.arrowLeft, size: 16),
                 label: Text(
                   backLabel,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFAF5FF),
-                  foregroundColor: const Color(0xFF6D28D9),
+                  backgroundColor: AppColors.lavenderBg,
+                  foregroundColor: AppColors.primary,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(999),
                     side: const BorderSide(
-                      color: Color(0xFFDDD6FE),
-                      width: 1.2,
+                      color: Color(0xFFE9E1FF),
+                      width: 1.0,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 14),
               Container(
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      gameColor.withValues(alpha: 0.18),
-                      gameColor.withValues(alpha: 0.08),
-                    ],
-                  ),
-                  shape: BoxShape.circle,
+                  color: AppColors.lavenderBg,
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: gameColor.withValues(alpha: 0.25),
+                    color: const Color(0xFFE9E1FF),
                   ),
                 ),
                 child: Center(
-                  child: Icon(gameIcon, size: 18, color: gameColor),
+                  child: Icon(gameIcon, size: 17, color: gameColor),
                 ),
               ),
               const SizedBox(width: 10),
@@ -9884,10 +9899,10 @@ Widget _buildGameNavBar({
                 child: Text(
                   gameTitle,
                   style: AppTextStyles.h3.copyWith(
-                    fontSize: 18.5,
+                    fontSize: 17.5,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1E1B4B),
-                    letterSpacing: -0.3,
+                    color: AppColors.navy,
+                    letterSpacing: -0.25,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -9900,34 +9915,22 @@ Widget _buildGameNavBar({
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFFFAF5FF),
-                    Color(0xFFF3E8FF),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(20),
+                color: AppColors.lavenderBg,
+                borderRadius: BorderRadius.circular(999),
                 border: Border.all(
-                  color: const Color(0xFFC4B5FD),
-                  width: 1.2,
+                  color: const Color(0xFFE9E1FF),
+                  width: 1.0,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
               child: Text(
                 statusBadge,
                 style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF6D28D9),
-                  letterSpacing: 0.2,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                  letterSpacing: 0.15,
                 ),
               ),
             ),
@@ -9936,21 +9939,14 @@ Widget _buildGameNavBar({
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
+                border: Border.all(color: const Color(0xFFE5E0F3)),
               ),
               child: IconButton(
                 key: const ValueKey('reset_game_nav_button'),
                 onPressed: onReset,
-                icon: const Icon(LucideIcons.rotateCcw, size: 18),
+                icon: const Icon(LucideIcons.rotateCcw, size: 17),
                 tooltip: 'Restart Game',
-                color: const Color(0xFF1E1B4B),
+                color: AppColors.navy,
               ),
             ),
           ],
@@ -13739,55 +13735,48 @@ class _CollaborativeMemoryGameViewState
               isSi ? 'හවුල් විනෝද චාරිකා මතක දාමය' : 'Shared Picnic Memory Chain',
           backLabel: isSi ? 'සියලුම ක්‍රීඩා' : 'All Games',
           gameIcon: LucideIcons.users,
-          gameColor: const Color(0xFF2563EB),
+          gameColor: AppColors.primary,
           onBack: _handleBackToHub,
           onReset: _onTapResetButton,
           statusBadge: isSi
               ? 'ක්‍රීඩකයින් ${_joinedPlayers.length} • දාමය ${_packedChain.length} / $_targetChainLength'
               : '${_joinedPlayers.length} ${_joinedPlayers.length == 1 ? 'Player' : 'Players'} • Chain ${_packedChain.length} / $_targetChainLength',
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Container(
           width: double.infinity,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFFFFFFFF),
-                Color(0xFFFAFCFF),
-                Color(0xFFF5F3FF),
-              ],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: const Color(0xFF93C5FD).withValues(alpha: 0.75),
-              width: 1.5,
-            ),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.11),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(25),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: _stage == _ChainTurnStage.lobbyInvite
-                  ? KeyedSubtree(
-                      key: ValueKey('collab_lobby_stage_$isSi'),
-                      child: _buildInviteLobbyView(),
-                    )
-                  : KeyedSubtree(
-                      key: ValueKey('collab_gameplay_stage_$isSi'),
-                      child: _buildChainGameplayView(),
-                    ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFE5E0F3),
+              width: 1.0,
             ),
+          ),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _stage == _ChainTurnStage.lobbyInvite
+                ? KeyedSubtree(
+                    key: ValueKey('collab_lobby_stage_$isSi'),
+                    child: _buildInviteLobbyView(),
+                  )
+                : KeyedSubtree(
+                    key: ValueKey('collab_gameplay_stage_$isSi'),
+                    child: _buildChainGameplayView(),
+                  ),
           ),
         ),
       ],
@@ -13803,99 +13792,130 @@ class _CollaborativeMemoryGameViewState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Compact Sleek Virtual Picnic Game Room Header Strip
+        // 1. Clean Carevora Photographic Picnic Room Header Strip
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Color(0xFF1E1B4B),
-                Color(0xFF1D4ED8),
-                Color(0xFF0D9488),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFECE8F7), width: 1.0),
             ),
           ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 14,
-            runSpacing: 10,
+          child: Stack(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
-                      ),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                    child: const Center(
-                      child: Text('🧺', style: TextStyle(fontSize: 25)),
-                    ),
-                  ),
-                  const SizedBox(width: 13),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isSi
-                            ? 'විනෝද චාරිකා මතක ක්‍රීඩාව! 🍉☕'
-                            : 'Picnic Memory Party! 🍉☕',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isSi
-                            ? 'මිතුරන් සමඟ එක්ව විනෝද චාරිකා කූඩයක් අසුරමු'
-                            : 'Invite a friend & pack a picnic basket together',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.90),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('collab_how_to_play_lobby_button'),
-                onPressed: _showHowToPlayDialog,
-                icon: const Icon(Icons.help_outline_rounded, size: 18),
-                label: Text(
-                  isSi ? 'ක්‍රීඩා කරන ආකාරය' : 'How to Play',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w900,
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/leisure_games.jpg',
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0.4, 0.0),
+                  errorBuilder: (_, _, _) => const ColoredBox(
+                    color: AppColors.lavenderBg,
                   ),
                 ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: Colors.white.withValues(alpha: 0.18),
-                  side: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    width: 1.5,
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        stops: const [0.0, 0.50, 0.78, 1.0],
+                        colors: [
+                          Colors.white.withValues(alpha: 0.97),
+                          Colors.white.withValues(alpha: 0.92),
+                          Colors.white.withValues(alpha: 0.68),
+                          Colors.white.withValues(alpha: 0.32),
+                        ],
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 11,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 14,
+                  runSpacing: 10,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFFFDE68A),
+                              width: 1.4,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Text('🧺', style: TextStyle(fontSize: 22)),
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isSi
+                                  ? 'විනෝද චාරිකා මතක ක්‍රීඩාව'
+                                  : 'Picnic Memory Party',
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.25,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isSi
+                                  ? 'මිතුරන් සමඟ එක්ව විනෝද චාරිකා කූඩයක් අසුරමු'
+                                  : 'Invite a friend & pack a picnic basket together',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.body,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('collab_how_to_play_lobby_button'),
+                      onPressed: _showHowToPlayDialog,
+                      icon: const Icon(Icons.help_outline_rounded, size: 17),
+                      label: Text(
+                        isSi ? 'ක්‍රීඩා කරන ආකාරය' : 'How to Play',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        backgroundColor: Colors.white.withValues(alpha: 0.95),
+                        side: const BorderSide(
+                          color: Color(0xFFE9E1FF),
+                          width: 1.2,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -13906,84 +13926,95 @@ class _CollaborativeMemoryGameViewState
         if (_pendingLiveStartRoom != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: AuroraGradientBorderFrame(
-              borderRadius: 18,
-              borderWidth: 2.8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 13,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 14,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.lavenderBg,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFFE9E1FF),
+                  width: 1.2,
                 ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFECFDF5), Color(0xFFEEF2FF)],
-                  ),
-                  borderRadius: BorderRadius.circular(15.2),
-                ),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 10,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('🚀', style: TextStyle(fontSize: 22)),
-                        const SizedBox(width: 10),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 460),
-                          child: Text(
-                            () {
-                              final rawStarter = (_pendingLiveStartRoom![
-                                          'startedBy']
-                                      ?.toString() ??
-                                  'Your Friend')
-                                  .trim();
-                              final disp = isSi
-                                  ? SinhalaNameTransliterator.toSinhala(
-                                      rawStarter,
-                                      fallback: rawStarter,
-                                    )
-                                  : rawStarter;
-                              return isSi
-                                  ? '$disp ක්‍රීඩාව ආරම්භ කළා! දැන්ම ඉක්මනින් එක්වී එකට සෙල්ලම් කරන්න!'
-                                  : '$rawStarter started the game! Join quickly to play together live!';
-                            }(),
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF1E3A8A),
-                            ),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: const Color(0xFFE9E1FF)),
+                        ),
+                        child: const Icon(
+                          LucideIcons.gamepad2,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Text(
+                          () {
+                            final rawStarter = (_pendingLiveStartRoom![
+                                        'startedBy']
+                                    ?.toString() ??
+                                'Your Friend')
+                                .trim();
+                            final disp = isSi
+                                ? SinhalaNameTransliterator.toSinhala(
+                                    rawStarter,
+                                    fallback: rawStarter,
+                                  )
+                                : rawStarter;
+                            return isSi
+                                ? '$disp ක්‍රීඩාව ආරම්භ කළා! දැන්ම ඉක්මනින් එක්වී එකට සෙල්ලම් කරන්න!'
+                                : '$rawStarter started the game! Join quickly to play together live!';
+                          }(),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
                           ),
                         ),
-                      ],
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () => _joinLiveRoom(_pendingLiveStartRoom!),
-                      icon: const Icon(LucideIcons.gamepad2, size: 17),
-                      label: Text(
-                        isSi ? 'ඉක්මනින් එක්වන්න!' : 'Join Game Now!',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w900,
-                        ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 11,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _joinLiveRoom(_pendingLiveStartRoom!),
+                    icon: const Icon(LucideIcons.gamepad2, size: 16),
+                    label: Text(
+                      isSi ? 'ඉක්මනින් එක්වන්න!' : 'Join Game Now',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
-                ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -15482,333 +15513,352 @@ class _CollaborativeMemoryGameViewState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Sleek Cosmic Turn Header with Profile Pictures + Guide / Music / Hint / Leave Bar
+        // 1. Clean Carevora Photographic Turn Header with Profile Pictures + Controls
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Color(0xFF1E1B4B),
-                Color(0xFF3730A3),
-                Color(0xFF0D9488),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFECE8F7), width: 1.0),
             ),
           ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
+          child: Stack(
             children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: List.generate(turnPlayers.length, (i) {
-                  final p = turnPlayers[i];
-                  final pName = _safePlayerDisplayName(p);
-                  final isTurn = !isCompleted && safeIdx == i;
-                  final hasEnteredLive = !_isLiveMultiplayerActive ||
-                      p.isHost ||
-                      (_liveJoinedPlayers?.any(
-                            (n) =>
-                                n.toLowerCase() ==
-                                _cleanName(p.name).toLowerCase(),
-                          ) ??
-                          false);
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 5.5,
-                    ),
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/leisure_games.jpg',
+                  fit: BoxFit.cover,
+                  alignment: const Alignment(0.4, 0.0),
+                  errorBuilder: (_, _, _) => const ColoredBox(
+                    color: AppColors.lavenderBg,
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: isTurn
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: isTurn
-                            ? const Color(0xFFFDE68A)
-                            : Colors.white.withValues(alpha: 0.30),
-                        width: isTurn ? 2.2 : 1.1,
-                      ),
-                      boxShadow: isTurn
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFFFDE68A)
-                                    .withValues(alpha: 0.28),
-                                blurRadius: 10,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildLobbyProfileAvatar(
-                          p,
-                          radius: 13,
-                          showStatusDot: _isLiveMultiplayerActive,
-                          isBusy: !hasEnteredLive,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          pName,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w900,
-                            color: isTurn ? AppColors.navy : Colors.white,
-                          ),
-                        ),
-                        if (_isLiveMultiplayerActive && !hasEnteredLive) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              isSi ? '⏳ එක්වෙමින්' : '⏳ Joining',
-                              style: const TextStyle(
-                                color: Color(0xFF92400E),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        stops: const [0.0, 0.50, 0.78, 1.0],
+                        colors: [
+                          Colors.white.withValues(alpha: 0.97),
+                          Colors.white.withValues(alpha: 0.92),
+                          Colors.white.withValues(alpha: 0.68),
+                          Colors.white.withValues(alpha: 0.34),
                         ],
-                        if (isTurn) ...[
-                          const SizedBox(width: 7),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2.5,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: List.generate(turnPlayers.length, (i) {
+                        final p = turnPlayers[i];
+                        final pName = _safePlayerDisplayName(p);
+                        final isTurn = !isCompleted && safeIdx == i;
+                        final hasEnteredLive = !_isLiveMultiplayerActive ||
+                            p.isHost ||
+                            (_liveJoinedPlayers?.any(
+                                  (n) =>
+                                      n.toLowerCase() ==
+                                      _cleanName(p.name).toLowerCase(),
+                                ) ??
+                                false);
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isTurn
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.88),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isTurn
+                                  ? AppColors.primary
+                                  : const Color(0xFFE5E0F3),
+                              width: isTurn ? 1.8 : 1.0,
                             ),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF7C3AED), Color(0xFFEC4899)],
+                            boxShadow: isTurn
+                                ? [
+                                    BoxShadow(
+                                      color: AppColors.primary.withValues(alpha: 0.14),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildLobbyProfileAvatar(
+                                p,
+                                radius: 13,
+                                showStatusDot: _isLiveMultiplayerActive,
+                                isBusy: !hasEnteredLive,
                               ),
-                              borderRadius: BorderRadius.circular(9),
+                              const SizedBox(width: 8),
+                              Text(
+                                pName,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: isTurn ? FontWeight.w800 : FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              if (_isLiveMultiplayerActive && !hasEnteredLive) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    isSi ? '⏳ එක්වෙමින්' : '⏳ Joining',
+                                    style: const TextStyle(
+                                      color: Color(0xFF92400E),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (isTurn) ...[
+                                const SizedBox(width: 7),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    p.isHost || !_isLiveMultiplayerActive
+                                        ? (isSi ? 'ඔබේ වාරය' : 'YOUR TURN')
+                                        : (isSi ? 'වාරය' : 'PLAYING'),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      }),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Material(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: const BorderSide(
+                              color: Color(0xFFE9E1FF),
+                              width: 1.1,
                             ),
-                            child: Text(
-                              p.isHost || !_isLiveMultiplayerActive
-                                  ? (isSi ? 'ඔබේ වාරය' : 'YOUR TURN')
-                                  : (isSi ? 'වාරය' : 'PLAYING'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                          ),
+                          child: InkWell(
+                            key: const ValueKey('collab_how_to_play_play_button'),
+                            onTap: _showHowToPlayDialog,
+                            borderRadius: BorderRadius.circular(999),
+                            child: SizedBox(
+                              height: 36,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 13),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.help_outline_rounded,
+                                      size: 15.5,
+                                      color: AppColors.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      isSi ? 'උදව්' : 'Guide',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Material(
+                          color: isMuted
+                              ? Colors.white.withValues(alpha: 0.94)
+                              : const Color(0xFFECFDF5),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            side: BorderSide(
+                              color: isMuted
+                                  ? const Color(0xFFE5E0F3)
+                                  : const Color(0xFFA7F3D0),
+                              width: 1.1,
+                            ),
+                          ),
+                          child: InkWell(
+                            key: const ValueKey('collab_music_toggle_button'),
+                            onTap: _toggleGameMusic,
+                            borderRadius: BorderRadius.circular(999),
+                            child: SizedBox(
+                              height: 36,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 13),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isMuted
+                                          ? Icons.music_off_rounded
+                                          : Icons.music_note_rounded,
+                                      size: 15.5,
+                                      color: isMuted
+                                          ? AppColors.body
+                                          : const Color(0xFF047857),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      isMuted
+                                          ? (isSi ? 'සංගීතය: OFF' : 'Music: OFF')
+                                          : (isSi ? 'සංගීතය: ON' : 'Music: ON'),
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isMuted
+                                            ? AppColors.body
+                                            : const Color(0xFF047857),
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!isCompleted) ...[
+                          Material(
+                            color: const Color(0xFFFFFBEB),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: const BorderSide(
+                                color: Color(0xFFFDE68A),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: InkWell(
+                              key: const ValueKey('ask_teammate_hint_button'),
+                              onTap: _askInvitedTeammateForHint,
+                              borderRadius: BorderRadius.circular(999),
+                              child: SizedBox(
+                                height: 36,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.lightbulb_rounded,
+                                        size: 15.5,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isSi ? 'ඉඟියක්' : 'Hint',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF92400E),
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Material(
+                            color: const Color(0xFFFEF2F2),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: const BorderSide(
+                                color: Color(0xFFFECACA),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: InkWell(
+                              key: const ValueKey('leave_live_game_button'),
+                              onTap: () =>
+                                  _showLeaveGameConfirmDialog(exitToHub: false),
+                              borderRadius: BorderRadius.circular(999),
+                              child: SizedBox(
+                                height: 36,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.logout_rounded,
+                                        size: 15,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isSi ? 'ඉවත්වන්න' : 'Leave Game',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFDC2626),
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ],
                       ],
                     ),
-                  );
-                }),
-              ),
-              Wrap(
-                spacing: 9,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  // How to Play Guide Button (crisp non-squashed pill)
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.50),
-                        width: 1.3,
-                      ),
-                    ),
-                    child: InkWell(
-                      key: const ValueKey('collab_how_to_play_play_button'),
-                      onTap: _showHowToPlayDialog,
-                      borderRadius: BorderRadius.circular(12),
-                      hoverColor: Colors.white.withValues(alpha: 0.24),
-                      child: SizedBox(
-                        height: 36,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.help_outline_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isSi ? 'උදව්' : 'Guide',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  height: 1.1,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // Gentle Picnic Music Toggle Pill
-                  Material(
-                    color: isMuted
-                        ? Colors.white.withValues(alpha: 0.10)
-                        : const Color(0xFF10B981).withValues(alpha: 0.24),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: isMuted
-                            ? Colors.white.withValues(alpha: 0.35)
-                            : const Color(0xFF6EE7B7).withValues(alpha: 0.78),
-                        width: 1.3,
-                      ),
-                    ),
-                    child: InkWell(
-                      key: const ValueKey('collab_music_toggle_button'),
-                      onTap: _toggleGameMusic,
-                      borderRadius: BorderRadius.circular(12),
-                      hoverColor: Colors.white.withValues(alpha: 0.18),
-                      child: SizedBox(
-                        height: 36,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isMuted
-                                    ? Icons.music_off_rounded
-                                    : Icons.music_note_rounded,
-                                size: 16,
-                                color: isMuted
-                                    ? Colors.white.withValues(alpha: 0.80)
-                                    : const Color(0xFFA7F3D0),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isMuted
-                                    ? (isSi ? 'සංගීතය: OFF' : 'Music: OFF')
-                                    : (isSi ? 'සංගීතය: ON' : 'Music: ON'),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: isMuted
-                                      ? Colors.white.withValues(alpha: 0.80)
-                                      : const Color(0xFFA7F3D0),
-                                  height: 1.1,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (!isCompleted) ...[
-                    // Crisp Golden Hint Pill
-                    Material(
-                      color: const Color(0xFFFDE68A),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(
-                          color: Color(0xFFFCD34D),
-                          width: 1.3,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: const ValueKey('ask_teammate_hint_button'),
-                        onTap: _askInvitedTeammateForHint,
-                        borderRadius: BorderRadius.circular(12),
-                        hoverColor: const Color(0xFFFCD34D),
-                        child: SizedBox(
-                          height: 36,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 13),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.lightbulb_rounded,
-                                  size: 16,
-                                  color: Color(0xFF4C1D95),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isSi ? 'ඉඟියක්' : 'Hint',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF4C1D95),
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Crisp Rose Leave Game Pill
-                    Material(
-                      color: const Color(0xFFDC2626).withValues(alpha: 0.30),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: const Color(0xFFFCA5A5).withValues(alpha: 0.78),
-                          width: 1.3,
-                        ),
-                      ),
-                      child: InkWell(
-                        key: const ValueKey('leave_live_game_button'),
-                        onTap: () =>
-                            _showLeaveGameConfirmDialog(exitToHub: false),
-                        borderRadius: BorderRadius.circular(12),
-                        hoverColor:
-                            const Color(0xFFDC2626).withValues(alpha: 0.48),
-                        child: SizedBox(
-                          height: 36,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 13),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.logout_rounded,
-                                  size: 15.5,
-                                  color: Color(0xFFFEE2E2),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isSi ? 'ඉවත්වන්න' : 'Leave Game',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFFFEE2E2),
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
-                ],
+                ),
               ),
             ],
           ),
@@ -16707,98 +16757,96 @@ class _CollaborativeMemoryGameViewState
     final starCount = score >= 85 ? 5 : (score >= 60 ? 4 : 3);
     final players = _orderedTurnPlayers;
 
-    return AuroraGradientBorderFrame(
-      borderRadius: 24,
-      borderWidth: 3.0,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 424),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Color(0xFFFFFDF9),
-                Color(0xFFF5F3FF),
-                Color(0xFFECFDF5),
-                Color(0xFFFFFBEB),
-              ],
-              stops: [0.0, 0.35, 0.72, 1.0],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFFFFFFFF),
+            Color(0xFFFAF8FF),
+            Color(0xFFECFDF5),
+          ],
+          stops: [0.0, 0.55, 1.0],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Animated celebration streamers, ribbons & confetti bursting across the victory card
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: _SeqPopupConfettiOverlay(),
-                ),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.0),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 424),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Animated celebration streamers, ribbons & confetti bursting across the victory card
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: _SeqPopupConfettiOverlay(),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 26,
-                  vertical: 24,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Glowing Trophy Emblem flanked by sparkles & party popper
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('✨', style: TextStyle(fontSize: 26)),
-                        const SizedBox(width: 14),
-                        Container(
-                          width: 82,
-                          height: 82,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [
-                                Color(0xFF7C3AED),
-                                Color(0xFF2563EB),
-                                Color(0xFF0D9488),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 26,
+                vertical: 24,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Clean Trophy Emblem flanked by sparkles & party popper
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('✨', style: TextStyle(fontSize: 24)),
+                      const SizedBox(width: 14),
+                      Container(
+                        width: 78,
+                        height: 78,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.24),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
                             ),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 4),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF7C3AED)
-                                    .withValues(alpha: 0.32),
-                                blurRadius: 20,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.emoji_events_rounded,
-                              size: 42,
-                              color: Color(0xFFFEF08A),
-                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.emoji_events_rounded,
+                            size: 40,
+                            color: Color(0xFFFEF08A),
                           ),
                         ),
-                        const SizedBox(width: 14),
-                        const Text('🎉', style: TextStyle(fontSize: 26)),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    Text(
-                      isSi ? 'විශිෂ්ට කණ්ඩායම් ජයක්!' : 'Wonderful Teamwork!',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 27,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF1E1B4B),
-                        letterSpacing: -0.3,
                       ),
+                      const SizedBox(width: 14),
+                      const Text('🎉', style: TextStyle(fontSize: 24)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  Text(
+                    isSi ? 'විශිෂ්ට කණ්ඩායම් ජයක්!' : 'Wonderful Teamwork!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                      letterSpacing: -0.3,
                     ),
+                  ),
                     const SizedBox(height: 6),
 
                     // 5 Glowing Golden Stars
@@ -17072,8 +17120,7 @@ class _CollaborativeMemoryGameViewState
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
