@@ -133,9 +133,7 @@ class _WellnessHoverCardState extends State<WellnessHoverCard> {
       onEnter: reduce ? null : (_) => setState(() => _hovered = true),
       onExit: reduce ? null : (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: reduce
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
         transform: Matrix4.translationValues(0, _hovered ? -3.0 : 0.0, 0),
         decoration: BoxDecoration(
@@ -457,9 +455,8 @@ class WellnessGameHeaderBanner extends StatelessWidget {
                 imageAsset,
                 fit: BoxFit.cover,
                 alignment: const Alignment(0.35, -0.35),
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: WellnessGamesPalette.lavender,
-                ),
+                errorBuilder: (_, _, _) =>
+                    const ColoredBox(color: WellnessGamesPalette.lavender),
               ),
             ),
             Positioned.fill(
@@ -471,10 +468,10 @@ class WellnessGameHeaderBanner extends StatelessWidget {
                       end: Alignment.centerRight,
                       stops: const [0.0, 0.42, 0.72, 1.0],
                       colors: [
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.88),
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.65),
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.22),
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.10),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.84),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.56),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.12),
+                        Colors.transparent,
                       ],
                     ),
                   ),

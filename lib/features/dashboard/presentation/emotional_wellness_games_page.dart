@@ -83,6 +83,8 @@ class _EmotionalWellnessGamesPageState
   EmotionalGamesProgress _progress = const EmotionalGamesProgress();
   String _selectedCategory = 'all';
   int? _spotlightOffset;
+  bool? _isActiveGameFinished;
+  int? _completedLegacyMarks;
   int? _lastEarnedMarksBanner;
   String? _lastEarnedGameTitle;
   final bool _audioEnabled = true;
@@ -264,6 +266,8 @@ class _EmotionalWellnessGamesPageState
   void _selectGame(EmotionalGameType game) {
     setState(() {
       _activeGame = game;
+      _isActiveGameFinished = false;
+      _completedLegacyMarks = null;
       _lastEarnedMarksBanner = null;
     });
     _speak('Starting game. Relax, enjoy, and have a wonderful time.');
@@ -272,7 +276,11 @@ class _EmotionalWellnessGamesPageState
   void _backToHub() {
     _tts.stop();
     ElderActivityTelemetryService.flushToStorage();
-    setState(() => _activeGame = EmotionalGameType.none);
+    setState(() {
+      _activeGame = EmotionalGameType.none;
+      _isActiveGameFinished = false;
+      _completedLegacyMarks = null;
+    });
   }
 
   Future<void> _recordAndReturn({
@@ -542,7 +550,8 @@ class _EmotionalWellnessGamesPageState
                   width: tileW,
                   emoji: '⭐',
                   label: isSi ? 'ලැබූ තරු' : 'Stars Earned',
-                  value: '${_progress.totalStars} / ${_gamesCatalog.length * 3}',
+                  value:
+                      '${_progress.totalStars} / ${_gamesCatalog.length * 3}',
                 ),
               ],
             );
@@ -898,7 +907,9 @@ class _EmotionalWellnessGamesPageState
                       children: [
                         Text(
                           bestScore > 0
-                              ? (isSi ? 'ලකුණු: $bestScore' : 'Best: $bestScore')
+                              ? (isSi
+                                    ? 'ලකුණු: $bestScore'
+                                    : 'Best: $bestScore')
                               : (isSi ? 'නව ක්‍රීඩාව' : 'New Game'),
                           style: const TextStyle(
                             fontSize: 12.5,
@@ -1185,6 +1196,14 @@ class _EmotionalWellnessGamesPageState
       orElse: () => _gamesCatalog.first,
     );
 
+    void handleFinishedChanged(bool done) {
+      if (mounted && (_isActiveGameFinished ?? false) != done) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _isActiveGameFinished = done);
+        });
+      }
+    }
+
     Widget gameBody;
     switch (_activeGame) {
       case EmotionalGameType.calmBubbles:
@@ -1193,6 +1212,7 @@ class _EmotionalWellnessGamesPageState
           elderName: elderName,
           isSinhala: isSi,
           onBack: _backToHub,
+          onFinishedChanged: handleFinishedChanged,
           onComplete: (marks, stars) => _recordAndReturn(
             type: EmotionalGameType.calmBubbles,
             marks: marks,
@@ -1206,6 +1226,7 @@ class _EmotionalWellnessGamesPageState
           elderName: elderName,
           isSinhala: isSi,
           onBack: _backToHub,
+          onFinishedChanged: handleFinishedChanged,
           onComplete: (marks, stars) => _recordAndReturn(
             type: EmotionalGameType.moodMatch,
             marks: marks,
@@ -1219,6 +1240,7 @@ class _EmotionalWellnessGamesPageState
           elderName: elderName,
           isSinhala: isSi,
           onBack: _backToHub,
+          onFinishedChanged: handleFinishedChanged,
           onComplete: (marks, stars) => _recordAndReturn(
             type: EmotionalGameType.lanternHarmony,
             marks: marks,
@@ -1227,37 +1249,87 @@ class _EmotionalWellnessGamesPageState
         );
         break;
       case EmotionalGameType.gratitudeGarden:
-        gameBody = _GratitudeGardenGame(
-          key: const ValueKey('gratitude_garden'),
-          elderName: elderName,
-          onBack: _backToHub,
-          onComplete: (points) => _recordAndReturn(
-            type: EmotionalGameType.gratitudeGarden,
-            marks: points,
-          ),
-        );
+        gameBody = (_completedLegacyMarks != null)
+            ? EmotionalGameCompletionCard(
+                isSinhala: isSi,
+                gameTitle: isSi ? entry.titleSi : entry.titleEn,
+                marks: _completedLegacyMarks!,
+                stars: _completedLegacyMarks! >= 120 ? 3 : 2,
+                praiseMessage: isSi
+                    ? 'ඔබ සතුටු මල් උයන සාර්ථකව අවසන් කළා!'
+                    : 'You completed Gratitude Blossom Garden beautifully!',
+                primaryColor: AppColors.primary,
+                onPlayAgain: () => _selectGame(EmotionalGameType.gratitudeGarden),
+                onCollectAndReturn: () => _recordAndReturn(
+                  type: EmotionalGameType.gratitudeGarden,
+                  marks: _completedLegacyMarks!,
+                ),
+              )
+            : _GratitudeGardenGame(
+                key: const ValueKey('gratitude_garden'),
+                elderName: elderName,
+                onBack: _backToHub,
+                onComplete: (points) => setState(() {
+                  _completedLegacyMarks = points;
+                  _isActiveGameFinished = true;
+                }),
+              );
         break;
       case EmotionalGameType.wisdomMatch:
-        gameBody = _WisdomMatchGame(
-          key: const ValueKey('wisdom_match'),
-          elderName: elderName,
-          onBack: _backToHub,
-          onComplete: (points) => _recordAndReturn(
-            type: EmotionalGameType.wisdomMatch,
-            marks: points,
-          ),
-        );
+        gameBody = (_completedLegacyMarks != null)
+            ? EmotionalGameCompletionCard(
+                isSinhala: isSi,
+                gameTitle: isSi ? entry.titleSi : entry.titleEn,
+                marks: _completedLegacyMarks!,
+                stars: _completedLegacyMarks! >= 120
+                    ? 3
+                    : (_completedLegacyMarks! >= 60 ? 2 : 1),
+                praiseMessage: isSi
+                    ? 'ඔබ ප්‍රස්ථා පිරුළු ක්‍රීඩාව සාර්ථකව අවසන් කළා!'
+                    : 'You completed Wisdom & Proverbs Harmony wonderfully!',
+                primaryColor: AppColors.primary,
+                onPlayAgain: () => _selectGame(EmotionalGameType.wisdomMatch),
+                onCollectAndReturn: () => _recordAndReturn(
+                  type: EmotionalGameType.wisdomMatch,
+                  marks: _completedLegacyMarks!,
+                ),
+              )
+            : _WisdomMatchGame(
+                key: const ValueKey('wisdom_match'),
+                elderName: elderName,
+                onBack: _backToHub,
+                onComplete: (points) => setState(() {
+                  _completedLegacyMarks = points;
+                  _isActiveGameFinished = true;
+                }),
+              );
         break;
       case EmotionalGameType.petFriendsJoy:
-        gameBody = _PetFriendsJoyGame(
-          key: const ValueKey('pet_friends_joy'),
-          elderName: elderName,
-          onBack: _backToHub,
-          onComplete: (points) => _recordAndReturn(
-            type: EmotionalGameType.petFriendsJoy,
-            marks: points,
-          ),
-        );
+        gameBody = (_completedLegacyMarks != null)
+            ? EmotionalGameCompletionCard(
+                isSinhala: isSi,
+                gameTitle: isSi ? entry.titleSi : entry.titleEn,
+                marks: _completedLegacyMarks!,
+                stars: _completedLegacyMarks! >= 120 ? 3 : 2,
+                praiseMessage: isSi
+                    ? 'ඔබ සුරතල් මිතුරු උයන සාර්ථකව අවසන් කළා!'
+                    : 'You completed Playful Pet Friends Garden wonderfully!',
+                primaryColor: AppColors.primary,
+                onPlayAgain: () => _selectGame(EmotionalGameType.petFriendsJoy),
+                onCollectAndReturn: () => _recordAndReturn(
+                  type: EmotionalGameType.petFriendsJoy,
+                  marks: _completedLegacyMarks!,
+                ),
+              )
+            : _PetFriendsJoyGame(
+                key: const ValueKey('pet_friends_joy'),
+                elderName: elderName,
+                onBack: _backToHub,
+                onComplete: (points) => setState(() {
+                  _completedLegacyMarks = points;
+                  _isActiveGameFinished = true;
+                }),
+              );
         break;
       case EmotionalGameType.none:
         return const SizedBox.shrink();
@@ -1268,15 +1340,18 @@ class _EmotionalWellnessGamesPageState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          WellnessGameHeaderBanner(
-            title: isSi ? entry.titleSi : entry.titleEn,
-            subtitle: isSi ? entry.benefitSi : entry.benefitEn,
-            imageAsset: WellnessGamesPalette.assetForGameId(entry.id),
-            badgeLabel: isSi ? entry.durationSi : entry.durationEn,
-            isSi: isSi,
-            onBack: _backToHub,
-          ),
-          const SizedBox(height: 18),
+          if (!(_isActiveGameFinished ?? false)) ...[
+            WellnessGameHeaderBanner(
+              title: isSi ? entry.titleSi : entry.titleEn,
+              subtitle: isSi ? entry.benefitSi : entry.benefitEn,
+              imageAsset: WellnessGamesPalette.assetForGameId(entry.id),
+              badgeLabel: isSi ? entry.durationSi : entry.durationEn,
+              isSi: isSi,
+              onBack: _backToHub,
+            ),
+            const SizedBox(height: 18),
+          ] else
+            const SizedBox(height: 24),
           gameBody,
         ],
       ),
