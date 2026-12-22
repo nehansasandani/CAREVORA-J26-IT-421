@@ -357,23 +357,31 @@ class _EmotionalWellnessGamesPageState
         ? SinhalaNameTransliterator.toSinhala(rawName, fallback: rawName)
         : rawName;
 
+    final showCompletionBackdrop = _activeGame != EmotionalGameType.none;
+
     return Scaffold(
       backgroundColor: WellnessGamesPalette.warmIvory,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1520),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                child: _activeGame == EmotionalGameType.none
-                    ? _buildGameHub(displayName, isSi)
-                    : _buildActiveGameView(displayName, isSi),
+      body: Stack(
+        children: [
+          if (showCompletionBackdrop)
+            const Positioned.fill(child: EmotionalCompletionPageBackdrop()),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1520),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    child: _activeGame == EmotionalGameType.none
+                        ? _buildGameHub(displayName, isSi)
+                        : _buildActiveGameView(displayName, isSi),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1259,7 +1267,8 @@ class _EmotionalWellnessGamesPageState
                     ? 'ඔබ සතුටු මල් උයන සාර්ථකව අවසන් කළා!'
                     : 'You completed Gratitude Blossom Garden beautifully!',
                 primaryColor: AppColors.primary,
-                onPlayAgain: () => _selectGame(EmotionalGameType.gratitudeGarden),
+                onPlayAgain: () =>
+                    _selectGame(EmotionalGameType.gratitudeGarden),
                 onCollectAndReturn: () => _recordAndReturn(
                   type: EmotionalGameType.gratitudeGarden,
                   marks: _completedLegacyMarks!,
@@ -1338,16 +1347,101 @@ class _EmotionalWellnessGamesPageState
     return WellnessEntrance(
       key: ValueKey('active_wrapper_${entry.id}'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!(_isActiveGameFinished ?? false)) ...[
-            WellnessGameHeaderBanner(
-              title: isSi ? entry.titleSi : entry.titleEn,
-              subtitle: isSi ? entry.benefitSi : entry.benefitEn,
-              imageAsset: WellnessGamesPalette.assetForGameId(entry.id),
-              badgeLabel: isSi ? entry.durationSi : entry.durationEn,
-              isSi: isSi,
-              onBack: _backToHub,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFFDCD3F8).withValues(alpha: 0.9),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.06),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _backToHub,
+                        icon: const Icon(LucideIcons.arrowLeft, size: 16),
+                        label: Text(
+                          isSi ? 'ක්‍රීඩා උයනට ආපසු' : 'Back to Games',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.navy,
+                          backgroundColor: Colors.white.withValues(alpha: 0.92),
+                          side: const BorderSide(color: Color(0xFFDCD3F8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isSi ? entry.titleSi : entry.titleEn,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: const Color(0xFFE9E1FF),
+                              ),
+                            ),
+                            child: Text(
+                              isSi ? entry.durationSi : entry.durationEn,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 18),
           ] else
