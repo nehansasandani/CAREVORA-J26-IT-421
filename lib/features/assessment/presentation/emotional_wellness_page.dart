@@ -10702,34 +10702,187 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   Widget _buildTopHeaderBar() {
     final isSinhala = ref.watch(languageProvider).isSinhala;
     final isElder = ref.watch(authProvider).state.isElder;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        InkWell(
-          onTap: () => context.go('/dashboard/residents'),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-            child: Row(
-              children: [
-                const Icon(LucideIcons.arrowLeft, size: 16, color: Color(0xFF5E35B1)),
-                const SizedBox(width: 8),
-                Text(
-                  isElder
-                      ? (isSinhala ? 'භාවනා සහ සුවසාධන පරීක්ෂණය' : 'Mindfulness & Wellness Assessment')
-                      : (isSinhala ? 'ආපසු නේවාසික ලැයිස්තුවට' : 'Back to Residents'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF4A148C),
-                    letterSpacing: 0.1,
+    if (isElder) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          InkWell(
+            onTap: () => context.go('/dashboard/residents'),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: Row(
+                children: [
+                  const Icon(
+                    LucideIcons.arrowLeft,
+                    size: 16,
+                    color: Color(0xFF5E35B1),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    isSinhala
+                        ? 'භාවනා සහ සුවසාධන පරීක්ෂණය'
+                        : 'Mindfulness & Wellness Assessment',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF4A148C),
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+        ],
+      );
+    }
+
+    // Caregiver / Clinician Compassionate Emotional Wellness Welcome Banner
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 176),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/caregiver_emotional_wellness_hero.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.35, -0.18),
+                errorBuilder: (_, _, _) =>
+                    const ColoredBox(color: AppColors.lavenderBg),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.40, 0.62, 1.0],
+                      colors: [
+                        Colors.white.withValues(alpha: 0.92),
+                        Colors.white.withValues(alpha: 0.72),
+                        Colors.transparent,
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => context.go('/dashboard/residents'),
+                          icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                          label: Text(
+                            isSinhala
+                                ? 'ආපසු නේවාසික ලැයිස්තුවට'
+                                : 'Back to Residents',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.94,
+                            ),
+                            side: const BorderSide(color: Color(0xFFE9E1FF)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE9E1FF)),
+                          ),
+                          child: Text(
+                            isSinhala
+                                ? 'CAREVORA • සත්කාරක සුවතා මධ්‍යස්ථානය'
+                                : 'CAREVORA • EMOTIONAL WELLNESS',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      isSinhala
+                          ? 'මානසික සුවතාවය සහ ආදරණීය සත්කාරය'
+                          : 'Emotional Wellness & Compassionate Care',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        letterSpacing: -0.3,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isSinhala
+                          ? 'සෑම හැඟීමක්ම තේරුම් ගනිමින්, සෑම මොහොතකම වැඩිහිටියන්ට සුරක්ෂිත හා සුහද සත්කාරයක් ලබා දෙමු.'
+                          : 'Understanding every emotion, caring for every moment with empathy and clinical clarity.',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.body,
+                        fontWeight: FontWeight.w500,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -11040,10 +11193,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     ? const [Color(0xFF581C87), Color(0xFF7E22CE), Color(0xFF9333EA), Color(0xFFEA580C)]
                     : const [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95), Color(0xFF1E293B)])))
         : const [
-            Color(0xFF6B44B6),
-            Color(0xFF7A54C2),
-            Color(0xFF8B64CB),
-            Color(0xFF9E77D6),
+            AppColors.primary,
+            AppColors.primaryDeep,
           ];
 
     final String dayPeriodGreeting = isSinhala
@@ -11105,7 +11256,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
           colors: bannerGradient,
           begin: Alignment.centerLeft,
@@ -11113,14 +11264,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         ),
         boxShadow: [
           BoxShadow(
-            color: bannerGradient.first.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: AppColors.primary.withValues(alpha: 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(
           children: [
             // Blooming Flowers Graphic on the Right (fading smoothly into purple gradient)
