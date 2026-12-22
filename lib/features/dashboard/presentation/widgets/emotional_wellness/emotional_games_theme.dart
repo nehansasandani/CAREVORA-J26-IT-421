@@ -160,6 +160,8 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
   final String elderName;
   final String rankEmoji;
   final String rankTitle;
+  final int? totalMarks;
+  final VoidCallback? onBack;
   final VoidCallback onPlayNow;
 
   const WellnessElderHomeHeroBanner({
@@ -168,6 +170,8 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
     required this.elderName,
     required this.rankEmoji,
     required this.rankTitle,
+    this.totalMarks,
+    this.onBack,
     required this.onPlayNow,
   });
 
@@ -199,28 +203,106 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: WellnessGamesPalette.lavender,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: WellnessGamesPalette.lavenderBorder,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (onBack != null)
+                        OutlinedButton.icon(
+                          onPressed: onBack,
+                          icon: const Icon(LucideIcons.arrowLeft, size: 14),
+                          label: Text(
+                            isSi
+                                ? 'මානසික සුවතාවයට'
+                                : 'Back to Emotional Wellness',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              fontFamilyFallback:
+                                  WellnessGamesPalette.fontFallback,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: WellnessGamesPalette.primary,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.94,
+                            ),
+                            side: const BorderSide(
+                              color: WellnessGamesPalette.lavenderBorder,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 6,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: WellnessGamesPalette.lavender,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: WellnessGamesPalette.lavenderBorder,
+                          ),
+                        ),
+                        child: Text(
+                          isSi ? 'ආයුබෝවන්, $elderName' : 'Hello, $elderName',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: WellnessGamesPalette.primary,
+                            letterSpacing: 0.2,
+                            fontFamilyFallback:
+                                WellnessGamesPalette.fontFallback,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      isSi ? 'ආයුබෝවන්, $elderName' : 'Hello, $elderName',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: WellnessGamesPalette.primary,
-                        letterSpacing: 0.2,
-                        fontFamilyFallback: WellnessGamesPalette.fontFallback,
-                      ),
-                    ),
+                      if (totalMarks != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: WellnessGamesPalette.lavenderBorder,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.award,
+                                size: 14,
+                                color: WellnessGamesPalette.primary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                isSi
+                                    ? 'මුළු ලකුණු: $totalMarks'
+                                    : 'Total Joy Points: $totalMarks',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: WellnessGamesPalette.primary,
+                                  fontFamilyFallback:
+                                      WellnessGamesPalette.fontFallback,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -352,7 +434,7 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                     child: Image.asset(
                       WellnessGamesPalette.heroAsset,
                       fit: BoxFit.cover,
-                      alignment: const Alignment(0.35, -0.35),
+                      alignment: Alignment.centerRight,
                       errorBuilder: (_, _, _) => const ColoredBox(
                         color: WellnessGamesPalette.lavender,
                       ),
@@ -365,20 +447,16 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.42, 0.72, 1.0],
+                            stops: const [0.0, 0.34, 0.50, 1.0],
                             colors: [
                               WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.86,
+                                alpha: 0.72,
                               ),
                               WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.62,
+                                alpha: 0.38,
                               ),
-                              WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.20,
-                              ),
-                              WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.08,
-                              ),
+                              Colors.transparent,
+                              Colors.transparent,
                             ],
                           ),
                         ),

@@ -401,76 +401,6 @@ class _EmotionalWellnessGamesPageState
       key: const ValueKey('game_hub'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Compact Top Action Bar (Minimal spacing so Welcome Banner sits right at the top like Elder Home)
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  context.go('/dashboard/emotional');
-                }
-              },
-              icon: const Icon(LucideIcons.arrowLeft, size: 15),
-              label: Text(
-                isSi ? 'මානසික සුවතාවයට' : 'Back to Emotional Wellness',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 8,
-                ),
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
-              decoration: BoxDecoration(
-                color: AppColors.lavenderBg,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE9E1FF)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.award,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    isSi
-                        ? 'මුළු ලකුණු: ${_progress.totalMarks}'
-                        : 'Total Joy Points: ${_progress.totalMarks}',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
         // Celebratory Newly Earned Marks Banner
         if (_lastEarnedMarksBanner != null) ...[
           Container(
@@ -520,6 +450,14 @@ class _EmotionalWellnessGamesPageState
           elderName: elderName,
           rankEmoji: rank['emoji'] as String,
           rankTitle: rank['title'] as String,
+          totalMarks: _progress.totalMarks,
+          onBack: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/dashboard/emotional');
+            }
+          },
           onPlayNow: () {
             final offset = _spotlightOffset ?? 0;
             final quickStart =
