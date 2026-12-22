@@ -730,8 +730,6 @@ class _EmotionalWellnessGamesPageState
     required int bestScore,
     required int bestStars,
   }) {
-    final badgeText = isSi ? game.badgeSi : game.badgeEn;
-
     return WellnessHoverCard(
       borderRadius: 20,
       child: Container(
@@ -753,116 +751,54 @@ class _EmotionalWellnessGamesPageState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Real Editorial Photography Header (16:9)
-              Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Image.asset(
-                      WellnessGamesPalette.assetForGameId(game.id),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: WellnessGamesPalette.sageTint,
-                        child: Center(
-                          child: Text(
-                            game.emoji,
-                            style: const TextStyle(fontSize: 38),
-                          ),
-                        ),
+              // Clean, Uncluttered 16:9 Editorial Photograph (Matched to Elder Home)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.asset(
+                  WellnessGamesPalette.assetForGameId(game.id),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    color: WellnessGamesPalette.sageTint,
+                    child: Center(
+                      child: Text(
+                        game.emoji,
+                        style: const TextStyle(fontSize: 38),
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.94),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            LucideIcons.clock,
-                            size: 12,
-                            color: WellnessGamesPalette.deepForest,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            isSi ? game.durationSi : game.durationEn,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: WellnessGamesPalette.deepNavy,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (badgeText != null)
-                    Positioned(
-                      top: 12,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: WellnessGamesPalette.softSage,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          badgeText,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: WellnessGamesPalette.deepForest,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                ),
               ),
 
-              // Clean, Minimal Card Body (Title + Stars + Play Button)
+              // Elder Home Editorial Card Body
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isSi ? game.titleSi : game.titleEn,
-                      style: const TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                        color: WellnessGamesPalette.deepNavy,
-                        height: 1.25,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 8),
+                    // Eyebrow: Duration + Best Score / Stars (Elder Home style)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          bestScore > 0
-                              ? (isSi
-                                    ? 'ලකුණු: $bestScore'
-                                    : 'Best: $bestScore')
-                              : (isSi ? 'නව ක්‍රීඩාව' : 'New Game'),
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.muted,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.clock,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              (isSi ? game.durationSi : game.durationEn)
+                                  .toUpperCase(),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
                         ),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -872,7 +808,7 @@ class _EmotionalWellnessGamesPageState
                               earned
                                   ? Icons.star_rounded
                                   : Icons.star_outline_rounded,
-                              size: 18,
+                              size: 17,
                               color: earned
                                   ? AppColors.primary
                                   : const Color(0xFFCBD5E1),
@@ -881,32 +817,82 @@ class _EmotionalWellnessGamesPageState
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
+                    Text(
+                      isSi ? game.titleSi : game.titleEn,
+                      style: const TextStyle(
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: WellnessGamesPalette.deepNavy,
+                        height: 1.25,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      bestScore > 0
+                          ? (isSi
+                                ? '${game.benefitSi} • ලකුණු: $bestScore'
+                                : '${game.benefitEn} • Best: $bestScore')
+                          : (isSi ? game.benefitSi : game.benefitEn),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.muted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 16),
 
-                    // Unified CAREVORA Pill Play CTA Button
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _selectGame(game.type),
-                        icon: const Icon(LucideIcons.playCircle, size: 17),
-                        label: Text(
-                          isSi ? 'දැන් ක්‍රීඩා කරන්න' : 'Play & Earn Marks',
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+                    // Full-Width Elder-Home Gradient Pill CTA Button with Right Arrow
+                    InkWell(
+                      onTap: () => _selectGame(game.type),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(20, 11, 12, 11),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [AppColors.primary, Color(0xFF7C3AED)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
                           ),
+                          borderRadius: BorderRadius.circular(999),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.24),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 22,
-                            vertical: 13,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          elevation: 0,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isSi ? 'දැන් ක්‍රීඩා කරන්න' : 'Play & Earn Marks',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.20),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                LucideIcons.arrowRight,
+                                size: 15,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1873,13 +1859,146 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
       ],
       'comfortingMessage': 'අගෙයි! සන්සුන් සිතුවිලි සුවබර නින්දකට මඟ පාදයි.',
     },
+    {
+      'firstHalf': 'අත්තෙන් අත්තට පනින කුරුල්ලා...',
+      'englishPrompt': 'The bird that hops from branch to branch...',
+      'correctAnswer': 'තෙමී නහී (Gets drenched in the rain)',
+      'options': [
+        'තෙමී නහී (Gets drenched in the rain)',
+        'ඉක්මනින් නිදාගනී (Falls asleep quickly)',
+        'වැඩියෙන් ගී ගයයි (Sings louder)',
+      ],
+      'comfortingMessage': 'නියමයි! ඉවසීමෙන් එක අරමුණක සිටීම සාර්ථකත්වයයි.',
+    },
+    {
+      'firstHalf': 'ගහේ කටු උල් කරන්න...',
+      'englishPrompt': 'To sharpen the thorns on a tree...',
+      'correctAnswer': 'ඕනෑ නැත (No one needs to teach nature)',
+      'options': [
+        'කාලය වැඩිවේ (Takes too long)',
+        'ඕනෑ නැත (No one needs to teach nature)',
+        'වතුර දැමිය යුතුයි (Must be watered)',
+      ],
+      'comfortingMessage': 'විශිෂ්ටයි! ස්වභාවික හැකියාවන් ඉබේම මතුවේ.',
+    },
+    {
+      'firstHalf': 'වපුරන හැටියට...',
+      'englishPrompt': 'As you sow in life...',
+      'correctAnswer': 'අස්වැන්න ලැබේ (So shall you reap)',
+      'options': [
+        'අස්වැන්න ලැබේ (So shall you reap)',
+        'වැස්ස වසී (The rain falls)',
+        'සුළඟ හමයි (The wind blows)',
+      ],
+      'comfortingMessage': 'අගෙයි! යහපත් දේ වැපිරූ විට යහපත් ප්‍රතිඵල ලැබේ.',
+    },
+    {
+      'firstHalf': 'ඉවසීමෙන් සැනසීම...',
+      'englishPrompt': 'Through patience comes...',
+      'correctAnswer': 'ලැබේ (True peace and comfort)',
+      'options': [
+        'නැතිවේ (Is lost)',
+        'ලැබේ (True peace and comfort)',
+        'ප්‍රමාද වේ (Is delayed)',
+      ],
+      'comfortingMessage': 'සුන්දරයි! ඉවසීම ජීවිතයට සැනසීම ගෙනදෙන මහඟු ගුණයකි.',
+    },
+    {
+      'firstHalf': 'ඇඟිලි පහම...',
+      'englishPrompt': 'All five fingers on a hand...',
+      'correctAnswer': 'එක සමාන නැත (Are not the same length)',
+      'options': [
+        'එක සමාන නැත (Are not the same length)',
+        'එකම පාටයි (Are the same color)',
+        'එකට නැමෙන්නේ නෑ (Do not bend)',
+      ],
+      'comfortingMessage': 'නියමයි! සෑම කෙනෙකුටම තමන්ටම ආවේණික වටිනාකමක් ඇත.',
+    },
+    {
+      'firstHalf': 'උත්සාහවන්තයා...',
+      'englishPrompt': 'The one who keeps trying with heart...',
+      'correctAnswer': 'ජය ගනී (Always succeeds)',
+      'options': [
+        'පසුබසී (Steps back)',
+        'ජය ගනී (Always succeeds)',
+        'වෙහෙස වේ (Gets tired)',
+      ],
+      'comfortingMessage': 'විශිෂ්ටයි! උත්සාහය ඇති තැන සැමවිටම ජයග්‍රහණය ඇත.',
+    },
+    {
+      'firstHalf': 'නුවණැත්තාට...',
+      'englishPrompt': 'For a wise and thoughtful person...',
+      'correctAnswer': 'සැම තැනම මිතුරන් ඇත (Friends are everywhere)',
+      'options': [
+        'සැම තැනම මිතුරන් ඇත (Friends are everywhere)',
+        'ගමන් අමාරුයි (Travel is hard)',
+        'කතා අඩුයි (Words are few)',
+      ],
+      'comfortingMessage': 'අගෙයි! ප්‍රඥාව හා කරුණාව සැමගේ ආදරය දිනාගනී.',
+    },
+    {
+      'firstHalf': 'කතාව දෝලාවෙන්...',
+      'englishPrompt': 'Grand words travel by palanquin...',
+      'correctAnswer': 'ගමන පයින් (While actions walk on foot)',
+      'options': [
+        'ගමන පයින් (While actions walk on foot)',
+        'නින්ද සුවෙන් (Sleep is peaceful)',
+        'ගීත රසවත් (Songs are sweet)',
+      ],
+      'comfortingMessage': 'හරිම නිවැරදියි! කතාවට වඩා ක්‍රියාව වටිනවා.',
+    },
+    {
+      'firstHalf': 'බෙදා හදා ගැනීම...',
+      'englishPrompt': 'Sharing kindness with others...',
+      'correctAnswer': 'සතුට දෙගුණ කරයි (Doubles our happiness)',
+      'options': [
+        'සතුට අඩු කරයි (Reduces joy)',
+        'සතුට දෙගුණ කරයි (Doubles our happiness)',
+        'වෙහෙස ගෙනදෙයි (Brings tiredness)',
+      ],
+      'comfortingMessage': 'සුන්දරයි! ආදරය සහ සතුට බෙදාගන්නා තරමට වැඩිවේ.',
+    },
+    {
+      'firstHalf': 'මව්පිය ආශිර්වාදය...',
+      'englishPrompt': 'The blessing of loving elders...',
+      'correctAnswer': 'ජීවිතයට ආලෝකයකි (Is a guiding light for life)',
+      'options': [
+        'ජීවිතයට ආලෝකයකි (Is a guiding light for life)',
+        'ඉක්මනින් අමතක වේ (Fades quickly)',
+        'කෙටි කාලීනයි (Is temporary)',
+      ],
+      'comfortingMessage': 'අගෙයි! වැඩිහිටි ආශිර්වාදය පවුලකට මහත් සම්පතකි.',
+    },
+    {
+      'firstHalf': 'අලුත් දවසක් යනු...',
+      'englishPrompt': 'Every new morning sunrise is...',
+      'correctAnswer': 'නව බලාපොරොත්තුවකි (A fresh new hope)',
+      'options': [
+        'පැරණි වෙහෙසකි (An old tiredness)',
+        'නව බලාපොරොත්තුවකි (A fresh new hope)',
+        'නිහඬ රාත්‍රියකි (A quiet night)',
+      ],
+      'comfortingMessage': 'විශිෂ්ටයි! සෑම උදෑසනක්ම සතුටින් පිළිගනිමු.',
+    },
+    {
+      'firstHalf': 'මිතුරුදම...',
+      'englishPrompt': 'True and warm friendship...',
+      'correctAnswer': 'හදවතට ශක්තියකි (Gives strength to the heart)',
+      'options': [
+        'හදවතට ශක්තියකි (Gives strength to the heart)',
+        'දුරස් වේ (Grows distant)',
+        'බරක් වේ (Becomes a burden)',
+      ],
+      'comfortingMessage':
+          'සුන්දරයි! හොඳ මිතුරන් ජීවිතය සැමදා ප්‍රබෝධමත් කරයි.',
+    },
   ];
 
   @override
   void initState() {
     super.initState();
-    _sessionProverbs = List<Map<String, dynamic>>.from(_proverbs)
-      ..shuffle(Random());
+    final pool = List<Map<String, dynamic>>.from(_proverbs)..shuffle(Random());
+    _sessionProverbs = pool.take(5).toList();
     _startTimer();
   }
 
@@ -2057,149 +2176,209 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
             ),
             const SizedBox(height: 14),
 
-            // Compact, Balanced Translucent Liquid-Glass Proverb Card
+            // Compact, Elevated Translucent Proverb Reading Card
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
-              child: Container(
+              child: Column(
                 key: ValueKey('proverb_$_currentIndex'),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 20,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.88),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: const Color(0xFFDCD3F8),
-                    width: 1.4,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.navy.withValues(alpha: 0.05),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 26,
+                      vertical: 22,
                     ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.lavenderBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE9E1FF)),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: const Color(0xFFDCD3F8),
+                        width: 1.4,
                       ),
-                      child: const Icon(
-                        LucideIcons.quote,
-                        size: 24,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      current['firstHalf'] as String,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      current['englishPrompt'] as String,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: AppColors.muted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (_feedback != null)
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 14),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navy.withValues(alpha: 0.06),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.lavenderBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFDCD3F8)),
-                        ),
-                        child: Text(
-                          _feedback!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.navy,
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFE9E1FF)),
+                          ),
+                          child: const Icon(
+                            LucideIcons.quote,
+                            size: 24,
+                            color: AppColors.primary,
                           ),
                         ),
-                      ),
-                    Column(
-                      children: (current['options'] as List<String>).map((opt) {
-                        final isSelected = _selectedOption == opt;
-                        final isCorrect = _answered && opt == correctAnswer;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: SizedBox(
+                        const SizedBox(height: 12),
+                        Text(
+                          current['firstHalf'] as String,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                            height: 1.38,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          current['englishPrompt'] as String,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (_feedback != null) ...[
+                          const SizedBox(height: 14),
+                          Container(
                             width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: _answered
-                                  ? null
-                                  : () => _chooseOption(opt),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: isCorrect
-                                    ? AppColors.lavenderBg
-                                    : (isSelected
-                                          ? AppColors.lavenderBg
-                                          : Colors.white.withValues(
-                                              alpha: 0.92,
-                                            )),
-                                disabledBackgroundColor: isCorrect
-                                    ? AppColors.lavenderBg
-                                    : Colors.white.withValues(alpha: 0.78),
-                                foregroundColor: AppColors.navy,
-                                disabledForegroundColor: isCorrect
-                                    ? AppColors.primary
-                                    : AppColors.body,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 14,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  side: BorderSide(
-                                    color: isCorrect
-                                        ? AppColors.primary
-                                        : const Color(0xFFDCD3F8),
-                                    width: isCorrect ? 2.0 : 1.3,
-                                  ),
-                                ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFDCD3F8),
                               ),
-                              child: Text(
-                                opt,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            ),
+                            child: Text(
+                              _feedback!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.navy,
                               ),
                             ),
                           ),
-                        );
-                      }).toList(),
+                        ],
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Clearly Separated Individual Answer Cards
+                  ...List.generate(
+                    (current['options'] as List<String>).length,
+                    (optIdx) {
+                      final opt = (current['options'] as List<String>)[optIdx];
+                      final letter = String.fromCharCode(65 + optIdx);
+                      final isSelected = _selectedOption == opt;
+                      final isCorrect = _answered && opt == correctAnswer;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: _answered ? null : () => _chooseOption(opt),
+                            borderRadius: BorderRadius.circular(16),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 15,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isCorrect || isSelected
+                                    ? AppColors.lavenderBg.withValues(
+                                        alpha: 0.96,
+                                      )
+                                    : Colors.white.withValues(alpha: 0.90),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isCorrect || isSelected
+                                      ? AppColors.primary
+                                      : const Color(0xFFDCD3F8),
+                                  width: isCorrect || isSelected ? 2.0 : 1.3,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.navy.withValues(
+                                      alpha: isCorrect || isSelected
+                                          ? 0.08
+                                          : 0.04,
+                                    ),
+                                    blurRadius: isCorrect || isSelected
+                                        ? 14
+                                        : 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: isCorrect || isSelected
+                                          ? AppColors.primary
+                                          : AppColors.lavenderBg,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: isCorrect || isSelected
+                                            ? AppColors.primary
+                                            : const Color(0xFFE9E1FF),
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        letter,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isCorrect || isSelected
+                                              ? Colors.white
+                                              : AppColors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Text(
+                                      opt,
+                                      style: TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isCorrect || isSelected
+                                            ? AppColors.primary
+                                            : AppColors.navy,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isCorrect)
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 22,
+                                      color: AppColors.primary,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ],
@@ -2729,438 +2908,414 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
   Widget build(BuildContext context) {
     final progressToNextLevel = (_cuddlesCollected % 8) / 8.0;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Top Game Header with Live Stats & 15-Min Session Timer
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: const Text(
-                'Back to Games Hub',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0F2FE),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF0284C7)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    LucideIcons.clock,
-                    size: 16,
-                    color: Color(0xFF0284C7),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '15-Min Session: ${_formatTimer(_secondsRemaining)}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0369A1),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFBAE6FD)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  const Text('🏅', style: TextStyle(fontSize: 15)),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Lvl $_level',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0369A1),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('💖', style: TextStyle(fontSize: 15)),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$_cuddlesCollected ($_score pts)',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFBE185D),
-                    ),
-                  ),
-                  if (_streak >= 2) ...[
-                    const SizedBox(width: 8),
+            // Unified CAREVORA Status & Timer Bar (single Back button is in top bar)
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                        horizontal: 14,
+                        vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF1F2),
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.white.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCD3F8)),
                       ),
-                      child: Text(
-                        '🔥 ${_streak}x',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFE11D48),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            ElevatedButton.icon(
-              onPressed: _celebrateCompletion,
-              icon: const Icon(LucideIcons.checkCheck, size: 14),
-              label: const Text('Finish Early ✓'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Live Affirmation & Cheering Banner
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFE0F2FE), Color(0xFFF0FDF4), Color(0xFFFFFBEB)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFBAE6FD)),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  _activeThemeIndex == 0
-                      ? '🐶'
-                      : (_activeThemeIndex == 1 ? '🍓' : '💎'),
-                  style: const TextStyle(fontSize: 24),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _activeAffirmationSinhala,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0369A1),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _activeAffirmation,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF475569),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Level Progress Mini Bar
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Level Progress: ${(_cuddlesCollected % 8)}/8',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0284C7),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      width: 90,
-                      height: 8,
-                      child: LinearProgressIndicator(
-                        value: progressToNextLevel,
-                        backgroundColor: const Color(0xFFBAE6FD),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          Color(0xFF0284C7),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Interactive Theme Switcher Pills (Pets, Fruits, Treasures)
-        Row(
-          children: [
-            const Text(
-              'Choose Theme (තේමාව තෝරන්න): ',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.navy,
-              ),
-            ),
-            const SizedBox(width: 8),
-            _buildThemePill(0, '🐶 Fluffy Pets (සුරතල් සතුන්)'),
-            const SizedBox(width: 8),
-            _buildThemePill(1, '🍓 Sweet Fruits (පළතුරු උයන)'),
-            const SizedBox(width: 8),
-            _buildThemePill(2, '💎 Lucky Treasures (රන් තෑගි)'),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Interactive Garden Canvas (6 Cozy Pots / Burrows)
-        ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFFF0FDF4),
-                  Color(0xFFDCFCE7),
-                  Color(0xFFFEF3C7),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFF86EFAC), width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF16A34A).withValues(alpha: 0.08),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                // Main Content (dictates natural canvas height so nothing is clipped!)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Garden Sky & Atmosphere Header Strip
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: const [
-                              Text('☀️', style: TextStyle(fontSize: 26)),
-                              SizedBox(width: 8),
-                              Text('☁️', style: TextStyle(fontSize: 22)),
-                              SizedBox(width: 8),
-                              Text('🌈', style: TextStyle(fontSize: 24)),
-                            ],
+                          const Icon(
+                            LucideIcons.clock,
+                            size: 15,
+                            color: AppColors.primary,
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 5,
+                          const SizedBox(width: 6),
+                          Text(
+                            '15-Min Session: ${_formatTimer(_secondsRemaining)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFF86EFAC),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.02),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Icon(
-                                  LucideIcons.sparkles,
-                                  size: 14,
-                                  color: Color(0xFF16A34A),
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Tap the friendly surprises as they appear! (මතුවන විට ස්පර්ශ කරන්න)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF15803D),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            children: const [
-                              Text('🌸', style: TextStyle(fontSize: 22)),
-                              SizedBox(width: 6),
-                              Text('🌼', style: TextStyle(fontSize: 22)),
-                              SizedBox(width: 6),
-                              Text('🌻', style: TextStyle(fontSize: 22)),
-                            ],
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-
-                      // 6 Cozy Garden Burrows Grid
-                      LayoutBuilder(
-                        builder: (ctx, constraints) {
-                          final isWide = constraints.maxWidth > 700;
-                          final crossAxisCount = isWide ? 3 : 2;
-                          final childAspectRatio = isWide ? 1.3 : 1.15;
-
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: crossAxisCount,
-                                  crossAxisSpacing: 20,
-                                  mainAxisSpacing: 18,
-                                  childAspectRatio: childAspectRatio,
-                                ),
-                            itemCount: _burrows.length,
-                            itemBuilder: (context, index) {
-                              final burrow = _burrows[index];
-                              return _buildBurrowPot(burrow);
-                            },
-                          );
-                        },
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                    ],
+                      decoration: BoxDecoration(
+                        color: AppColors.lavenderBg.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCD3F8)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lvl $_level',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '⭐ $_cuddlesCollected ($_score pts)',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                          if (_streak >= 2) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFDCD3F8),
+                                ),
+                              ),
+                              child: Text(
+                                '${_streak}x',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                ElevatedButton.icon(
+                  onPressed: _celebrateCompletion,
+                  icon: const Icon(LucideIcons.checkCheck, size: 15),
+                  label: const Text(
+                    'Finish Early ✓',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 14),
 
-                // Floating Particle Sparkles (+Points, Emojis)
-                ..._sparkles.map((s) {
-                  return Positioned(
-                    left: s.x,
-                    top: s.y + s.offsetY,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: s.opacity.clamp(0.0, 1.0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+            // Clean CAREVORA Instruction & Level Progress Banner
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.90),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFDCD3F8), width: 1.3),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.navy.withValues(alpha: 0.04),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.lavenderBg,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE9E1FF)),
+                    ),
+                    child: Text(
+                      _activeThemeIndex == 0
+                          ? '🐶'
+                          : (_activeThemeIndex == 1 ? '🍓' : '💎'),
+                      style: const TextStyle(fontSize: 22),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _activeAffirmationSinhala,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFF59E0B),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.12),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _activeAffirmation,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w500,
                           ),
-                          child: Text(
-                            s.text,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFD97706),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Level Progress: ${(_cuddlesCollected % 8)}/8',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                          width: 96,
+                          height: 8,
+                          child: LinearProgressIndicator(
+                            value: progressToNextLevel,
+                            backgroundColor: AppColors.lavenderBg,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.primary,
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Responsive Theme Switcher Pills (Pets, Fruits, Treasures)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text(
+                  'Choose Theme (තේමාව තෝරන්න):',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                _buildThemePill(0, '🐶 Fluffy Pets (සුරතල් සතුන්)'),
+                _buildThemePill(1, '🍓 Sweet Fruits (පළතුරු උයන)'),
+                _buildThemePill(2, '💎 Lucky Treasures (රන් තෑගි)'),
               ],
             ),
-          ),
-        ),
+            const SizedBox(height: 14),
 
-        const SizedBox(height: 14),
+            // Calm CAREVORA Garden Canvas (6 Consistent Activity Cards)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.86),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: const Color(0xFFDCD3F8),
+                    width: 1.4,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: 0.05),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: const Color(0xFFE9E1FF),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.sparkles,
+                                    size: 14,
+                                    color: AppColors.primary,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      'Tap the friendly surprises as they appear! (මතුවන විට ස්පර්ශ කරන්න)',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.navy,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
 
-        // Quick Comforting Note for Elders
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: const [
-              Icon(LucideIcons.smile, size: 18, color: Color(0xFF0284C7)),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'There is no rush! Tap gently whenever your cute pet friends pop their heads up. Enjoy the playful smiles, cuddles, and joyful music.',
-                  style: TextStyle(fontSize: 12, color: AppColors.body),
+                          // 6 Cozy Garden Burrows Grid
+                          LayoutBuilder(
+                            builder: (ctx, constraints) {
+                              final isWide = constraints.maxWidth > 700;
+                              final crossAxisCount = isWide ? 3 : 2;
+                              final childAspectRatio = isWide ? 1.3 : 1.15;
+
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      crossAxisSpacing: 20,
+                                      mainAxisSpacing: 18,
+                                      childAspectRatio: childAspectRatio,
+                                    ),
+                                itemCount: _burrows.length,
+                                itemBuilder: (context, index) {
+                                  final burrow = _burrows[index];
+                                  return _buildBurrowPot(burrow);
+                                },
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Floating Particle Sparkles (+Points, Emojis)
+                    ..._sparkles.map((s) {
+                      return Positioned(
+                        left: s.x,
+                        top: s.y + s.offsetY,
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: s.opacity.clamp(0.0, 1.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFFF59E0B),
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.12),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                s.text,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Quick Comforting Note for Elders
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.90),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFDCD3F8)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(LucideIcons.smile, size: 18, color: AppColors.primary),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'There is no rush! Tap gently whenever your cute pet friends pop their heads up. Enjoy the playful smiles, cuddles, and joyful music.',
+                      style: TextStyle(fontSize: 12.5, color: AppColors.body),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -3179,24 +3334,25 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
         });
         _spawnRandomFriend();
       },
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0284C7) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected
+              ? AppColors.primary
+              : Colors.white.withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected
-                ? const Color(0xFF0284C7)
-                : const Color(0xFFBAE6FD),
+            color: isSelected ? AppColors.primary : const Color(0xFFDCD3F8),
           ),
         ),
         child: Text(
           title,
           style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: isSelected ? Colors.white : const Color(0xFF0369A1),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isSelected ? Colors.white : AppColors.navy,
           ),
         ),
       ),
@@ -3244,29 +3400,30 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
         Text(
           spotSinhala,
           style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF15803D),
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: AppColors.navy,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           spotTitle,
-          style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+          style: const TextStyle(fontSize: 11, color: AppColors.muted),
         ),
         const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0xFFDCFCE7),
+            color: AppColors.lavenderBg,
             borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFE9E1FF)),
           ),
           child: const Text(
             'Waiting... (සූදානම්)',
             style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF166534),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
             ),
           ),
         ),
@@ -3402,29 +3559,23 @@ class _PetFriendsJoyGameState extends State<_PetFriendsJoyGame>
             }
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: hasItem
-                    ? [Colors.white, itemColor.withValues(alpha: 0.12)]
-                    : const [Color(0xFFFEFDF7), Color(0xFFF0FDF4)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
+              color: hasItem
+                  ? AppColors.lavenderBg.withValues(alpha: 0.92)
+                  : Colors.white,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: hasItem
-                    ? itemColor
-                    : const Color(0xFF86EFAC).withValues(alpha: 0.7),
-                width: hasItem ? 2.5 : 1.5,
+                color: hasItem ? AppColors.primary : const Color(0xFFDCD3F8),
+                width: hasItem ? 2.2 : 1.3,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: hasItem
-                      ? itemColor.withValues(alpha: 0.22)
-                      : const Color(0xFF16A34A).withValues(alpha: 0.05),
-                  blurRadius: hasItem ? 14 : 6,
+                  color: AppColors.navy.withValues(
+                    alpha: hasItem ? 0.09 : 0.04,
+                  ),
+                  blurRadius: hasItem ? 16 : 8,
                   offset: const Offset(0, 4),
                 ),
               ],
