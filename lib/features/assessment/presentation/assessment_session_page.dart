@@ -2570,11 +2570,11 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
               children: [
                 Positioned.fill(
                   child: Image.asset(
-                    'assets/images/journey_memory.jpg',
+                    'assets/images/elder_cognitive_hero.jpg',
                     fit: BoxFit.cover,
-                    alignment: const Alignment(0.35, 0.0),
+                    alignment: const Alignment(0.15, -0.35),
                     errorBuilder: (_, _, _) => Image.asset(
-                      'assets/images/elder_hero_banner_bg.jpg',
+                      'assets/images/journey_memory.jpg',
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => const ColoredBox(
                         color: AppColors.lavenderBg,
@@ -2589,12 +2589,12 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                         gradient: LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          stops: const [0.0, 0.44, 0.68, 0.88, 1.0],
+                          stops: const [0.0, 0.36, 0.50, 0.68, 1.0],
                           colors: [
-                            Colors.white.withValues(alpha: 0.96),
-                            Colors.white.withValues(alpha: 0.88),
-                            Colors.white.withValues(alpha: 0.48),
-                            Colors.white.withValues(alpha: 0.14),
+                            Colors.white.withValues(alpha: 0.97),
+                            Colors.white.withValues(alpha: 0.90),
+                            Colors.white.withValues(alpha: 0.42),
+                            Colors.white.withValues(alpha: 0.06),
                             Colors.transparent,
                           ],
                         ),
@@ -3643,11 +3643,11 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
           // Soft Overview/Emotional-matched photographic backdrop
           Positioned.fill(
             child: Image.asset(
-              'assets/images/journey_memory.jpg',
+              'assets/images/elder_cognitive_quiz_header.jpg',
               fit: BoxFit.cover,
-              alignment: const Alignment(0.35, 0.0),
+              alignment: const Alignment(0.20, -0.18),
               errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/elder_hero_banner_bg.jpg',
+                'assets/images/journey_memory.jpg',
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const ColoredBox(
                   color: AppColors.lavenderBg,
@@ -3662,12 +3662,13 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    stops: const [0.0, 0.44, 0.72, 1.0],
+                    stops: const [0.0, 0.36, 0.52, 0.72, 1.0],
                     colors: [
-                      Colors.white.withValues(alpha: 0.96),
-                      Colors.white.withValues(alpha: 0.86),
-                      Colors.white.withValues(alpha: 0.46),
-                      Colors.white.withValues(alpha: 0.14),
+                      Colors.white.withValues(alpha: 0.97),
+                      Colors.white.withValues(alpha: 0.88),
+                      Colors.white.withValues(alpha: 0.42),
+                      Colors.white.withValues(alpha: 0.08),
+                      Colors.transparent,
                     ],
                   ),
                 ),
