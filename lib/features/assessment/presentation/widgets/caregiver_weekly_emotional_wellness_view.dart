@@ -4203,145 +4203,170 @@ class _CaregiverWeeklyEmotionalWellnessViewState
     );
 
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FB),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final bool isNarrow = constraints.maxWidth < 700;
-
-          if (sortedEntries.isEmpty) {
-            final emptyBlock = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Text('💬', style: TextStyle(fontSize: 15)),
-                    const SizedBox(width: 7),
-                    Text(
-                      isSinhala
-                          ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
-                          : 'Elder Noted Reasons & Details',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF78350F),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.checkCircle2,
-                      size: 14,
-                      color: Color(0xFFD97706),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        isSinhala
-                            ? 'අහිතකර හේතු කිසිවක් සටහන් කර නොමැත — සුබවාදී ප්‍රතිචාර ලබා දී ඇත.'
-                            : 'No negative or distress reasons noted during this assessment.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF78350F),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0.92),
+                AppColors.lavenderBg.withValues(alpha: 0.68),
+                Colors.white.withValues(alpha: 0.94),
               ],
-            );
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: const Color(0xFFDCD3F8).withValues(alpha: 0.95),
+              width: 1.4,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.07),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isNarrow = constraints.maxWidth < 700;
 
-            if (isNarrow) {
+              if (sortedEntries.isEmpty) {
+                final emptyBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text('💬', style: TextStyle(fontSize: 15)),
+                        const SizedBox(width: 7),
+                        Text(
+                          isSinhala
+                              ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
+                              : 'Elder Noted Reasons & Details',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF78350F),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.checkCircle2,
+                          size: 14,
+                          color: Color(0xFFD97706),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            isSinhala
+                                ? 'අහිතකර හේතු කිසිවක් සටහන් කර නොමැත — සුබවාදී ප්‍රතිචාර ලබා දී ඇත.'
+                                : 'No negative or distress reasons noted during this assessment.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF78350F),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      emptyBlock,
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: bottomQuote,
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: emptyBlock),
+                    const SizedBox(width: 18),
+                    bottomQuote,
+                  ],
+                );
+              }
+
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  emptyBlock,
-                  const SizedBox(height: 10),
-                  Align(alignment: Alignment.centerRight, child: bottomQuote),
-                ],
-              );
-            }
-
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(child: emptyBlock),
-                const SizedBox(width: 18),
-                bottomQuote,
-              ],
-            );
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                runSpacing: 6,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 6,
                     children: [
-                      const Text('💬', style: TextStyle(fontSize: 15)),
-                      const SizedBox(width: 7),
-                      Text(
-                        isSinhala
-                            ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
-                            : 'Elder Noted Reasons & Details',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF78350F),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('💬', style: TextStyle(fontSize: 15)),
+                          const SizedBox(width: 7),
+                          Text(
+                            isSinhala
+                                ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
+                                : 'Elder Noted Reasons & Details',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF78350F),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B)
+                                .withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Text(
+                          isSinhala
+                              ? 'ප්‍රශ්න ${sortedEntries.length} කට හේතු'
+                              : '${sortedEntries.length} noted',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFB45309),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Text(
-                      isSinhala
-                          ? 'ප්‍රශ්න ${sortedEntries.length} කට හේතු'
-                          : '${sortedEntries.length} noted',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFB45309),
-                      ),
-                    ),
+                  const SizedBox(height: 10),
+                  ...sortedEntries.map(
+                    (entry) => _buildElderNotedReasonQaCard(entry, isSinhala),
                   ),
+                  const SizedBox(height: 6),
+                  Align(alignment: Alignment.centerRight, child: bottomQuote),
                 ],
-              ),
-              const SizedBox(height: 10),
-              ...sortedEntries.map(
-                (entry) => _buildElderNotedReasonQaCard(entry, isSinhala),
-              ),
-              const SizedBox(height: 6),
-              Align(alignment: Alignment.centerRight, child: bottomQuote),
-            ],
-          );
-        },
-      ),
-    );
+              );
+            },
+          ),
+        )
+        .animate()
+        .fadeIn(duration: 360.ms)
+        .slideY(begin: 0.025, end: 0, curve: Curves.easeOutCubic);
   }
 
   Widget _buildElderNotedReasonQaCard(
@@ -4377,139 +4402,156 @@ class _CaregiverWeeklyEmotionalWellnessViewState
         .toList();
 
     return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFDE68A), width: 1.1),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFD97706).withValues(alpha: 0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Question row with prominent Q# badge
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF7C3AED), Color(0xFF6D28D9)],
-                  ),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  questionBadge,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  questionText,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.navy,
-                    height: 1.38,
-                  ),
-                ),
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-
-          // Elder's given reason box
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFFBEB),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: const Color(0xFFFCD34D).withValues(alpha: 0.7),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      LucideIcons.messageSquareHeart,
-                      size: 13,
-                      color: Color(0xFFD97706),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isSinhala
-                          ? 'වැඩිහිටියා දුන් හේතුව:'
-                          : "Elder's Noted Reason:",
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFB45309),
-                      ),
-                    ),
-                  ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: Container(
+              decoration: const BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: AppColors.primary, width: 3.5),
                 ),
-                const SizedBox(height: 5),
-                if (reasonParts.isEmpty)
-                  Text(
-                    entry.value.toString(),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF78350F),
-                      height: 1.35,
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: reasonParts.map((part) {
-                      return Container(
+              ),
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Question row with prominent Q# badge
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
+                          horizontal: 8,
+                          vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: const Color(0xFFFDE68A)),
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          part,
+                          questionBadge,
                           style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF78350F),
-                            height: 1.35,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
                           ),
                         ),
-                      );
-                    }).toList(),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          questionText,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                            height: 1.38,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-              ],
+                  const SizedBox(height: 10),
+
+                  // Elder's given reason box (Clean CAREVORA Lavender Surface)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.lavenderBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE9E1FF)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.messageSquareHeart,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isSinhala
+                                  ? 'වැඩිහිටියා දුන් හේතුව:'
+                                  : "Elder's Noted Reason:",
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (reasonParts.isEmpty)
+                          Text(
+                            entry.value.toString(),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.navy,
+                              height: 1.35,
+                            ),
+                          )
+                        else
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: reasonParts.map((part) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                    color: const Color(0xFFDCD3F8),
+                                  ),
+                                ),
+                                child: Text(
+                                  part,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.navy,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
-    );
+        )
+        .animate()
+        .fadeIn(duration: 300.ms)
+        .slideX(begin: 0.02, end: 0, curve: Curves.easeOutCubic);
   }
 
   Widget _buildSessionModalityListRow({
