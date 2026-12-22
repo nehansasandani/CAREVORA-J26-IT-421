@@ -479,449 +479,454 @@ class _ElderInviteNotificationHostState
                   child: Container(
                     width: 400,
                     constraints: const BoxConstraints(maxHeight: 480),
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: const Color(0xFFBFDBFE),
-                        width: 1.5,
-                      ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF1E3A8A).withValues(alpha: 0.16),
-                          blurRadius: 28,
+                          color: AppColors.navy.withValues(alpha: 0.14),
+                          blurRadius: 30,
                           offset: const Offset(0, 12),
                         ),
                       ],
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(21),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Header bar with live total count
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 14,
-                            ),
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Color(0xFF1E1B4B),
-                                  Color(0xFF2563EB),
-                                  Color(0xFF0D9488),
-                                ],
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: const Color(0xFFE5E0F3),
+                        width: 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Clean Carevora header bar with live total count
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: Color(0xFFECE8F7),
+                                width: 1.0,
                               ),
                             ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  LucideIcons.bell,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
                                   color: Colors.white,
-                                  size: 18,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: const Color(0xFFE9E1FF),
+                                  ),
                                 ),
-                                const SizedBox(width: 9),
-                                Expanded(
+                                child: const Icon(
+                                  LucideIcons.bell,
+                                  color: AppColors.primary,
+                                  size: 16,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  isSi
+                                      ? 'දැනුම්දීම් ($count)'
+                                      : 'Notifications ($count)',
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ),
+                              if (responses.isNotEmpty) ...[
+                                TextButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      _unreadResponseNotifications = [];
+                                    });
+                                    setDialogState(() {});
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.primary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
                                   child: Text(
-                                    isSi
-                                        ? 'දැනුම්දීම් ($count)'
-                                        : 'Notifications ($count)',
+                                    isSi ? 'හිස් කරන්න' : 'Clear',
                                     style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
-                                if (responses.isNotEmpty) ...[
-                                  TextButton(
-                                    onPressed: () {
-                                      setState(() {
-                                        _unreadResponseNotifications = [];
-                                      });
-                                      setDialogState(() {});
-                                    },
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: const Color(0xFFFDE68A),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      minimumSize: Size.zero,
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    child: Text(
-                                      isSi ? 'හිස් කරන්න' : 'Clear',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                      ),
+                                const SizedBox(width: 4),
+                              ],
+                              IconButton(
+                                onPressed: () => Navigator.of(dialogCtx).pop(),
+                                icon: const Icon(
+                                  LucideIcons.x,
+                                  color: AppColors.body,
+                                  size: 17,
+                                ),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        if (totalItems == 0)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 34,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lavenderBg,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: const Color(0xFFE9E1FF),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                ],
-                                IconButton(
-                                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                                  icon: const Icon(
-                                    LucideIcons.x,
-                                    color: Colors.white,
-                                    size: 17,
+                                  child: const Icon(
+                                    LucideIcons.bell,
+                                    color: AppColors.primary,
+                                    size: 24,
                                   ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  isSi
+                                      ? 'නව දැනුම්දීම් කිසිවක් නැත'
+                                      : 'No new notifications',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  isSi
+                                      ? 'මිතුරෙකු ක්‍රීඩාවට ආරාධනා කළ විට මෙහි පෙන්වයි.'
+                                      : 'Game invitations from your friends will appear here.',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.muted,
+                                  ),
                                 ),
                               ],
                             ),
-                          ),
+                          )
+                        else
+                          Flexible(
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.all(14),
+                              itemCount: totalItems,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (_, idx) {
+                                if (idx < _pendingInvites.length) {
+                                  final inv = _pendingInvites[idx];
+                                  final rawSender =
+                                      (inv['senderName']?.toString() ??
+                                              'Fellow Elder')
+                                          .trim();
+                                  final senderDisplay =
+                                      _formatSenderName(rawSender);
+                                  final initial = rawSender.isNotEmpty
+                                      ? rawSender.substring(0, 1).toUpperCase()
+                                      : 'F';
 
-                          if (totalItems == 0)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 34,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 52,
-                                    height: 52,
+                                  return Container(
+                                    padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
+                                      color: AppColors.page,
                                       borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: const Icon(
-                                      LucideIcons.bell,
-                                      color: Color(0xFF2563EB),
-                                      size: 24,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    isSi
-                                        ? 'නව දැනුම්දීම් කිසිවක් නැත'
-                                        : 'No new notifications',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.navy,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isSi
-                                        ? 'මිතුරෙකු ක්‍රීඩාවට ආරාධනා කළ විට මෙහි පෙන්වයි.'
-                                        : 'Game invitations from your friends will appear here.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            Flexible(
-                              child: ListView.separated(
-                                shrinkWrap: true,
-                                padding: const EdgeInsets.all(14),
-                                itemCount: totalItems,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 10),
-                                itemBuilder: (_, idx) {
-                                  if (idx < _pendingInvites.length) {
-                                    final inv = _pendingInvites[idx];
-                                    final rawSender =
-                                        (inv['senderName']?.toString() ??
-                                                'Fellow Elder')
-                                            .trim();
-                                    final senderDisplay =
-                                        _formatSenderName(rawSender);
-                                    final initial = rawSender.isNotEmpty
-                                        ? rawSender.substring(0, 1).toUpperCase()
-                                        : 'F';
-
-                                    return Container(
-                                      padding: const EdgeInsets.all(13),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFFF0F9FF),
-                                            Color(0xFFF5F3FF),
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: const Color(0xFF93C5FD),
-                                          width: 1.3,
-                                        ),
+                                      border: Border.all(
+                                        color: const Color(0xFFE5E0F3),
+                                        width: 1.0,
                                       ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              CircleAvatar(
-                                                radius: 19,
-                                                backgroundColor:
-                                                    const Color(0xFF2563EB),
-                                                child: Text(
-                                                  initial,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w900,
-                                                  ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 19,
+                                              backgroundColor:
+                                                  AppColors.lavenderBg,
+                                              child: Text(
+                                                initial,
+                                                style: const TextStyle(
+                                                  color: AppColors.primary,
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
                                                 ),
                                               ),
-                                              const SizedBox(width: 11),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      isSi
-                                                          ? '🧺 විනෝද චාරිකා ක්‍රීඩා ආරාධනාවක්!'
-                                                          : '🧺 Picnic Memory Game Invite!',
-                                                      style: const TextStyle(
-                                                        fontSize: 13.5,
-                                                        fontWeight:
-                                                            FontWeight.w900,
-                                                        color:
-                                                            Color(0xFF1E3A8A),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 3),
-                                                    Text(
-                                                      isSi
-                                                          ? '$senderDisplay ඔබට හවුල් විනෝද චාරිකා මතක ක්‍රීඩාව සෙල්ලම් කිරීමට ආරාධනා කරයි!'
-                                                          : '$senderDisplay invited you to play Shared Picnic Memory Chain together!',
-                                                      style: const TextStyle(
-                                                        fontSize: 12.8,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        color: AppColors.navy,
-                                                        height: 1.35,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 10),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: ElevatedButton.icon(
-                                                  onPressed: () {
-                                                    Navigator.of(dialogCtx)
-                                                        .pop();
-                                                    _respondToInvite(
-                                                      inv,
-                                                      accept: true,
-                                                    );
-                                                  },
-                                                  icon: const Icon(
-                                                    LucideIcons.check,
-                                                    size: 14,
-                                                  ),
-                                                  label: Text(
+                                            ),
+                                            const SizedBox(width: 11),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
                                                     isSi
-                                                        ? 'එක්වී සෙල්ලම් කරන්න'
-                                                        : 'Accept & Play',
+                                                        ? '🧺 විනෝද චාරිකා ක්‍රීඩා ආරාධනාවක්!'
+                                                        : '🧺 Picnic Memory Game Invite',
+                                                    style: const TextStyle(
+                                                      fontSize: 13.5,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: AppColors.navy,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    isSi
+                                                        ? '$senderDisplay ඔබට හවුල් විනෝද චාරිකා මතක ක්‍රීඩාව සෙල්ලම් කිරීමට ආරාධනා කරයි!'
+                                                        : '$senderDisplay invited you to play Shared Picnic Memory Chain together!',
                                                     style: const TextStyle(
                                                       fontSize: 12.5,
                                                       fontWeight:
-                                                          FontWeight.w800,
+                                                          FontWeight.w500,
+                                                      color: AppColors.body,
+                                                      height: 1.38,
                                                     ),
                                                   ),
-                                                  style:
-                                                      ElevatedButton.styleFrom(
-                                                    backgroundColor:
-                                                        const Color(0xFF10B981),
-                                                    foregroundColor:
-                                                        Colors.white,
-                                                    elevation: 0,
-                                                    padding: const EdgeInsets
-                                                        .symmetric(
-                                                      horizontal: 10,
-                                                      vertical: 9,
-                                                    ),
-                                                    shape:
-                                                        RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                        11,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
+                                                ],
                                               ),
-                                              const SizedBox(width: 8),
-                                              OutlinedButton(
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 11),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: ElevatedButton.icon(
                                                 onPressed: () {
                                                   Navigator.of(dialogCtx).pop();
                                                   _respondToInvite(
                                                     inv,
-                                                    accept: false,
+                                                    accept: true,
                                                   );
                                                 },
-                                                style: OutlinedButton.styleFrom(
-                                                  foregroundColor:
-                                                      const Color(0xFFDC2626),
-                                                  side: const BorderSide(
-                                                    color: Color(0xFFFCA5A5),
+                                                icon: const Icon(
+                                                  LucideIcons.check,
+                                                  size: 14,
+                                                ),
+                                                label: Text(
+                                                  isSi
+                                                      ? 'එක්වී සෙල්ලම් කරන්න'
+                                                      : 'Accept & Play',
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
                                                   ),
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
+                                                ),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      AppColors.primary,
+                                                  foregroundColor: Colors.white,
+                                                  elevation: 0,
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
                                                     horizontal: 12,
                                                     vertical: 9,
                                                   ),
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                      11,
+                                                      999,
                                                     ),
                                                   ),
                                                 ),
-                                                child: Text(
-                                                  isSi ? 'එපා' : 'Decline',
-                                                  style: const TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            OutlinedButton(
+                                              onPressed: () {
+                                                Navigator.of(dialogCtx).pop();
+                                                _respondToInvite(
+                                                  inv,
+                                                  accept: false,
+                                                );
+                                              },
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor:
+                                                    const Color(0xFFDC2626),
+                                                backgroundColor: Colors.white,
+                                                side: const BorderSide(
+                                                  color: Color(0xFFFECACA),
+                                                ),
+                                                padding: const EdgeInsets
+                                                    .symmetric(
+                                                  horizontal: 14,
+                                                  vertical: 9,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    999,
                                                   ),
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }
-
-                                  // Unread response notification (Friend Accepted or Declined)
-                                  final rIdx = idx - _pendingInvites.length;
-                                  final resp = responses[rIdx];
-                                  final st =
-                                      (resp['status']?.toString() ?? 'ACCEPTED')
-                                          .toUpperCase();
-                                  final isDeclined = st == 'DECLINED';
-                                  final rawFriend =
-                                      (resp['targetName']?.toString() ??
-                                              'Fellow Elder')
-                                          .trim();
-                                  final friendDisplay =
-                                      _formatSenderName(rawFriend);
-                                  final initial = rawFriend.isNotEmpty
-                                      ? rawFriend.substring(0, 1).toUpperCase()
-                                      : 'F';
-
-                                  return Container(
-                                    padding: const EdgeInsets.all(13),
-                                    decoration: BoxDecoration(
-                                      color: isDeclined
-                                          ? const Color(0xFFFFF1F2)
-                                          : const Color(0xFFF0FDF4),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: isDeclined
-                                            ? const Color(0xFFFDA4AF)
-                                            : const Color(0xFF6EE7B7),
-                                        width: 1.3,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        CircleAvatar(
-                                          radius: 18,
-                                          backgroundColor: isDeclined
-                                              ? const Color(0xFFE11D48)
-                                              : const Color(0xFF059669),
-                                          child: Text(
-                                            initial,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 11),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                isDeclined
-                                                    ? (isSi
-                                                        ? '💌 ආරාධනාව ප්‍රතික්ෂේප විය'
-                                                        : '💌 Invitation Declined')
-                                                    : (isSi
-                                                        ? '🎉 මිතුරා ක්‍රීඩාවට එක් විය!'
-                                                        : '🎉 Friend Joined the Game!'),
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w900,
-                                                  color: isDeclined
-                                                      ? const Color(0xFF9F1239)
-                                                      : const Color(0xFF047857),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                isDeclined
-                                                    ? (isSi
-                                                        ? '$friendDisplay දැන් ක්‍රීඩාවට එක් වීමට නොහැකි බව දැන්වීය.'
-                                                        : '$friendDisplay declined your game invitation.')
-                                                    : (isSi
-                                                        ? '✅ $friendDisplay ඔබේ ආරාධනාව පිළිගෙන ක්‍රීඩාවට එක් විය!'
-                                                        : '✅ $friendDisplay accepted your invite and joined the game!'),
+                                              child: Text(
+                                                isSi ? 'එපා' : 'Decline',
                                                 style: const TextStyle(
                                                   fontSize: 12.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.navy,
-                                                  height: 1.35,
+                                                  fontWeight: FontWeight.w700,
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          onPressed: () {
-                                            setState(() {
-                                              _unreadResponseNotifications
-                                                  ?.removeAt(rIdx);
-                                            });
-                                            setDialogState(() {});
-                                          },
-                                          icon: const Icon(
-                                            LucideIcons.x,
-                                            size: 15,
-                                          ),
-                                          color: AppColors.muted,
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
                                   );
-                                },
-                              ),
+                                }
+
+                                // Unread response notification (Friend Accepted or Declined)
+                                final rIdx = idx - _pendingInvites.length;
+                                final resp = responses[rIdx];
+                                final st =
+                                    (resp['status']?.toString() ?? 'ACCEPTED')
+                                        .toUpperCase();
+                                final isDeclined = st == 'DECLINED';
+                                final rawFriend =
+                                    (resp['targetName']?.toString() ??
+                                            'Fellow Elder')
+                                        .trim();
+                                final friendDisplay =
+                                    _formatSenderName(rawFriend);
+                                final initial = rawFriend.isNotEmpty
+                                    ? rawFriend.substring(0, 1).toUpperCase()
+                                    : 'F';
+
+                                return Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: isDeclined
+                                        ? const Color(0xFFFEF2F2)
+                                        : const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: isDeclined
+                                          ? const Color(0xFFFECACA)
+                                          : const Color(0xFFA7F3D0),
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 18,
+                                        backgroundColor: isDeclined
+                                            ? const Color(0xFFE11D48)
+                                            : const Color(0xFF059669),
+                                        child: Text(
+                                          initial,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 11),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              isDeclined
+                                                  ? (isSi
+                                                      ? 'ආරාධනාව ප්‍රතික්ෂේප විය'
+                                                      : 'Invitation Declined')
+                                                  : (isSi
+                                                      ? 'මිතුරා ක්‍රීඩාවට එක් විය!'
+                                                      : 'Friend Joined the Game!'),
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: isDeclined
+                                                    ? const Color(0xFF9F1239)
+                                                    : const Color(0xFF047857),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              isDeclined
+                                                  ? (isSi
+                                                      ? '$friendDisplay දැන් ක්‍රීඩාවට එක් වීමට නොහැකි බව දැන්වීය.'
+                                                      : '$friendDisplay declined your game invitation.')
+                                                  : (isSi
+                                                      ? '$friendDisplay ඔබේ ආරාධනාව පිළිගෙන ක්‍රීඩාවට එක් විය!'
+                                                      : '$friendDisplay accepted your invite and joined the game!'),
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.navy,
+                                                height: 1.38,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            _unreadResponseNotifications
+                                                ?.removeAt(rIdx);
+                                          });
+                                          setDialogState(() {});
+                                        },
+                                        icon: const Icon(
+                                          LucideIcons.x,
+                                          size: 15,
+                                        ),
+                                        color: AppColors.muted,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -945,7 +950,7 @@ class _ElderInviteNotificationHostState
           icon: Icon(
             LucideIcons.bell,
             size: 21,
-            color: count > 0 ? const Color(0xFF2563EB) : AppColors.navy,
+            color: count > 0 ? AppColors.primary : AppColors.navy,
           ),
           onPressed: () => _openElderNotificationsDialog(ctx),
         ),
@@ -1007,243 +1012,215 @@ class _ElderInviteNotificationHostState
         color: Colors.transparent,
         child: SizedBox(
           width: 382,
-          child: AuroraGradientBorderFrame(
-            borderRadius: 22,
-            borderWidth: 3.0,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFFFFFFF), Color(0xFFF8FAFF)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Top vibrant cosmic accent strip
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 10,
+              ],
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFFE5E0F3),
+                width: 1.0,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Clean Carevora Lavender Header Strip
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 11,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.lavenderBg,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Color(0xFFECE8F7),
+                        width: 1.0,
                       ),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Color(0xFF312E81),
-                            Color(0xFF7C3AED),
-                            Color(0xFFDB2777),
-                            Color(0xFF0D9488),
-                          ],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: const Color(0xFFE9E1FF)),
+                        ),
+                        child: const Icon(
+                          LucideIcons.bell,
+                          size: 14.5,
+                          color: AppColors.primary,
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            child: const Text(
-                              '🔔',
-                              style: TextStyle(fontSize: 13),
-                            ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          isSi
+                              ? 'නව ක්‍රීඩා ආරාධනාවක්! ($totalCount)'
+                              : 'New Game Invite ($totalCount)',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              isSi
-                                  ? 'නව ක්‍රීඩා ආරාධනාවක්! ($totalCount)'
-                                  : 'New Game Invite! ($totalCount)',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                letterSpacing: 0.1,
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                if (invId.isNotEmpty) {
-                                  _hiddenFloatingIds.add(invId);
-                                }
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                LucideIcons.x,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-
-                    // Notification content + instant actions
-                    Padding(
-                      padding: const EdgeInsets.all(15),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(2.5),
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Color(0xFF6366F1),
-                                      Color(0xFFEC4899),
-                                      Color(0xFF14B8A6),
-                                    ],
-                                  ),
-                                ),
-                                child: CircleAvatar(
-                                  radius: 20,
-                                  backgroundColor: const Color(0xFF2563EB),
-                                  child: Text(
-                                    initial,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 11),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      isSi
-                                          ? '🧺 විනෝද චාරිකා මතක ක්‍රීඩාව'
-                                          : '🧺 Shared Picnic Memory Chain',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w900,
-                                        color: Color(0xFF1E3A8A),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      isSi
-                                          ? '$senderDisplay ඔබට එකට සෙල්ලම් කිරීමට ආරාධනා කරයි!'
-                                          : '$senderDisplay invited you to play together!',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.navy,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            if (invId.isNotEmpty) {
+                              _hiddenFloatingIds.add(invId);
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFE5E0F3)),
                           ),
-                          const SizedBox(height: 13),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF10B981),
-                                        Color(0xFF0D9488),
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(13),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF10B981)
-                                            .withValues(alpha: 0.28),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ElevatedButton.icon(
-                                    onPressed: () =>
-                                        _respondToInvite(invite, accept: true),
-                                    icon:
-                                        const Icon(LucideIcons.check, size: 15),
-                                    label: Text(
-                                      isSi ? 'එක්වන්න' : 'Accept & Join',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.transparent,
-                                      shadowColor: Colors.transparent,
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 11,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                          child: const Icon(
+                            LucideIcons.x,
+                            size: 13.5,
+                            color: AppColors.body,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Notification content + instant actions
+                Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.lavenderBg,
+                            child: Text(
+                              initial,
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
                               ),
-                              const SizedBox(width: 9),
-                              OutlinedButton(
-                                onPressed: () =>
-                                    _respondToInvite(invite, accept: false),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFDC2626),
-                                  backgroundColor: const Color(0xFFFEF2F2),
-                                  side: const BorderSide(
-                                    color: Color(0xFFFCA5A5),
-                                    width: 1.3,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 15,
-                                    vertical: 11,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isSi
+                                      ? '🧺 විනෝද චාරිකා මතක ක්‍රීඩාව'
+                                      : '🧺 Shared Picnic Memory Chain',
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
                                   ),
                                 ),
-                                child: Text(
-                                  isSi ? 'එපා' : 'Decline',
+                                const SizedBox(height: 3),
+                                Text(
+                                  isSi
+                                      ? '$senderDisplay ඔබට එකට සෙල්ලම් කිරීමට ආරාධනා කරයි!'
+                                      : '$senderDisplay invited you to play together!',
                                   style: const TextStyle(
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.body,
+                                    height: 1.38,
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  _respondToInvite(invite, accept: true),
+                              icon: const Icon(LucideIcons.check, size: 15),
+                              label: Text(
+                                isSi ? 'එක්වන්න' : 'Accept & Join',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          OutlinedButton(
+                            onPressed: () =>
+                                _respondToInvite(invite, accept: false),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFDC2626),
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Color(0xFFFECACA),
+                                width: 1.2,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            child: Text(
+                              isSi ? 'එපා' : 'Decline',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -1280,152 +1257,144 @@ class _ElderInviteNotificationHostState
         color: Colors.transparent,
         child: SizedBox(
           width: 375,
-          child: AuroraGradientBorderFrame(
-            borderRadius: 22,
-            borderWidth: 3.0,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDeclined
-                        ? const [Color(0xFFFFFFFF), Color(0xFFFFF1F2)]
-                        : const [Color(0xFFFFFFFF), Color(0xFFF0FDF4)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 9,
+              ],
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDeclined
+                    ? const Color(0xFFFECACA)
+                    : const Color(0xFFA7F3D0),
+                width: 1.1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDeclined
+                        ? const Color(0xFFFEF2F2)
+                        : const Color(0xFFECFDF5),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDeclined
+                            ? const Color(0xFFFECACA)
+                            : const Color(0xFFA7F3D0),
+                        width: 1.0,
                       ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDeclined
-                              ? const [
-                                  Color(0xFF9F1239),
-                                  Color(0xFFE11D48),
-                                  Color(0xFFF59E0B),
-                                ]
-                              : const [
-                                  Color(0xFF047857),
-                                  Color(0xFF10B981),
-                                  Color(0xFF0D9488),
-                                ],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isDeclined
+                            ? LucideIcons.mailX
+                            : LucideIcons.checkCircle2,
+                        size: 16,
+                        color: isDeclined
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF059669),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isDeclined
+                              ? (isSi
+                                  ? 'ආරාධනාව ප්‍රතික්ෂේප විය'
+                                  : 'Invitation Declined')
+                              : (isSi
+                                  ? 'මිතුරා ක්‍රීඩාවට එක් විය!'
+                                  : 'Friend Joined the Game!'),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDeclined
+                                ? const Color(0xFF9F1239)
+                                : const Color(0xFF047857),
+                          ),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Text(
-                            isDeclined ? '💌' : '🎉',
-                            style: const TextStyle(fontSize: 15),
+                      GestureDetector(
+                        onTap: () {
+                          _acceptedToastTimer?.cancel();
+                          setState(() {
+                            _activeAcceptedToast = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFE5E0F3)),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              isDeclined
-                                  ? (isSi
-                                      ? 'ආරාධනාව ප්‍රතික්ෂේප විය'
-                                      : 'Invitation Declined')
-                                  : (isSi
-                                      ? 'මිතුරා ක්‍රීඩාවට එක් විය!'
-                                      : 'Friend Joined the Game!'),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
+                          child: const Icon(
+                            LucideIcons.x,
+                            size: 13.5,
+                            color: AppColors.body,
                           ),
-                          GestureDetector(
-                            onTap: () {
-                              _acceptedToastTimer?.cancel();
-                              setState(() {
-                                _activeAcceptedToast = null;
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.20),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                LucideIcons.x,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(2.5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: isDeclined
-                                    ? const [
-                                        Color(0xFFF43F5E),
-                                        Color(0xFFF59E0B),
-                                        Color(0xFFEC4899),
-                                      ]
-                                    : const [
-                                        Color(0xFF10B981),
-                                        Color(0xFF06B6D4),
-                                        Color(0xFF6366F1),
-                                      ],
-                              ),
-                            ),
-                            child: CircleAvatar(
-                              radius: 20,
-                              backgroundColor: isDeclined
-                                  ? const Color(0xFFE11D48)
-                                  : const Color(0xFF059669),
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Text(
-                              isDeclined
-                                  ? (isSi
-                                      ? '$friendDisplay දැන් ක්‍රීඩාවට එක් වීමට නොහැකි බව දැන්වීය.'
-                                      : '$friendDisplay declined your game invitation.')
-                                  : (isSi
-                                      ? '✅ $friendDisplay ඔබේ ආරාධනාව පිළිගෙන ක්‍රීඩාවට එක් විය!'
-                                      : '✅ $friendDisplay accepted your invite and joined the game!'),
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: isDeclined
+                            ? const Color(0xFFE11D48)
+                            : const Color(0xFF059669),
+                        child: Text(
+                          initial,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Text(
+                          isDeclined
+                              ? (isSi
+                                  ? '$friendDisplay දැන් ක්‍රීඩාවට එක් වීමට නොහැකි බව දැන්වීය.'
+                                  : '$friendDisplay declined your game invitation.')
+                              : (isSi
+                                  ? '$friendDisplay ඔබේ ආරාධනාව පිළිගෙන ක්‍රීඩාවට එක් විය!'
+                                  : '$friendDisplay accepted your invite and joined the game!'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.navy,
+                            height: 1.38,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1506,166 +1475,162 @@ class _ElderInviteNotificationHostState
         color: Colors.transparent,
         child: SizedBox(
           width: 390,
-          child: AuroraGradientBorderFrame(
-            borderRadius: 22,
-            borderWidth: 3.2,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFFFFFFF), Color(0xFFECFDF5)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 10,
+              ],
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: const Color(0xFFE5E0F3),
+                width: 1.0,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 11,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: AppColors.lavenderBg,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Color(0xFFECE8F7),
+                        width: 1.0,
                       ),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Color(0xFF1E1B4B),
-                            Color(0xFF7C3AED),
-                            Color(0xFF059669),
-                          ],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: const Color(0xFFE9E1FF)),
+                        ),
+                        child: const Icon(
+                          LucideIcons.gamepad2,
+                          size: 14.5,
+                          color: AppColors.primary,
                         ),
                       ),
-                      child: Row(
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          isSi
+                              ? 'ක්‍රීඩාව ආරම්භ වුණා! ඉක්මනින් එක්වන්න!'
+                              : 'Game Started! Join Quickly!',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          if (roomId.isNotEmpty) {
+                            (_dismissedLiveRoomIds ??= <String>{}).add(roomId);
+                          }
+                          setState(() {
+                            _liveGameStartedPrompt = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFE5E0F3)),
+                          ),
+                          child: const Icon(
+                            LucideIcons.x,
+                            size: 13.5,
+                            color: AppColors.body,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          const Text('🚀', style: TextStyle(fontSize: 16)),
-                          const SizedBox(width: 8),
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: AppColors.lavenderBg,
+                            child: Text(
+                              initial,
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 11),
                           Expanded(
                             child: Text(
                               isSi
-                                  ? 'ක්‍රීඩාව ආරම්භ වුණා! ඉක්මනින් එක්වන්න!'
-                                  : 'Game Started! Join Quickly!',
+                                  ? '$starterDisplay ක්‍රීඩාව ආරම්භ කළා! එකට සෙල්ලම් කිරීමට දැන්ම ඉක්මනින් එක්වන්න!'
+                                  : '$starterDisplay started the Picnic Game! Tap below to join quickly!',
                               style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              if (roomId.isNotEmpty) {
-                                (_dismissedLiveRoomIds ??= <String>{})
-                                    .add(roomId);
-                              }
-                              setState(() {
-                                _liveGameStartedPrompt = null;
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                LucideIcons.x,
-                                size: 14,
-                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.navy,
+                                height: 1.38,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundColor: const Color(0xFF7C3AED),
-                                child: Text(
-                                  initial,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 11),
-                              Expanded(
-                                child: Text(
-                                  isSi
-                                      ? '$starterDisplay ක්‍රීඩාව ආරම්භ කළා! එකට සෙල්ලම් කිරීමට දැන්ම ඉක්මනින් එක්වන්න!'
-                                      : '$starterDisplay started the Picnic Game! Tap below to join quickly!',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ),
-                            ],
+                      const SizedBox(height: 13),
+                      ElevatedButton.icon(
+                        onPressed: () => _joinStartedLiveGame(liveRoom),
+                        icon: const Icon(LucideIcons.gamepad2, size: 16.5),
+                        label: Text(
+                          isSi ? 'ඉක්මනින් එක්වන්න!' : 'Join Game Now',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: 12),
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  Color(0xFF10B981),
-                                  Color(0xFF0D9488),
-                                  Color(0xFF2563EB),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(13),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF10B981)
-                                      .withValues(alpha: 0.30),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton.icon(
-                              onPressed: () => _joinStartedLiveGame(liveRoom),
-                              icon: const Icon(LucideIcons.gamepad2, size: 17),
-                              label: Text(
-                                isSi
-                                    ? 'ඉක්මනින් එක්වන්න!'
-                                    : 'Join Game Now!',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13),
-                                ),
-                              ),
-                            ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
-                        ],
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
