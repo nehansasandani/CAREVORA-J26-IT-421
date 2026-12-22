@@ -466,11 +466,11 @@ class WellnessGameHeaderBanner extends StatelessWidget {
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
-                      stops: const [0.0, 0.42, 0.72, 1.0],
+                      stops: const [0.0, 0.30, 0.50, 1.0],
                       colors: [
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.84),
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.56),
-                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.12),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.82),
+                        WellnessGamesPalette.crispWhite.withValues(alpha: 0.45),
+                        Colors.transparent,
                         Colors.transparent,
                       ],
                     ),

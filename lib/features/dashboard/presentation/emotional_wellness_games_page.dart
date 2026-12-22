@@ -357,23 +357,32 @@ class _EmotionalWellnessGamesPageState
         ? SinhalaNameTransliterator.toSinhala(rawName, fallback: rawName)
         : rawName;
 
+    final showCompletionBackdrop = _activeGame != EmotionalGameType.none;
+
     return Scaffold(
       backgroundColor: WellnessGamesPalette.warmIvory,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1520),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 260),
-                child: _activeGame == EmotionalGameType.none
-                    ? _buildGameHub(displayName, isSi)
-                    : _buildActiveGameView(displayName, isSi),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (showCompletionBackdrop)
+            const Positioned.fill(child: EmotionalCompletionPageBackdrop()),
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1520),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    child: _activeGame == EmotionalGameType.none
+                        ? _buildGameHub(displayName, isSi)
+                        : _buildActiveGameView(displayName, isSi),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1259,7 +1268,8 @@ class _EmotionalWellnessGamesPageState
                     ? 'ඔබ සතුටු මල් උයන සාර්ථකව අවසන් කළා!'
                     : 'You completed Gratitude Blossom Garden beautifully!',
                 primaryColor: AppColors.primary,
-                onPlayAgain: () => _selectGame(EmotionalGameType.gratitudeGarden),
+                onPlayAgain: () =>
+                    _selectGame(EmotionalGameType.gratitudeGarden),
                 onCollectAndReturn: () => _recordAndReturn(
                   type: EmotionalGameType.gratitudeGarden,
                   marks: _completedLegacyMarks!,
@@ -1338,16 +1348,101 @@ class _EmotionalWellnessGamesPageState
     return WellnessEntrance(
       key: ValueKey('active_wrapper_${entry.id}'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!(_isActiveGameFinished ?? false)) ...[
-            WellnessGameHeaderBanner(
-              title: isSi ? entry.titleSi : entry.titleEn,
-              subtitle: isSi ? entry.benefitSi : entry.benefitEn,
-              imageAsset: WellnessGamesPalette.assetForGameId(entry.id),
-              badgeLabel: isSi ? entry.durationSi : entry.durationEn,
-              isSi: isSi,
-              onBack: _backToHub,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFFDCD3F8).withValues(alpha: 0.9),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.06),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _backToHub,
+                        icon: const Icon(LucideIcons.arrowLeft, size: 16),
+                        label: Text(
+                          isSi ? 'ක්‍රීඩා උයනට ආපසු' : 'Back to Games',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.navy,
+                          backgroundColor: Colors.white.withValues(alpha: 0.92),
+                          side: const BorderSide(color: Color(0xFFDCD3F8)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isSi ? entry.titleSi : entry.titleEn,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: const Color(0xFFE9E1FF),
+                              ),
+                            ),
+                            child: Text(
+                              isSi ? entry.durationSi : entry.durationEn,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 18),
           ] else
@@ -1791,6 +1886,8 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
   int _score = 0;
   String? _feedback;
   bool _answered = false;
+  String? _selectedOption;
+  late List<Map<String, dynamic>> _sessionProverbs;
 
   final List<Map<String, dynamic>> _proverbs = [
     {
@@ -1843,6 +1940,8 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
   @override
   void initState() {
     super.initState();
+    _sessionProverbs = List<Map<String, dynamic>>.from(_proverbs)
+      ..shuffle(Random());
     _startTimer();
   }
 
@@ -1866,11 +1965,12 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
 
   void _chooseOption(String option) {
     if (_answered) return;
-    final item = _proverbs[_currentIndex];
+    final item = _sessionProverbs[_currentIndex];
     final bool correct = option == item['correctAnswer'];
 
     setState(() {
       _answered = true;
+      _selectedOption = option;
       if (correct) {
         _score += 30;
         _feedback = item['comfortingMessage'] as String;
@@ -1882,10 +1982,11 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
 
     Future.delayed(const Duration(seconds: 2), () {
       if (!mounted) return;
-      if (_currentIndex < _proverbs.length - 1) {
+      if (_currentIndex < _sessionProverbs.length - 1) {
         setState(() {
           _currentIndex++;
           _answered = false;
+          _selectedOption = null;
           _feedback = null;
         });
       } else {
@@ -1924,149 +2025,248 @@ class _WisdomMatchGameState extends State<_WisdomMatchGame> {
 
   @override
   Widget build(BuildContext context) {
-    final current = _proverbs[_currentIndex];
+    final current = _sessionProverbs[_currentIndex];
+    final correctAnswer = current['correctAnswer'] as String;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 740),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextButton.icon(
-              onPressed: widget.onBack,
-              icon: const Icon(LucideIcons.arrowLeft, size: 16),
-              label: const Text(
-                'Back to Games Hub',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEDE9FE),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF8B5CF6)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    LucideIcons.clock,
-                    size: 16,
-                    color: Color(0xFF7C3AED),
+            // Compact Translucent HUD Bar (single Back button is in top bar)
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '15-Min Timer: ${_formatTimer(_secondsRemaining)}',
+                  decoration: BoxDecoration(
+                    color: AppColors.lavenderBg.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFDCD3F8)),
+                  ),
+                  child: Text(
+                    'ප්‍රස්ථා පිරුළ ${_currentIndex + 1} / ${_sessionProverbs.length}',
                     style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF6D28D9),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
                     ),
                   ),
-                ],
-              ),
+                ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCD3F8)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            LucideIcons.clock,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _formatTimer(_secondsRemaining),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCD3F8)),
+                      ),
+                      child: Text(
+                        '⭐ $_score',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            Text(
-              'Score: $_score ⭐',
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF7C3AED),
+            const SizedBox(height: 14),
+
+            // Compact, Balanced Translucent Liquid-Glass Proverb Card
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              child: Container(
+                key: ValueKey('proverb_$_currentIndex'),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 20,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: const Color(0xFFDCD3F8),
+                    width: 1.4,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: 0.05),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.lavenderBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE9E1FF)),
+                      ),
+                      child: const Icon(
+                        LucideIcons.quote,
+                        size: 24,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      current['firstHalf'] as String,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      current['englishPrompt'] as String,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.muted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_feedback != null)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFDCD3F8)),
+                        ),
+                        child: Text(
+                          _feedback!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                    Column(
+                      children: (current['options'] as List<String>).map((opt) {
+                        final isSelected = _selectedOption == opt;
+                        final isCorrect = _answered && opt == correctAnswer;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              onPressed: _answered
+                                  ? null
+                                  : () => _chooseOption(opt),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isCorrect
+                                    ? AppColors.lavenderBg
+                                    : (isSelected
+                                          ? AppColors.lavenderBg
+                                          : Colors.white.withValues(
+                                              alpha: 0.92,
+                                            )),
+                                disabledBackgroundColor: isCorrect
+                                    ? AppColors.lavenderBg
+                                    : Colors.white.withValues(alpha: 0.78),
+                                foregroundColor: AppColors.navy,
+                                disabledForegroundColor: isCorrect
+                                    ? AppColors.primary
+                                    : AppColors.body,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: isCorrect
+                                        ? AppColors.primary
+                                        : const Color(0xFFDCD3F8),
+                                    width: isCorrect ? 2.0 : 1.3,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                opt,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
-
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppColors.border),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 12,
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Icon(LucideIcons.quote, size: 38, color: Color(0xFF7C3AED)),
-              const SizedBox(height: 14),
-              Text(
-                current['firstHalf'] as String,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                current['englishPrompt'] as String,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              const SizedBox(height: 24),
-              if (_feedback != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 20),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    _feedback!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF166534),
-                    ),
-                  ),
-                ),
-              Column(
-                children: (current['options'] as List<String>).map((opt) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _answered ? null : () => _chooseOption(opt),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFF5F3FF),
-                          foregroundColor: const Color(0xFF5B21B6),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(
-                              color: Color(0xFFDDD6FE),
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                        child: Text(
-                          opt,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
