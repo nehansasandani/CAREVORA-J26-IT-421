@@ -225,7 +225,7 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     if (mounted) {
       setState(() {
         _isLoadingLive = false;
-        if (fetchedCaregivers != null) _liveHomeCaregivers = fetchedCaregivers;
+        _liveHomeCaregivers = fetchedCaregivers ?? const <CallContactItem>[];
         if (fetchedResidents != null) _liveHomeResidents = fetchedResidents;
         if (avatarMap.isNotEmpty) _liveAvatarsByName = avatarMap;
       });
@@ -443,21 +443,12 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
   }
 
   List<CallContactItem> _getElderCaregivers(AuthState authState) {
-    if (_liveHomeCaregivers != null && _liveHomeCaregivers!.isNotEmpty) {
-      return _liveHomeCaregivers!;
-    }
-    final finalHomeId = _getResolvedElderHomeId(authState);
-    return _facilityCaregivers
-        .where((cg) => cg.elderHomeId == finalHomeId)
-        .toList();
+    // Strictly show ONLY real database caregivers for this elder home (no dummy fallback)
+    return _liveHomeCaregivers ?? const <CallContactItem>[];
   }
 
   List<CallContactItem> _getOtherCaregivers(AuthState authState) {
-    final homeId = _getResolvedElderHomeId(authState);
-    final source =
-        (_liveHomeCaregivers != null && _liveHomeCaregivers!.isNotEmpty)
-        ? _liveHomeCaregivers!
-        : _facilityCaregivers.where((cg) => cg.elderHomeId == homeId).toList();
+    final source = _liveHomeCaregivers ?? const <CallContactItem>[];
     final currentUserName = authState.userName?.toLowerCase().trim() ?? '';
     final currentClean = currentUserName.replaceAll('caregiver', '').trim();
 
