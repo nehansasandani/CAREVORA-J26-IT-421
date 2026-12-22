@@ -894,7 +894,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             child: Image.asset(
               'assets/images/caregiver_analytics_hero.jpg',
               fit: BoxFit.cover,
-              alignment: const Alignment(0.35, -0.35),
+              alignment: const Alignment(0.45, -0.45),
               errorBuilder: (_, _, _) => Image.asset(
                 'assets/images/elder_hero_banner_bg.jpg',
                 fit: BoxFit.cover,
@@ -911,12 +911,12 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    stops: const [0.0, 0.42, 0.68, 0.88, 1.0],
+                    stops: const [0.0, 0.38, 0.54, 0.72, 1.0],
                     colors: [
-                      Colors.white.withValues(alpha: 0.96),
-                      Colors.white.withValues(alpha: 0.89),
-                      Colors.white.withValues(alpha: 0.50),
-                      Colors.white.withValues(alpha: 0.16),
+                      Colors.white.withValues(alpha: 0.98),
+                      Colors.white.withValues(alpha: 0.92),
+                      Colors.white.withValues(alpha: 0.48),
+                      Colors.white.withValues(alpha: 0.06),
                       Colors.transparent,
                     ],
                   ),
@@ -925,213 +925,206 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 18,
-              runSpacing: 16,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 660),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.lavenderBg,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: const Color(0xFFE9E1FF),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: const Color(0xFFE9E1FF),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.sparkles,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isSi
+                                  ? 'සෞඛ්‍ය වාර්තා • $facilityName'
+                                  : 'HEALTH REPORTS • $facilityName',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                                letterSpacing: 0.3,
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.sparkles,
-                                  size: 13,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isSi
-                                      ? 'සෞඛ්‍ය වාර්තා • $facilityName'
-                                      : 'HEALTH REPORTS • $facilityName',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.94),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: const Color(0xFFE5E0F3)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF10B981),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  isSi ? 'යාවත්කාලීන $timeStr' : 'Updated $timeStr',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.body,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(11),
-                            decoration: BoxDecoration(
-                              color: AppColors.lavenderBg,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFE9E1FF)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: const Color(0xFFE5E0F3)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF10B981),
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                            child: const Icon(
-                              LucideIcons.barChart3,
-                              color: AppColors.primary,
-                              size: 24,
+                            const SizedBox(width: 6),
+                            Text(
+                              isSi ? 'යාවත්කාලීන $timeStr' : 'Updated $timeStr',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.body,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isSi ? 'ප්‍රගති පුවරුව' : 'Analytics Dashboard',
-                                  style: const TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.navy,
-                                    letterSpacing: -0.4,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  isSi
-                                      ? 'සියලුම නේවාසිකයින්ගේ මතකය, මානසික සුවය සහ ශරීර සෞඛ්‍යය (දියවැඩියාව, හෘද රෝග, අක්මාව) එකම තැනකින් සරලව බලන්න.'
-                                      : 'Easy overview of Cognitive, Emotional, and Metabolic (Diabetes, Heart & Liver) health for all residents.',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.body,
-                                    height: 1.38,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    if (ref.read(authProvider).state.isCaregiver)
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          final auth = ref.read(authProvider).state;
-                          CaregiverGreetingVoice.speakWelcome(
-                            userName: auth.userName,
-                            isSinhala: isSi,
-                          );
-                        },
-                        icon: const Icon(LucideIcons.volume2, size: 15),
-                        label: Text(
-                          CaregiverGreetingVoice.shortGreetingLabel(isSinhala: isSi),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE9E1FF)),
                         ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: Color(0xFFE5E0F3)),
-                          backgroundColor: Colors.white.withValues(alpha: 0.95),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 15,
-                            vertical: 12,
+                        child: const Icon(
+                          LucideIcons.barChart3,
+                          color: AppColors.primary,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isSi ? 'ප්‍රගති පුවරුව' : 'Analytics Dashboard',
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.navy,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isSi
+                                  ? 'සියලුම නේවාසිකයින්ගේ මතකය, මානසික සුවය සහ ශරීර සෞඛ්‍යය (දියවැඩියාව, හෘද රෝග, අක්මාව) එකම තැනකින් සරලව බලන්න.'
+                                  : 'Easy overview of Cognitive, Emotional, and Metabolic (Diabetes, Heart & Liver) health for all residents.',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.body,
+                                height: 1.38,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      if (ref.read(authProvider).state.isCaregiver)
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            final auth = ref.read(authProvider).state;
+                            CaregiverGreetingVoice.speakWelcome(
+                              userName: auth.userName,
+                              isSinhala: isSi,
+                            );
+                          },
+                          icon: const Icon(LucideIcons.volume2, size: 15),
+                          label: Text(
+                            CaregiverGreetingVoice.shortGreetingLabel(isSinhala: isSi),
                           ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(color: Color(0xFFE5E0F3)),
+                            backgroundColor: Colors.white.withValues(alpha: 0.95),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 15,
+                              vertical: 11,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ElevatedButton.icon(
+                        onPressed: _residents.isEmpty
+                            ? null
+                            : () => _openFacilityReportDialog(facilityName, isSi),
+                        icon: const Icon(LucideIcons.fileText, size: 16),
+                        label: Text(isSi ? 'සමස්ත වාර්තාව' : 'Summary Report'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _fetchAllAnalytics,
+                        icon: _isLoadingMetabolic
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary,
+                                ),
+                              )
+                            : const Icon(LucideIcons.refreshCw, size: 15),
+                        label: Text(isSi ? 'නැවුම් කරන්න' : 'Refresh'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.navy,
+                          backgroundColor: Colors.white.withValues(alpha: 0.95),
+                          side: const BorderSide(color: Color(0xFFE5E0F3)),
+                          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
                           ),
+                          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                       ),
-                    ElevatedButton.icon(
-                      onPressed: _residents.isEmpty
-                          ? null
-                          : () => _openFacilityReportDialog(facilityName, isSi),
-                      icon: const Icon(LucideIcons.fileText, size: 16),
-                      label: Text(isSi ? 'සමස්ත වාර්තාව' : 'Summary Report'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _isLoading ? null : _fetchAllAnalytics,
-                      icon: _isLoadingMetabolic
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.primary,
-                              ),
-                            )
-                          : const Icon(LucideIcons.refreshCw, size: 15),
-                      label: Text(isSi ? 'නැවුම් කරන්න' : 'Refresh'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.navy,
-                        backgroundColor: Colors.white.withValues(alpha: 0.95),
-                        side: const BorderSide(color: Color(0xFFE5E0F3)),
-                        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

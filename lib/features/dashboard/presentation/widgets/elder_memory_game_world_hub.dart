@@ -198,11 +198,11 @@ class _ElderMemoryGameWorldHubState extends State<ElderMemoryGameWorldHub>
           // Soft photographic background matching Overview / Emotional / Cognitive banners
           Positioned.fill(
             child: Image.asset(
-              'assets/images/leisure_games.jpg',
+              'assets/images/elder_games_hub_hero.jpg',
               fit: BoxFit.cover,
-              alignment: const Alignment(0.35, 0.0),
+              alignment: const Alignment(0.25, -0.28),
               errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/journey_memory.jpg',
+                'assets/images/leisure_games.jpg',
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Image.asset(
                   'assets/images/elder_hero_banner_bg.jpg',
@@ -222,12 +222,12 @@ class _ElderMemoryGameWorldHubState extends State<ElderMemoryGameWorldHub>
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    stops: const [0.0, 0.44, 0.68, 0.88, 1.0],
+                    stops: const [0.0, 0.34, 0.48, 0.66, 1.0],
                     colors: [
-                      Colors.white.withValues(alpha: 0.96),
-                      Colors.white.withValues(alpha: 0.89),
-                      Colors.white.withValues(alpha: 0.50),
-                      Colors.white.withValues(alpha: 0.16),
+                      Colors.white.withValues(alpha: 0.97),
+                      Colors.white.withValues(alpha: 0.90),
+                      Colors.white.withValues(alpha: 0.42),
+                      Colors.white.withValues(alpha: 0.06),
                       Colors.transparent,
                     ],
                   ),
