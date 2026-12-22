@@ -2319,40 +2319,34 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
   Widget _buildCaregiverResidentCard(ResidentItem r, bool isSi) {
     final riskTier = _classifyResidentRisk(r);
     final Color riskColor;
-    final Color riskBg;
     final Color riskBorder;
     final String riskLabel;
-    final List<Color> topBarColors;
-    final List<Color> cardTintColors;
+    final List<Color> headerBandColors;
+    final Color headerDividerColor;
+    final Color avatarRingColor;
 
     if (riskTier == 'High') {
       riskColor = const Color(0xFFDC2626);
-      riskBg = const Color(0xFFFEF2F2);
       riskBorder = const Color(0xFFFECACA);
       riskLabel = isSi ? 'ඉහළ අවදානම්' : 'High Risk';
-      topBarColors = const [Color(0xFFFDA4AF), Color(0xFFFB7185)];
-      cardTintColors = const [Colors.white, Color(0xFFFFFBFB)];
+      headerBandColors = const [Color(0xFFFFF1F2), Color(0xFFFFF7F8)];
+      headerDividerColor = const Color(0xFFFFE4E6);
+      avatarRingColor = const Color(0xFFFCA5A5);
     } else if (riskTier == 'Moderate') {
       riskColor = const Color(0xFFD97706);
-      riskBg = const Color(0xFFFFFBEB);
       riskBorder = const Color(0xFFFDE68A);
       riskLabel = isSi ? 'මධ්‍යම අවධානය' : 'Moderate';
-      topBarColors = const [Color(0xFFFDE68A), Color(0xFFFBBF24)];
-      cardTintColors = const [Colors.white, Color(0xFFFFFDF8)];
+      headerBandColors = const [Color(0xFFFFFBEB), Color(0xFFFFFDF4)];
+      headerDividerColor = const Color(0xFFFEF3C7);
+      avatarRingColor = const Color(0xFFFCD34D);
     } else {
       riskColor = const Color(0xFF059669);
-      riskBg = const Color(0xFFECFDF5);
       riskBorder = const Color(0xFFA7F3D0);
       riskLabel = isSi ? 'ස්ථාවරයි' : 'Stable';
-      topBarColors = const [Color(0xFF86EFAC), Color(0xFF34D399)];
-      cardTintColors = const [Colors.white, Color(0xFFFAFEFC)];
+      headerBandColors = const [Color(0xFFECFDF5), Color(0xFFF4FDF9)];
+      headerDividerColor = const Color(0xFFD1FAE5);
+      avatarRingColor = const Color(0xFF6EE7B7);
     }
-
-    final Color cardOutlineColor = riskTier == 'High'
-        ? const Color(0xFFFCA5A5)
-        : (riskTier == 'Moderate'
-            ? const Color(0xFFFCD34D)
-            : const Color(0xFF86EFAC));
 
     final displayName = _localizeResidentName(r.name, isSi);
     final genderText = _localizeGender(r.gender, isSi);
@@ -2373,15 +2367,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: cardTintColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: cardOutlineColor.withValues(alpha: 0.14),
+            color: AppColors.navy.withValues(alpha: 0.04),
             blurRadius: 16,
             offset: const Offset(0, 5),
           ),
@@ -2390,8 +2380,8 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: cardOutlineColor,
-          width: 1.5,
+          color: const Color(0xFFE5E0F3),
+          width: 1.0,
         ),
       ),
       child: Material(
@@ -2401,124 +2391,130 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Soft Pastel Top Header Band (Carevora Style)
               Container(
-                height: 3.5,
                 width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 15),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: topBarColors),
+                  gradient: LinearGradient(
+                    colors: headerBandColors,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 15, 18, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Header: Avatar + Name + Risk Badge
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: topBarColors.first,
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(1.5),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: CarevoraAvatar(
-                              avatarUrl: r.avatarUrl,
-                              radius: 25,
-                              initials: r.name,
-                            ),
-                          ),
+                    Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: avatarRingColor,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(1.5),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        child: CarevoraAvatar(
+                          avatarUrl: r.avatarUrl,
+                          radius: 25,
+                          initials: r.name,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                              height: 1.25,
+                              letterSpacing: -0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(
-                                displayName,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.navy,
-                                  height: 1.25,
-                                  letterSpacing: -0.2,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 5),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.5,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: riskBg,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: riskBorder),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          width: 6,
-                                          height: 6,
-                                          decoration: BoxDecoration(
-                                            color: riskColor,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          riskLabel,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: riskColor,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.lavenderBg,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '#${r.id}',
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.primary,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: riskBorder),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: riskColor,
+                                        shape: BoxShape.circle,
                                       ),
                                     ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      riskLabel,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: riskColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: const Color(0xFFE9E1FF),
                                   ),
-                                ],
+                                ),
+                                child: Text(
+                                  '#${r.id}',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 14),
-
+                  ],
+                ),
+              ),
+              Divider(height: 1, thickness: 1, color: headerDividerColor),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     // Info Chips (Room, Age, Gender)
                     Wrap(
                       spacing: 7,
