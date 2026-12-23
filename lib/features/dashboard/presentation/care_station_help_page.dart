@@ -2084,12 +2084,11 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Full-width Clean Action Button
-                    SizedBox(
-                      width: double.infinity,
+                    // Compact Centered WhatsApp Action Button
+                    Center(
                       child: Material(
                         color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(11),
                         child: InkWell(
                           onTap: () {
                             UrlLauncherService.launchWhatsApp(
@@ -2102,17 +2101,18 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                                   : 'Opening WhatsApp for $displayName...',
                             );
                           },
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(11),
                           child: Ink(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 10.5,
-                              horizontal: 16,
+                              vertical: 9.5,
+                              horizontal: 24,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(12),
+                              color: const Color(0xFF16A34A),
+                              borderRadius: BorderRadius.circular(11),
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 const Icon(

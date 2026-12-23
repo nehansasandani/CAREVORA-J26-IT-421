@@ -469,12 +469,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: FractionallySizedBox(
-                  widthFactor: 0.68,
+                  widthFactor: 0.50,
                   heightFactor: 1.0,
                   child: Image.asset(
                     'assets/images/care_plans_hero.jpg',
                     fit: BoxFit.cover,
-                    alignment: const Alignment(0.20, -0.18),
+                    alignment: const Alignment(0.20, 0.28),
                     filterQuality: FilterQuality.high,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
@@ -488,7 +488,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
-                      stops: const [0.0, 0.34, 0.46, 0.56, 1.0],
+                      stops: const [0.0, 0.50, 0.57, 0.64, 1.0],
                       colors: [
                         const Color(0xFFF6F2FF),
                         const Color(0xFFFAF8FF),
