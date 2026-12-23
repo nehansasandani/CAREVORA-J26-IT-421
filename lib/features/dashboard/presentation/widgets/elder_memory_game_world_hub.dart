@@ -195,26 +195,33 @@ class _ElderMemoryGameWorldHubState extends State<ElderMemoryGameWorldHub>
       ),
       child: Stack(
         children: [
-          // Soft photographic background matching Overview / Emotional / Cognitive banners
+          // Soft photographic background framed cleanly on the right so full heads & pastel outfits stay unobstructed
           Positioned.fill(
-            child: Image.asset(
-              'assets/images/elder_games_hub_hero.jpg',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.25, -0.28),
-              errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/leisure_games.jpg',
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Image.asset(
-                  'assets/images/elder_hero_banner_bg.jpg',
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: 0.68,
+                heightFactor: 1.0,
+                child: Image.asset(
+                  'assets/images/elder_games_hub_hero.jpg',
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const ColoredBox(
-                    color: AppColors.lavenderBg,
+                  alignment: const Alignment(0.0, -0.45),
+                  errorBuilder: (_, _, _) => Image.asset(
+                    'assets/images/leisure_games.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Image.asset(
+                      'assets/images/elder_hero_banner_bg.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const ColoredBox(
+                        color: AppColors.lavenderBg,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          // Serene left-to-right white gradient veil for crisp legibility
+          // Serene left-to-right white gradient veil blending seamlessly into the sunlit patio
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -222,12 +229,12 @@ class _ElderMemoryGameWorldHubState extends State<ElderMemoryGameWorldHub>
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    stops: const [0.0, 0.34, 0.48, 0.66, 1.0],
+                    stops: const [0.0, 0.34, 0.48, 0.60, 1.0],
                     colors: [
-                      Colors.white.withValues(alpha: 0.97),
-                      Colors.white.withValues(alpha: 0.90),
-                      Colors.white.withValues(alpha: 0.42),
-                      Colors.white.withValues(alpha: 0.06),
+                      Colors.white,
+                      Colors.white,
+                      Colors.white.withValues(alpha: 0.65),
+                      Colors.white.withValues(alpha: 0.08),
                       Colors.transparent,
                     ],
                   ),
