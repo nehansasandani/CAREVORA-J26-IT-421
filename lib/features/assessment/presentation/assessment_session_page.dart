@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -2574,6 +2573,7 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                     'assets/images/elder_cognitive_hero.jpg',
                     fit: BoxFit.cover,
                     alignment: const Alignment(0.15, -0.35),
+                    filterQuality: FilterQuality.high,
                     errorBuilder: (_, _, _) => Image.asset(
                       'assets/images/journey_memory.jpg',
                       fit: BoxFit.cover,
@@ -2583,35 +2583,6 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                     ),
                   ),
                 ),
-                // Soft feathered blur on the left half (matching Overview's airy frosted look)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (bounds) => const LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        stops: [0.0, 0.36, 0.54, 0.68],
-                        colors: [
-                          Colors.white,
-                          Colors.white,
-                          Color(0x55FFFFFF),
-                          Colors.transparent,
-                        ],
-                      ).createShader(bounds),
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.blur(sigmaX: 7.0, sigmaY: 7.0),
-                        child: Image.asset(
-                          'assets/images/elder_cognitive_hero.jpg',
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(0.15, -0.35),
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                // Gentle translucent mist (not opaque white) for crisp dark-navy text legibility
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(
@@ -2619,11 +2590,12 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                         gradient: LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          stops: const [0.0, 0.34, 0.54, 0.72],
+                          stops: const [0.0, 0.26, 0.38, 0.48, 1.0],
                           colors: [
-                            Colors.white.withValues(alpha: 0.56),
-                            Colors.white.withValues(alpha: 0.36),
-                            Colors.white.withValues(alpha: 0.10),
+                            Colors.white.withValues(alpha: 0.90),
+                            Colors.white.withValues(alpha: 0.78),
+                            Colors.white.withValues(alpha: 0.32),
+                            Colors.transparent,
                             Colors.transparent,
                           ],
                         ),
