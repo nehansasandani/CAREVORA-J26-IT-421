@@ -867,10 +867,10 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     return Scaffold(
       backgroundColor: CareStationPalette.warmOffWhite,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 36),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1360),
+            constraints: const BoxConstraints(maxWidth: 1240),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1834,22 +1834,21 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFE4E0F7), width: 1.2),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFDCD3F8), width: 1.15),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(19),
+          borderRadius: BorderRadius.circular(17),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Matching top gradient accent strip
-              Container(
-                height: 4,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: gradientColors),
-                ),
-              ),
               Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
@@ -1858,28 +1857,18 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Glowing gradient halo + real DB CarevoraAvatar + live pulsing dot
+                        // Clean CAREVORA avatar ring + live status dot
                         Stack(
                           clipBehavior: Clip.none,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(2.5),
+                              padding: const EdgeInsets.all(2),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: gradientColors,
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
+                                border: Border.all(
+                                  color: const Color(0xFFDCD3F8),
+                                  width: 1.5,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: gradientColors.first.withValues(
-                                      alpha: 0.25,
-                                    ),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
                               ),
                               child: Container(
                                 padding: const EdgeInsets.all(1.5),
@@ -1889,10 +1878,10 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                                 ),
                                 child: CarevoraAvatar(
                                   avatarUrl: avatarUrl,
-                                  radius: 26,
+                                  radius: 25,
                                   initials: initials,
-                                  backgroundColor: gradientColors.first,
-                                  foregroundColor: Colors.white,
+                                  backgroundColor: AppColors.lavenderBg,
+                                  foregroundColor: AppColors.primary,
                                 ),
                               ),
                             ),
@@ -2012,12 +2001,11 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Full-width green WhatsApp button only (Voice Call removed per request)
-                    SizedBox(
-                      width: double.infinity,
+                    // Compact centered green WhatsApp button
+                    Center(
                       child: Material(
                         color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(13),
+                        borderRadius: BorderRadius.circular(11),
                         child: InkWell(
                           onTap: () {
                             UrlLauncherService.launchWhatsApp(
@@ -2030,42 +2018,39 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                                   : 'Opening WhatsApp for $displayName...',
                             );
                           },
-                          borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(11),
                           child: Ink(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 13,
-                              horizontal: 16,
+                              vertical: 9,
+                              horizontal: 22,
                             ),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF16A34A), Color(0xFF22C55E)],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              ),
-                              borderRadius: BorderRadius.circular(13),
+                              color: const Color(0xFF16A34A),
+                              borderRadius: BorderRadius.circular(11),
                               boxShadow: [
                                 BoxShadow(
                                   color: const Color(0xFF16A34A)
-                                      .withValues(alpha: 0.24),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
+                                      .withValues(alpha: 0.16),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
                             child: const Row(
+                              mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
                                   LucideIcons.messageCircle,
-                                  size: 17,
+                                  size: 15,
                                   color: Colors.white,
                                 ),
-                                SizedBox(width: 8),
+                                SizedBox(width: 7),
                                 Text(
                                   'WhatsApp',
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                     letterSpacing: 0.2,
                                   ),

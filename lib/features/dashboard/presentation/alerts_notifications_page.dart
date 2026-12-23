@@ -1,8 +1,10 @@
-import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/sinhala_name_transliterator.dart';
 import '../../../core/theme/app_colors.dart';
@@ -22,10 +24,7 @@ class ClinicalAlertsSync {
 
   static bool get isSyncing => _isSyncing;
 
-  static Future<void> sync(
-    AuthState authState, {
-    bool force = false,
-  }) async {
+  static Future<void> sync(AuthState authState, {bool force = false}) async {
     if (authState.isElder) return;
     if (_isSyncing) return;
 
@@ -54,7 +53,9 @@ class ClinicalAlertsSync {
 
       List<CognitiveResidentProfile> residents = [];
       try {
-        residents = await CognitiveAssessmentService.fetchResidents(token: token);
+        residents = await CognitiveAssessmentService.fetchResidents(
+          token: token,
+        );
       } catch (_) {}
 
       if (residents.isNotEmpty) {
@@ -101,10 +102,9 @@ class ClinicalAlertsSync {
 
           if (!isHighRisk) continue;
 
-          final resName = (res.name.trim().isNotEmpty
-                  ? res.name
-                  : latest.residentName)
-              .trim();
+          final resName =
+              (res.name.trim().isNotEmpty ? res.name : latest.residentName)
+                  .trim();
           final scoreVal = latest.acrfScore ?? 0.0;
           final scoreText = '${scoreVal.toStringAsFixed(1)}/100';
           final roomNo = res.roomNumber.trim();
@@ -114,7 +114,8 @@ class ClinicalAlertsSync {
             try {
               final parsedDate = DateTime.parse(latest.createdAt!).toLocal();
               final now = DateTime.now();
-              final isToday = parsedDate.year == now.year &&
+              final isToday =
+                  parsedDate.year == now.year &&
                   parsedDate.month == now.month &&
                   parsedDate.day == now.day;
               final hh = parsedDate.hour.toString().padLeft(2, '0');
@@ -140,7 +141,8 @@ class ClinicalAlertsSync {
               residentName: resName,
               roomNo: roomNo.isNotEmpty ? roomNo : null,
               residentAge: (res.age != null && res.age! > 0) ? res.age : null,
-              residentGender: (res.gender != null && res.gender!.trim().isNotEmpty)
+              residentGender:
+                  (res.gender != null && res.gender!.trim().isNotEmpty)
                   ? res.gender!.trim()
                   : null,
               currentStatus: 'High Cognitive Risk',
@@ -329,9 +331,10 @@ class _AlertsNotificationsPageState
 
     final rawCaregiverName =
         (authState.userName != null && authState.userName!.trim().isNotEmpty)
-            ? authState.userName!.trim()
-            : (isSi ? 'සත්කාරක නිලධාරී' : 'Caregiver');
-    final careHomeName = (authState.elderHomeName != null &&
+        ? authState.userName!.trim()
+        : (isSi ? 'සත්කාරක නිලධාරී' : 'Caregiver');
+    final careHomeName =
+        (authState.elderHomeName != null &&
             authState.elderHomeName!.trim().isNotEmpty)
         ? authState.elderHomeName!.trim()
         : (isSi ? 'රැකවරණ මධ්‍යස්ථානය' : 'Care Facility');
@@ -401,10 +404,10 @@ class _AlertsNotificationsPageState
               ),
             ),
             SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
+              padding: const EdgeInsets.all(24),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
+                  constraints: const BoxConstraints(maxWidth: 1280),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -417,10 +420,10 @@ class _AlertsNotificationsPageState
                       ),
                       const SizedBox(height: 20),
 
-                      // 2. Clean 3-Card Metrics Row
-                      Row(
-                        children: [
-                          _buildMetricCard(
+                      // 2. Responsive 3-Card Clinical Overview Row
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final m1 = _buildMetricCard(
                             title: isSi
                                 ? 'නොවිසඳුණු දැනුම්දීම්'
                                 : 'Unattended Alerts',
@@ -430,52 +433,75 @@ class _AlertsNotificationsPageState
                                 : 'Out of ${alerts.length} real active alerts',
                             icon: LucideIcons.bellRing,
                             accent: unattendedCount > 0
-                                ? const Color(0xFFDC2626)
-                                : const Color(0xFF059669),
-                            gradient: unattendedCount > 0
-                                ? const [Color(0xFFFFFFFF), Color(0xFFFFF1F2)]
-                                : const [Color(0xFFFFFFFF), Color(0xFFECFDF5)],
-                            borderColor: unattendedCount > 0
-                                ? const Color(0xFFFECDD3)
-                                : const Color(0xFFA7F3D0),
-                          ),
-                          const SizedBox(width: 16),
-                          _buildMetricCard(
+                                ? const Color(0xFFD97706)
+                                : AppColors.primary,
+                            gradient: const [
+                              Color(0xFFFFFFFF),
+                              Color(0xFFFFFFFF),
+                            ],
+                            borderColor: const Color(0xFFDCD3F8),
+                          );
+                          final m2 = _buildMetricCard(
                             title: isSi ? 'ඉහළ අවදානම්' : 'High-Risk Priority',
                             value: '$totalUrgentCount',
                             subtitle: isSi
                                 ? 'සලකා බැලූ ප්‍රමාණය: $attendedCount'
                                 : '$attendedCount attended by staff',
                             icon: LucideIcons.heartPulse,
-                            accent: const Color(0xFF7C3AED),
+                            accent: totalUrgentCount > 0
+                                ? const Color(0xFFDC2626)
+                                : AppColors.primary,
                             gradient: const [
                               Color(0xFFFFFFFF),
-                              Color(0xFFF5F3FF),
+                              Color(0xFFFFFFFF),
                             ],
-                            borderColor: const Color(0xFFDDD6FE),
-                          ),
-                          const SizedBox(width: 16),
-                          _buildMetricCard(
+                            borderColor: const Color(0xFFDCD3F8),
+                          );
+                          final m3 = _buildMetricCard(
                             title: isSi
                                 ? 'සලකා බැලූ දැනුම්දීම්'
                                 : 'Attended & Resolved',
                             value: '$attendedCount / ${alerts.length}',
                             subtitle: lastAttendedBy != null
                                 ? (isSi
-                                    ? 'අවසන් වරට: $lastAttendedBy'
-                                    : 'Last attended by $lastAttendedBy')
+                                      ? 'අවසන් වරට: $lastAttendedBy'
+                                      : 'Last attended by $lastAttendedBy')
                                 : (isSi
-                                    ? 'තවම සලකා බැලීම් නැත'
-                                    : 'No alerts attended yet'),
+                                      ? 'තවම සලකා බැලීම් නැත'
+                                      : 'No alerts attended yet'),
                             icon: LucideIcons.checkCheck,
-                            accent: const Color(0xFF0D9488),
+                            accent: const Color(0xFF059669),
                             gradient: const [
                               Color(0xFFFFFFFF),
-                              Color(0xFFF0FDFA),
+                              Color(0xFFFFFFFF),
                             ],
-                            borderColor: const Color(0xFF99F6E4),
-                          ),
-                        ],
+                            borderColor: const Color(0xFFDCD3F8),
+                          );
+
+                          if (constraints.maxWidth < 720) {
+                            return Column(
+                              children: [
+                                m1,
+                                const SizedBox(height: 12),
+                                m2,
+                                const SizedBox(height: 12),
+                                m3,
+                              ],
+                            );
+                          }
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: m1),
+                                const SizedBox(width: 16),
+                                Expanded(child: m2),
+                                const SizedBox(width: 16),
+                                Expanded(child: m3),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                       const SizedBox(height: 22),
 
@@ -523,10 +549,8 @@ class _AlertsNotificationsPageState
                                 ),
                               ),
                               child: InkWell(
-                                onTap: () => _markAllAttended(
-                                  alerts,
-                                  rawCaregiverName,
-                                ),
+                                onTap: () =>
+                                    _markAllAttended(alerts, rawCaregiverName),
                                 borderRadius: BorderRadius.circular(12),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -577,11 +601,16 @@ class _AlertsNotificationsPageState
                           itemCount: filteredAlerts.length,
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 14),
-                          itemBuilder: (context, index) => _buildAlertCard(
-                            alert: filteredAlerts[index],
-                            currentStaffName: rawCaregiverName,
-                            isSi: isSi,
-                          ),
+                          itemBuilder: (context, index) =>
+                              _LiquidGlassAnimatedCard(
+                                index: index + 3,
+                                borderRadius: 20,
+                                child: _buildAlertCard(
+                                  alert: filteredAlerts[index],
+                                  currentStaffName: rawCaregiverName,
+                                  isSi: isSi,
+                                ),
+                              ),
                         ),
                     ],
                   ),
@@ -601,183 +630,273 @@ class _AlertsNotificationsPageState
     required String careHomeName,
   }) {
     final bool hasUrgent = urgentUnattendedCount > 0;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: hasUrgent
-              ? const [Color(0xFF312E81), Color(0xFF6D28D9), Color(0xFFBE123C)]
-              : const [Color(0xFF312E81), Color(0xFF6D28D9), Color(0xFF0D9488)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+      duration: Duration(milliseconds: reduceMotion ? 0 : 380),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 12.0),
+            child: child,
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.05),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 14,
-        runSpacing: 12,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(19),
+          child: Stack(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(
-                  hasUrgent ? LucideIcons.bellRing : LucideIcons.shieldCheck,
-                  color: hasUrgent
-                      ? const Color(0xFFBE123C)
-                      : const Color(0xFF4F46E5),
-                  size: 24,
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.68,
+                    heightFactor: 1.0,
+                    child: Image.asset(
+                      'assets/images/clinical_alerts_hero.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.65, -0.02),
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 15),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isSi
-                        ? 'සායනික දැනුම්දීම් සහ අනතුරු ඇඟවීම්'
-                        : 'Alerts & Clinical Notifications',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    isSi
-                        ? '$careHomeName — සජීවී නේවාසික අවදානම් දැනුම්දීම්'
-                        : 'Real-time resident clinical risk alerts for $careHomeName',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.90),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Material(
-                color: Colors.white.withValues(alpha: 0.16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                  side: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: InkWell(
-                  onTap: _refreshing
-                      ? null
-                      : () => _refreshAlerts(force: true),
-                  borderRadius: BorderRadius.circular(13),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_refreshing)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        else
-                          const Icon(
-                            LucideIcons.refreshCw,
-                            size: 14,
-                            color: Colors.white,
-                          ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isSi ? 'යාවත්කාලීන' : 'Refresh',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.34, 0.46, 0.56, 1.0],
+                      colors: [
+                        const Color(0xFFF6F2FF),
+                        const Color(0xFFFAF8FF),
+                        Colors.white.withValues(alpha: 0.68),
+                        Colors.transparent,
+                        Colors.transparent,
                       ],
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Container(
+              Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
+                  horizontal: 26,
+                  vertical: 24,
                 ),
-                decoration: BoxDecoration(
-                  color: hasUrgent
-                      ? const Color(0xFFFFF1F2)
-                      : const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      hasUrgent
-                          ? LucideIcons.alertTriangle
-                          : LucideIcons.shieldCheck,
-                      size: 15,
-                      color: hasUrgent
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF059669),
-                    ),
-                    const SizedBox(width: 7),
-                    Text(
-                      hasUrgent
-                          ? (isSi
-                              ? 'හදිසි අවධානය අවශ්‍යයි: $urgentUnattendedCount'
-                              : '$urgentUnattendedCount Urgent Attention Required')
-                          : (unattendedCount > 0
-                              ? (isSi
-                                  ? 'සක්‍රීය දැනුම්දීම්: $unattendedCount'
-                                  : '$unattendedCount Active Notifications')
-                              : (isSi
-                                  ? 'සියලු නේවාසිකයින් ස්ථාවරයි'
-                                  : 'All Residents Stable')),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: hasUrgent
-                            ? const Color(0xFFB91C1C)
-                            : const Color(0xFF047857),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 540),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFE4DCF9)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.shieldCheck,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              isSi
+                                  ? 'CAREVORA • සායනික සත්කාර • $careHomeName'
+                                  : 'CAREVORA • CLINICAL CARE • $careHomeName',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: hasUrgent
+                                  ? const Color(0xFFFEF2F2)
+                                  : AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: hasUrgent
+                                    ? const Color(0xFFFECACA)
+                                    : const Color(0xFFE4DCF9),
+                              ),
+                            ),
+                            child: Icon(
+                              hasUrgent
+                                  ? LucideIcons.bellRing
+                                  : LucideIcons.shieldCheck,
+                              color: hasUrgent
+                                  ? const Color(0xFFDC2626)
+                                  : AppColors.primary,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              isSi
+                                  ? 'සායනික දැනුම්දීම් සහ අනතුරු ඇඟවීම්'
+                                  : 'Alerts & Clinical Notifications',
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        isSi
+                            ? '$careHomeName හි නේවාසිකයින්ගේ සජීවී සායනික දැනුම්දීම් පරීක්ෂා කර ඉක්මනින් ප්‍රතිචාර දක්වන්න.'
+                            : 'Review and respond promptly to real-time resident clinical notifications for $careHomeName.',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.body,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hasUrgent
+                                  ? const Color(0xFFFEF2F2)
+                                  : const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: hasUrgent
+                                    ? const Color(0xFFFECACA)
+                                    : const Color(0xFFA7F3D0),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  hasUrgent
+                                      ? LucideIcons.alertTriangle
+                                      : LucideIcons.checkCircle2,
+                                  size: 15,
+                                  color: hasUrgent
+                                      ? const Color(0xFFDC2626)
+                                      : const Color(0xFF059669),
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  hasUrgent
+                                      ? (isSi
+                                            ? 'හදිසි අවධානය අවශ්‍යයි: $urgentUnattendedCount'
+                                            : '$urgentUnattendedCount Urgent Attention Required')
+                                      : (unattendedCount > 0
+                                            ? (isSi
+                                                  ? 'සක්‍රීය දැනුම්දීම්: $unattendedCount'
+                                                  : '$unattendedCount Pending Notifications')
+                                            : (isSi
+                                                  ? 'දැනට හදිසි දැනුම්දීම් කිසිවක් නැත'
+                                                  : 'No Urgent Notifications')),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: hasUrgent
+                                        ? const Color(0xFFB91C1C)
+                                        : const Color(0xFF047857),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _refreshing
+                                ? null
+                                : () => _refreshAlerts(force: true),
+                            icon: _refreshing
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.primary,
+                                    ),
+                                  )
+                                : const Icon(LucideIcons.refreshCw, size: 14),
+                            label: Text(isSi ? 'යාවත්කාලීන' : 'Refresh'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              backgroundColor: AppColors.lavenderBg.withValues(
+                                alpha: 0.92,
+                              ),
+                              side: const BorderSide(color: Color(0xFFE4DCF9)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -792,9 +911,7 @@ class _AlertsNotificationsPageState
     final lower = alert.title.toLowerCase();
     if (lower.contains('high cognitive impairment risk') ||
         lower.contains('cognitive')) {
-      return siName.isNotEmpty
-          ? 'ඉහළ මතක අවදානම: $siName'
-          : 'ඉහළ මතක අවදානම';
+      return siName.isNotEmpty ? 'ඉහළ මතක අවදානම: $siName' : 'ඉහළ මතක අවදානම';
     }
     if (lower.contains('emotional') || lower.contains('distress')) {
       return siName.isNotEmpty
@@ -815,10 +932,9 @@ class _AlertsNotificationsPageState
     final siName = rawName.isNotEmpty
         ? SinhalaNameTransliterator.toSinhala(rawName, fallback: rawName)
         : 'නේවාසිකයා';
-    final roomText =
-        (alert.roomNo != null && alert.roomNo!.trim().isNotEmpty)
-            ? ' (කාමරය ${alert.roomNo!.trim()})'
-            : '';
+    final roomText = (alert.roomNo != null && alert.roomNo!.trim().isNotEmpty)
+        ? ' (කාමරය ${alert.roomNo!.trim()})'
+        : '';
 
     if (alert.cognitiveScore != null) {
       final scoreStr = '${alert.cognitiveScore!.toStringAsFixed(1)}/100';
@@ -866,18 +982,20 @@ class _AlertsNotificationsPageState
     required bool isSi,
   }) {
     final isUrgent =
-        alert.severity.toLowerCase() == 'high' || alert.title.contains('Urgent');
-    final isAcknowledged =
-        MockCarevoraData.acknowledgedAlertIds.contains(alert.id);
+        alert.severity.toLowerCase() == 'high' ||
+        alert.title.contains('Urgent');
+    final isAcknowledged = MockCarevoraData.acknowledgedAlertIds.contains(
+      alert.id,
+    );
     final attendanceEntry = MockCarevoraData.alertAttendanceLog[alert.id];
     final rawAttendedBy = (attendanceEntry?['by'] ?? '').trim();
     final attendedByDisplay = rawAttendedBy.isNotEmpty
         ? (isSi
-            ? SinhalaNameTransliterator.toSinhala(
-                rawAttendedBy,
-                fallback: rawAttendedBy,
-              )
-            : rawAttendedBy)
+              ? SinhalaNameTransliterator.toSinhala(
+                  rawAttendedBy,
+                  fallback: rawAttendedBy,
+                )
+              : rawAttendedBy)
         : null;
     final attendedAt = (attendanceEntry?['time'] ?? '').trim();
     final displayTitle = _localizeAlertTitle(alert, isSi);
@@ -886,11 +1004,11 @@ class _AlertsNotificationsPageState
     final displayTimestamp = _localizeTimestamp(alert.timestamp, isSi);
     final displayResidentName = alert.residentName != null
         ? (isSi
-            ? SinhalaNameTransliterator.toSinhala(
-                alert.residentName!,
-                fallback: alert.residentName!,
-              )
-            : alert.residentName!)
+              ? SinhalaNameTransliterator.toSinhala(
+                  alert.residentName!,
+                  fallback: alert.residentName!,
+                )
+              : alert.residentName!)
         : null;
 
     final Color stripColor = isAcknowledged
@@ -922,8 +1040,6 @@ class _AlertsNotificationsPageState
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Left severity indicator strip
-              Container(width: 5.5, color: stripColor),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(18),
@@ -941,8 +1057,8 @@ class _AlertsNotificationsPageState
                           isAcknowledged
                               ? LucideIcons.checkCheck
                               : (isUrgent
-                                  ? LucideIcons.bellRing
-                                  : LucideIcons.info),
+                                    ? LucideIcons.bellRing
+                                    : LucideIcons.info),
                           color: stripColor,
                           size: 21,
                         ),
@@ -965,8 +1081,8 @@ class _AlertsNotificationsPageState
                                     color: isAcknowledged
                                         ? const Color(0xFF065F46)
                                         : (isUrgent
-                                            ? const Color(0xFF881337)
-                                            : const Color(0xFF1E1B4B)),
+                                              ? const Color(0xFF881337)
+                                              : const Color(0xFF1E1B4B)),
                                   ),
                                 ),
                                 Container(
@@ -1076,11 +1192,11 @@ class _AlertsNotificationsPageState
                                       icon: LucideIcons.userCheck,
                                       label: attendedByDisplay != null
                                           ? (isSi
-                                              ? 'සලකා බැලුවේ: $attendedByDisplay${attendedAt.isNotEmpty ? ' • $attendedAt' : ''}'
-                                              : 'Attended by $attendedByDisplay${attendedAt.isNotEmpty ? ' • $attendedAt' : ''}')
+                                                ? 'සලකා බැලුවේ: $attendedByDisplay${attendedAt.isNotEmpty ? ' • $attendedAt' : ''}'
+                                                : 'Attended by $attendedByDisplay${attendedAt.isNotEmpty ? ' • $attendedAt' : ''}')
                                           : (isSi
-                                              ? 'නිලධාරියෙකු විසින් සලකා බැලුණි'
-                                              : 'Attended by Staff'),
+                                                ? 'නිලධාරියෙකු විසින් සලකා බැලුණි'
+                                                : 'Attended by Staff'),
                                       fg: const Color(0xFF047857),
                                       bg: const Color(0xFFD1FAE5),
                                     )
@@ -1114,10 +1230,8 @@ class _AlertsNotificationsPageState
                           ),
                         ),
                         child: InkWell(
-                          onTap: () => _toggleAcknowledge(
-                            alert.id,
-                            currentStaffName,
-                          ),
+                          onTap: () =>
+                              _toggleAcknowledge(alert.id, currentStaffName),
                           borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -1140,9 +1254,7 @@ class _AlertsNotificationsPageState
                                 Text(
                                   isAcknowledged
                                       ? (isSi ? 'නැවත ගන්න' : 'Reopen')
-                                      : (isSi
-                                          ? 'තහවුරු කරන්න'
-                                          : 'Acknowledge'),
+                                      : (isSi ? 'තහවුරු කරන්න' : 'Acknowledge'),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
@@ -1233,13 +1345,14 @@ class _AlertsNotificationsPageState
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 46, horizontal: 28),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFFFFF), Color(0xFFF0FDFA)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isAttendedTab
+              ? const Color(0xFFDCD3F8)
+              : const Color(0xFFA7F3D0),
+          width: 1.2,
         ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFF99F6E4), width: 1.4),
       ),
       child: Column(
         children: [
@@ -1247,24 +1360,28 @@ class _AlertsNotificationsPageState
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: const Color(0xFFCCFBF1),
+              color: isAttendedTab
+                  ? AppColors.lavenderBg
+                  : const Color(0xFFECFDF5),
               borderRadius: BorderRadius.circular(18),
             ),
-            child: const Icon(
-              LucideIcons.shieldCheck,
-              size: 30,
-              color: Color(0xFF0D9488),
+            child: Icon(
+              isAttendedTab ? LucideIcons.history : LucideIcons.shieldCheck,
+              size: 28,
+              color: isAttendedTab
+                  ? AppColors.primary
+                  : const Color(0xFF059669),
             ),
           ),
           const SizedBox(height: 14),
           Text(
             isAttendedTab
                 ? (isSi
-                    ? 'තවම සලකා බැලූ ඉතිහාසයක් නැත'
-                    : 'No Attended Alerts in History Yet')
+                      ? 'තවම සලකා බැලූ ඉතිහාසයක් නැත'
+                      : 'No Attended Alerts in History Yet')
                 : (isSi
-                    ? 'සියලුම දැනුම්දීම් සලකා බලා අවසන්!'
-                    : 'All Clear — No Pending Clinical Alerts'),
+                      ? 'සියලුම දැනුම්දීම් සලකා බලා අවසන්!'
+                      : 'All Clear — No Pending Clinical Alerts'),
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w900,
@@ -1275,11 +1392,11 @@ class _AlertsNotificationsPageState
           Text(
             isAttendedTab
                 ? (isSi
-                    ? 'නිලධාරීන් විසින් තහවුරු කරන දැනුම්දීම් දිනය හා වෙලාව සමඟ මෙහි සටහන් වේ.'
-                    : 'Acknowledged resident alerts will appear here with staff name, date, and time.')
+                      ? 'නිලධාරීන් විසින් තහවුරු කරන දැනුම්දීම් දිනය හා වෙලාව සමඟ මෙහි සටහන් වේ.'
+                      : 'Acknowledged resident alerts will appear here with staff name, date, and time.')
                 : (isSi
-                    ? 'දැනට හදිසි අවධානය අවශ්‍ය නොවිසඳුණු දැනුම්දීම් කිසිවක් නැත.'
-                    : 'All active resident alerts have been attended or are currently stable.'),
+                      ? 'දැනට හදිසි අවධානය අවශ්‍ය නොවිසඳුණු දැනුම්දීම් කිසිවක් නැත.'
+                      : 'All active resident alerts have been attended or are currently stable.'),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -1331,24 +1448,26 @@ class _AlertsNotificationsPageState
     required List<Color> gradient,
     required Color borderColor,
   }) {
-    return Expanded(
+    return _LiquidGlassAnimatedCard(
+      index: title.length % 3,
+      borderRadius: 18,
+      accentColor: accent,
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: gradient,
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: 0.86),
+              const Color(0xFFF6F2FF).withValues(alpha: 0.72),
+            ],
           ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: borderColor, width: 1.4),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.85),
+            width: 1.2,
+          ),
         ),
         child: Row(
           children: [
@@ -1356,8 +1475,9 @@ class _AlertsNotificationsPageState
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.13),
+                color: accent.withValues(alpha: 0.11),
                 borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: accent.withValues(alpha: 0.22)),
               ),
               child: Icon(icon, color: accent, size: 22),
             ),
@@ -1369,9 +1489,9 @@ class _AlertsNotificationsPageState
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF64748B),
+                      color: AppColors.body,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1380,9 +1500,9 @@ class _AlertsNotificationsPageState
                   Text(
                     value,
                     style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF1E1B4B),
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1393,7 +1513,7 @@ class _AlertsNotificationsPageState
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF64748B),
+                      color: AppColors.muted,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1414,50 +1534,153 @@ class _AlertsNotificationsPageState
     required Color accent,
   }) {
     final isSelected = _effectiveFilter == keyVal;
-    return Material(
-      color: isSelected ? accent : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(13),
-        side: BorderSide(
-          color: isSelected ? accent : const Color(0xFFE2E8F0),
-          width: 1.4,
+    final IconData pillIcon = switch (keyVal) {
+      'Urgent' => LucideIcons.alertTriangle,
+      'Attended' => LucideIcons.checkCircle2,
+      _ => LucideIcons.clock,
+    };
+
+    return InkWell(
+      onTap: () => setState(() => _selectedFilter = keyVal),
+      borderRadius: BorderRadius.circular(13),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: isSelected ? accent : Colors.white,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: isSelected ? accent : const Color(0xFFDCD3F8),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(pillIcon, size: 14, color: isSelected ? Colors.white : accent),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: isSelected ? Colors.white : AppColors.navy,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: isSelected ? Colors.white : accent,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      child: InkWell(
-        onTap: () => setState(() => _selectedFilter = keyVal),
-        borderRadius: BorderRadius.circular(13),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: isSelected ? Colors.white : const Color(0xFF334155),
+    );
+  }
+}
+
+/// Subtle transparent liquid-glass frame + staggered entrance & hover animation
+/// for Alerts & Clinical Notifications cards.
+class _LiquidGlassAnimatedCard extends StatefulWidget {
+  final int index;
+  final double borderRadius;
+  final Color? accentColor;
+  final Widget child;
+
+  const _LiquidGlassAnimatedCard({
+    required this.index,
+    required this.borderRadius,
+    this.accentColor,
+    required this.child,
+  });
+
+  @override
+  State<_LiquidGlassAnimatedCard> createState() =>
+      _LiquidGlassAnimatedCardState();
+}
+
+class _LiquidGlassAnimatedCardState extends State<_LiquidGlassAnimatedCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final accent = widget.accentColor ?? AppColors.primary;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+        duration: Duration(
+          milliseconds: reduceMotion ? 0 : 280 + (widget.index % 6) * 55,
+        ),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) {
+          return Opacity(
+            opacity: t.clamp(0.0, 1.0),
+            child: Transform.translate(
+              offset: Offset(0, (1.0 - t) * 12.0),
+              child: child,
+            ),
+          );
+        },
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: reduceMotion ? 0 : 190),
+          curve: Curves.easeOutCubic,
+          transform: Matrix4.translationValues(
+            0,
+            (_hovered && !reduceMotion) ? -3.0 : 0.0,
+            0,
+          ),
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.borderRadius + 4),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withValues(alpha: 0.72),
+                const Color(0xFFEDE8FF).withValues(alpha: 0.45),
+                Colors.white.withValues(alpha: 0.58),
+              ],
+            ),
+            border: Border.all(
+              color: _hovered
+                  ? accent.withValues(alpha: 0.45)
+                  : const Color(0xFFDCD3F8).withValues(alpha: 0.85),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: (_hovered ? accent : AppColors.navy).withValues(
+                  alpha: _hovered ? 0.12 : 0.05,
                 ),
-              ),
-              const SizedBox(width: 7),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
-                    color: isSelected ? Colors.white : accent,
-                  ),
-                ),
+                blurRadius: _hovered ? 22 : 14,
+                offset: Offset(0, _hovered ? 8 : 4),
               ),
             ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: widget.child,
+            ),
           ),
         ),
       ),
@@ -1465,307 +1688,23 @@ class _AlertsNotificationsPageState
   }
 }
 
-/// Bespoke clinical monitoring backdrop framing the Caregiver Alerts page:
-/// soft expanding care-signal radar ripples, gentle travelling ECG pulse lines,
-/// and subtle floating medical cross (+) motifs along the outer margins.
-class _AlertsClinicalBackdrop extends StatefulWidget {
+/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
+/// Keeps clinical alerts easy to scan without distracting background motion.
+class _AlertsClinicalBackdrop extends StatelessWidget {
   final bool hasUrgent;
 
   const _AlertsClinicalBackdrop({required this.hasUrgent});
 
   @override
-  State<_AlertsClinicalBackdrop> createState() =>
-      _AlertsClinicalBackdropState();
-}
-
-class _AlertsClinicalBackdropState extends State<_AlertsClinicalBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 14),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _AlertsClinicalBackdropPainter(
-              progress: _controller.value,
-              hasUrgent: widget.hasUrgent,
-            ),
-            size: Size.infinite,
-          );
-        },
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
+        ),
       ),
     );
-  }
-}
-
-class _AlertsClinicalBackdropPainter extends CustomPainter {
-  final double progress;
-  final bool hasUrgent;
-
-  const _AlertsClinicalBackdropPainter({
-    required this.progress,
-    required this.hasUrgent,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = progress * 2 * math.pi;
-    final primaryAccent =
-        hasUrgent ? const Color(0xFFE11D48) : const Color(0xFF0D9488);
-    const violetAccent = Color(0xFF7C3AED);
-    const tealAccent = Color(0xFF0D9488);
-
-    // 1. Soft atmospheric clinical corner glows
-    _drawRadialWash(
-      canvas,
-      Offset(size.width * 0.03, size.height * 0.16),
-      130,
-      violetAccent.withValues(alpha: 0.09),
-    );
-    _drawRadialWash(
-      canvas,
-      Offset(size.width * 0.97, size.height * 0.18),
-      140,
-      primaryAccent.withValues(alpha: 0.10),
-    );
-    _drawRadialWash(
-      canvas,
-      Offset(size.width * 0.96, size.height * 0.82),
-      130,
-      tealAccent.withValues(alpha: 0.09),
-    );
-
-    // 2. Expanding care-signal radar pulse ripples on outer corners
-    _drawRadarBeacon(
-      canvas,
-      Offset(size.width * 0.036, size.height * 0.24),
-      maxRadius: 56,
-      phase: progress,
-      color: violetAccent,
-    );
-    _drawRadarBeacon(
-      canvas,
-      Offset(size.width * 0.962, size.height * 0.22),
-      maxRadius: 62,
-      phase: (progress + 0.35) % 1.0,
-      color: primaryAccent,
-    );
-    _drawRadarBeacon(
-      canvas,
-      Offset(size.width * 0.958, size.height * 0.78),
-      maxRadius: 52,
-      phase: (progress + 0.70) % 1.0,
-      color: tealAccent,
-    );
-
-    // 3. Delicate animated ECG heartbeat trace strips along bottom-left & top-right margins
-    _drawEcgTrace(
-      canvas,
-      origin: Offset(size.width * 0.012, size.height * 0.56),
-      width: math.min(96.0, size.width * 0.085),
-      sweepProgress: (progress * 2.0) % 1.0,
-      color: primaryAccent,
-    );
-    _drawEcgTrace(
-      canvas,
-      origin: Offset(
-        size.width - math.min(104.0, size.width * 0.09) - 10,
-        size.height * 0.50,
-      ),
-      width: math.min(96.0, size.width * 0.085),
-      sweepProgress: (progress * 2.0 + 0.5) % 1.0,
-      color: tealAccent,
-    );
-
-    // 4. Subtle floating clinical care-cross (+) emblems along outer margins
-    const crosses = <(double, double, double, Color, double)>[
-      (0.032, 0.12, 9.0, Color(0xFF7C3AED), 0.2),
-      (0.045, 0.40, 7.5, Color(0xFF0D9488), 1.8),
-      (0.028, 0.76, 8.5, Color(0xFFE11D48), 3.4),
-      (0.968, 0.11, 8.5, Color(0xFFE11D48), 0.9),
-      (0.952, 0.38, 7.5, Color(0xFF7C3AED), 2.5),
-      (0.968, 0.64, 9.0, Color(0xFF0D9488), 4.1),
-      (0.945, 0.90, 7.0, Color(0xFF6366F1), 5.3),
-    ];
-
-    for (final c in crosses) {
-      final bobX = math.sin(t + c.$5) * 6.0;
-      final bobY = math.cos(t * 1.2 + c.$5) * 10.0;
-      final pulseAlpha = 0.16 + 0.14 * (0.5 + 0.5 * math.sin(t * 2 + c.$5));
-      _drawCareCross(
-        canvas,
-        Offset(size.width * c.$1 + bobX, size.height * c.$2 + bobY),
-        radius: c.$3,
-        angle: math.sin(t * 0.6 + c.$5) * 0.18,
-        color: c.$4.withValues(alpha: pulseAlpha),
-      );
-    }
-  }
-
-  void _drawRadialWash(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-  ) {
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [color, color.withValues(alpha: 0.0)],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawCircle(center, radius, paint);
-  }
-
-  void _drawRadarBeacon(
-    Canvas canvas,
-    Offset center, {
-    required double maxRadius,
-    required double phase,
-    required Color color,
-  }) {
-    // Center dot
-    canvas.drawCircle(
-      center,
-      3.5,
-      Paint()..color = color.withValues(alpha: 0.34),
-    );
-
-    // Two staggered expanding sonar rings
-    for (int i = 0; i < 2; i++) {
-      final p = (phase + i * 0.5) % 1.0;
-      final r = 8.0 + p * (maxRadius - 8.0);
-      final alpha = (1.0 - p) * 0.24;
-      if (alpha <= 0.01) continue;
-      canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..color = color.withValues(alpha: alpha)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6,
-      );
-    }
-  }
-
-  void _drawEcgTrace(
-    Canvas canvas, {
-    required Offset origin,
-    required double width,
-    required double sweepProgress,
-    required Color color,
-  }) {
-    // Normalized ECG P-Q-R-S-T points (x in 0..1, y offset in px)
-    const pts = <(double, double)>[
-      (0.00, 0.0),
-      (0.22, 0.0),
-      (0.28, -4.5),
-      (0.34, 0.0),
-      (0.42, 0.0),
-      (0.46, 5.0),
-      (0.51, -18.0),
-      (0.56, 9.0),
-      (0.61, 0.0),
-      (0.71, 0.0),
-      (0.78, -6.5),
-      (0.85, 0.0),
-      (1.00, 0.0),
-    ];
-
-    final path = Path();
-    for (int i = 0; i < pts.length; i++) {
-      final px = origin.dx + pts[i].$1 * width;
-      final py = origin.dy + pts[i].$2;
-      if (i == 0) {
-        path.moveTo(px, py);
-      } else {
-        path.lineTo(px, py);
-      }
-    }
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color.withValues(alpha: 0.18)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    // Glowing pulse bead gliding smoothly along the ECG waveform
-    final sx = sweepProgress.clamp(0.0, 1.0);
-    double sy = 0.0;
-    for (int i = 0; i < pts.length - 1; i++) {
-      if (sx >= pts[i].$1 && sx <= pts[i + 1].$1) {
-        final seg = (sx - pts[i].$1) / math.max(0.0001, pts[i + 1].$1 - pts[i].$1);
-        sy = pts[i].$2 + (pts[i + 1].$2 - pts[i].$2) * seg;
-        break;
-      }
-    }
-    final dot = Offset(origin.dx + sx * width, origin.dy + sy);
-    canvas.drawCircle(
-      dot,
-      7.0,
-      Paint()..color = color.withValues(alpha: 0.16),
-    );
-    canvas.drawCircle(
-      dot,
-      3.0,
-      Paint()..color = color.withValues(alpha: 0.55),
-    );
-  }
-
-  void _drawCareCross(
-    Canvas canvas,
-    Offset center, {
-    required double radius,
-    required double angle,
-    required Color color,
-  }) {
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(angle);
-    final armW = radius * 0.42;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: radius * 2, height: armW),
-        Radius.circular(armW / 2),
-      ),
-      paint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: armW, height: radius * 2),
-        Radius.circular(armW / 2),
-      ),
-      paint,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _AlertsClinicalBackdropPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.hasUrgent != hasUrgent;
   }
 }

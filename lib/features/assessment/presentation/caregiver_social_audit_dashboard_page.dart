@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
+
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/localization/app_language.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/application/auth_controller.dart';
@@ -131,8 +135,18 @@ class _CaregiverSocialAuditDashboardPageState
 
   String _formatDateTime(DateTime dt) {
     final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final m = months[dt.month - 1];
     final hr = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
@@ -144,8 +158,18 @@ class _CaregiverSocialAuditDashboardPageState
   String _formatDate(DateTime? dt) {
     if (dt == null) return 'Never';
     final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final m = months[dt.month - 1];
     return '${dt.day} $m ${dt.year}';
@@ -179,17 +203,29 @@ class _CaregiverSocialAuditDashboardPageState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(LucideIcons.shieldAlert, size: 48, color: AppColors.riskModerate),
+              const Icon(
+                LucideIcons.shieldAlert,
+                size: 48,
+                color: AppColors.riskModerate,
+              ),
               const SizedBox(height: 16),
               const Text(
                 'Care Staff Authorization Required',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.navy),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.navy,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
                 'The Caregiver Social Audit Dashboard is reserved for authorized care specialists conducting observational assessments. You can view your personal health records and daily wellness check-ins.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.muted,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 20),
               ElevatedButton.icon(
@@ -199,8 +235,13 @@ class _CaregiverSocialAuditDashboardPageState
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ],
@@ -210,41 +251,46 @@ class _CaregiverSocialAuditDashboardPageState
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Section
-          _buildHeaderBar(authState),
-          const SizedBox(height: 20),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1520),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header Section
+              _buildHeaderBar(authState),
+              const SizedBox(height: 20),
 
-          // Real KPI Statistics
-          _buildSummaryCards(),
-          const SizedBox(height: 24),
+              // Real KPI Statistics
+              _buildSummaryCards(),
+              const SizedBox(height: 24),
 
-          // Search & Filter Bar
-          _buildSearchAndFilterBar(),
-          const SizedBox(height: 20),
+              // Search & Filter Bar
+              _buildSearchAndFilterBar(),
+              const SizedBox(height: 20),
 
-          // Main Resident Directory with Audit Status
-          if (_isLoading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(48),
-                child: CircularProgressIndicator(),
-              ),
-            )
-          else if (_errorMessage != null)
-            _buildErrorCard()
-          else
-            _buildResidentCardsGrid(),
+              // Main Resident Directory with Audit Status
+              if (_isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(48),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else if (_errorMessage != null)
+                _buildErrorCard()
+              else
+                _buildResidentCardsGrid(),
 
-          const SizedBox(height: 28),
+              const SizedBox(height: 28),
 
-          // Recent Audit Activity Feed
-          if (_summary != null && _summary!.recentAudits.isNotEmpty)
-            _buildRecentActivitySection(),
-        ],
+              // Recent Audit Activity Feed
+              if (_summary != null && _summary!.recentAudits.isNotEmpty)
+                _buildRecentActivitySection(),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -252,80 +298,210 @@ class _CaregiverSocialAuditDashboardPageState
   Widget _buildHeaderBar(AuthState authState) {
     final staffName = authState.userName ?? 'Caregiver Specialist';
     final homeName = authState.elderHomeName ?? 'Care Home Facility';
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+      duration: Duration(milliseconds: reduceMotion ? 0 : 360),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 10.0),
+            child: child,
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 225),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFFFFF), Color(0xFFFAF8FF)],
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.05),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(19),
+          child: Stack(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.48,
+                    heightFactor: 1.0,
+                    child: Image.asset(
+                      'assets/images/social_audit_hero.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.0, -0.15),
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(10),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        stops: const [0.0, 0.48, 0.56, 0.65, 1.0],
+                        colors: [
+                          const Color(0xFFF3EEFF),
+                          const Color(0xFFFAF8FF),
+                          Colors.white.withValues(alpha: 0.72),
+                          Colors.transparent,
+                          Colors.transparent,
+                        ],
+                      ),
                     ),
-                    child: const Icon(LucideIcons.clipboardCheck, color: AppColors.primary, size: 22),
                   ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Caregiver Social Audit Command Center',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Observational 7-day social isolation audits, peer contact tracking, and RALPA longitudinal verification',
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 24,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFE4DCF9),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  LucideIcons.clipboardCheck,
+                                  size: 13,
+                                  color: AppColors.primary,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'CAREVORA | SOCIAL WELLNESS MONITORING',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFDCD3F8),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.userCheck,
+                                  size: 12,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$staffName • $homeName',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Welcome Back, $staffName',
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Making Every Connection Count.',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Monitor residents\' social engagement, review observational audits and support meaningful connections throughout the care home.',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: AppColors.body,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              const Icon(LucideIcons.userCheck, size: 15, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    staffName,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.navy),
-                  ),
-                  Text(
-                    homeName,
-                    style: const TextStyle(fontSize: 10, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildSummaryCards() {
     final total = _summary?.totalResidents ?? _allResidents.length;
-    final completed = _summary?.residentsWithCompletedAudit ??
+    final completed =
+        _summary?.residentsWithCompletedAudit ??
         _allResidents.where((r) => r.hasCompletedAudit).length;
-    final awaiting = _summary?.residentsAwaitingAudit ??
+    final awaiting =
+        _summary?.residentsAwaitingAudit ??
         _allResidents.where((r) => !r.hasCompletedAudit).length;
     final today = _summary?.auditsCompletedToday ?? 0;
 
@@ -427,12 +603,20 @@ class _CaregiverSocialAuditDashboardPageState
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.muted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.navy),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -448,8 +632,12 @@ class _CaregiverSocialAuditDashboardPageState
   }
 
   Widget _buildSearchAndFilterBar() {
-    final awaitingCount = _allResidents.where((r) => !r.hasCompletedAudit).length;
-    final completedCount = _allResidents.where((r) => r.hasCompletedAudit).length;
+    final awaitingCount = _allResidents
+        .where((r) => !r.hasCompletedAudit)
+        .length;
+    final completedCount = _allResidents
+        .where((r) => r.hasCompletedAudit)
+        .length;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -468,8 +656,15 @@ class _CaregiverSocialAuditDashboardPageState
                   onSubmitted: (_) => _loadDashboardData(),
                   decoration: InputDecoration(
                     hintText: 'Search residents by name, room number, or ID...',
-                    hintStyle: const TextStyle(fontSize: 13, color: AppColors.muted),
-                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: AppColors.muted),
+                    hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.muted,
+                    ),
+                    prefixIcon: const Icon(
+                      LucideIcons.search,
+                      size: 18,
+                      color: AppColors.muted,
+                    ),
                     filled: true,
                     fillColor: AppColors.surfaceSecondary,
                     border: OutlineInputBorder(
@@ -482,9 +677,15 @@ class _CaregiverSocialAuditDashboardPageState
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 1.5,
+                      ),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                 ),
               ),
@@ -496,8 +697,13 @@ class _CaregiverSocialAuditDashboardPageState
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -506,7 +712,11 @@ class _CaregiverSocialAuditDashboardPageState
                   _searchController.clear();
                   _loadDashboardData();
                 },
-                icon: const Icon(LucideIcons.refreshCw, size: 18, color: AppColors.primary),
+                icon: const Icon(
+                  LucideIcons.refreshCw,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
                 tooltip: 'Refresh Directory',
               ),
             ],
@@ -537,7 +747,11 @@ class _CaregiverSocialAuditDashboardPageState
     );
   }
 
-  Widget _buildFilterChip({required String label, required int index, Color? color}) {
+  Widget _buildFilterChip({
+    required String label,
+    required int index,
+    Color? color,
+  }) {
     final isSelected = _selectedFilter == index;
     final activeColor = color ?? AppColors.primary;
 
@@ -582,7 +796,11 @@ class _CaregiverSocialAuditDashboardPageState
             SizedBox(height: 12),
             Text(
               'No residents found matching criteria',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.navy),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: AppColors.navy,
+              ),
             ),
             SizedBox(height: 4),
             Text(
@@ -600,12 +818,20 @@ class _CaregiverSocialAuditDashboardPageState
         final isTablet = constraints.maxWidth > 600;
         final columns = isDesktop ? 3 : (isTablet ? 2 : 1);
         final spacing = 16.0;
-        final itemWidth = (constraints.maxWidth - ((columns - 1) * spacing)) / columns;
+        final itemWidth =
+            (constraints.maxWidth - ((columns - 1) * spacing)) / columns;
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: list.map((item) => _buildResidentCard(item, itemWidth)).toList(),
+          children: List.generate(
+            list.length,
+            (index) => _ResidentLiquidGlassCard(
+              index: index,
+              width: itemWidth,
+              child: _buildResidentCard(list[index], itemWidth),
+            ),
+          ),
         );
       },
     );
@@ -614,7 +840,12 @@ class _CaregiverSocialAuditDashboardPageState
   Widget _buildResidentCard(ResidentAuditDirectoryItem item, double width) {
     final initials = item.name
         .split(' ')
-        .where((w) => !w.startsWith('Mr.') && !w.startsWith('Mrs.') && !w.startsWith('Dr.'))
+        .where(
+          (w) =>
+              !w.startsWith('Mr.') &&
+              !w.startsWith('Mrs.') &&
+              !w.startsWith('Dr.'),
+        )
         .take(2)
         .map((w) => w.isNotEmpty ? w[0] : '')
         .join();
@@ -624,26 +855,20 @@ class _CaregiverSocialAuditDashboardPageState
     final isSinhala = ref.watch(languageProvider).isSinhala;
 
     return Container(
-      width: width,
+      width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.card,
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Resident Header (clickable to open resident audit file)
           InkWell(
-            onTap: () => context.go('/dashboard/social-audit/resident/${item.residentId}'),
+            onTap: () => context.go(
+              '/dashboard/social-audit/resident/${item.residentId}',
+            ),
             borderRadius: BorderRadius.circular(10),
             child: Row(
               children: [
@@ -672,22 +897,30 @@ class _CaregiverSocialAuditDashboardPageState
                       Text(
                         item.name,
                         style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.navy,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
-                        'Room: ${item.roomNumber ?? "101"} • Age: ${item.age ?? 75} • ID: ${item.residentId}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                        'Room ${item.roomNumber ?? "101"} • Age ${item.age ?? 75} • ID ${item.residentId}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(LucideIcons.chevronRight, size: 16, color: AppColors.muted),
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: 16,
+                  color: AppColors.muted,
+                ),
               ],
             ),
           ),
@@ -697,16 +930,19 @@ class _CaregiverSocialAuditDashboardPageState
           ValueListenableBuilder<int>(
             valueListenable: ElderActivityTelemetryService.telemetryVersion,
             builder: (context, _, _) {
-              final report = ElderActivityTelemetryService.getReportForResidentSync(
-                residentId: item.residentId,
-                residentName: item.name,
-              );
+              final report =
+                  ElderActivityTelemetryService.getReportForResidentSync(
+                    residentId: item.residentId,
+                    residentName: item.name,
+                  );
               final morningItems = report.activitiesForPeriod('morning');
               final afternoonItems = report.activitiesForPeriod('afternoon');
               final nightItems = report.activitiesForPeriod('night');
               final hasTodayActivities = report.hasAnyActivityToday;
-              final autoScore = ElderActivityTelemetryService.computeAutoSocialScore(report);
-              final autoPeer = ElderActivityTelemetryService.computeAutoPeerLabel(report);
+              final autoScore =
+                  ElderActivityTelemetryService.computeAutoSocialScore(report);
+              final autoPeer =
+                  ElderActivityTelemetryService.computeAutoPeerLabel(report);
               final bool showAutoAudit = !hasAudit && hasTodayActivities;
 
               return Column(
@@ -714,7 +950,10 @@ class _CaregiverSocialAuditDashboardPageState
                 children: [
                   // Audit Status Pill
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: (hasAudit || showAutoAudit)
                           ? const Color(0xFFDCFCE7)
@@ -732,8 +971,8 @@ class _CaregiverSocialAuditDashboardPageState
                           hasAudit
                               ? LucideIcons.shieldCheck
                               : (showAutoAudit
-                                  ? LucideIcons.sparkles
-                                  : LucideIcons.alertCircle),
+                                    ? LucideIcons.sparkles
+                                    : LucideIcons.alertCircle),
                           size: 14,
                           color: (hasAudit || showAutoAudit)
                               ? const Color(0xFF166534)
@@ -745,8 +984,8 @@ class _CaregiverSocialAuditDashboardPageState
                             hasAudit
                                 ? 'Verified Audit • ${score != null ? "${score.toStringAsFixed(1)}%" : "Recorded"}'
                                 : (showAutoAudit
-                                    ? 'Auto-Tracked Today • ${autoScore != null ? "${autoScore.toStringAsFixed(1)}%" : "${report.totalPeriodActivitiesCount} Activities"}'
-                                    : 'Awaiting Staff Observational Audit'),
+                                      ? 'Auto-Tracked Today • ${autoScore != null ? "${autoScore.toStringAsFixed(1)}%" : "${report.totalPeriodActivitiesCount} Activities"}'
+                                      : 'Awaiting Staff Observational Audit'),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -765,51 +1004,81 @@ class _CaregiverSocialAuditDashboardPageState
                   if (hasAudit) ...[
                     Text(
                       'Last audited: ${_formatDate(item.latestAuditDate)} (${item.auditCount} total records)',
-                      style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
                     ),
                     if (item.latestPeerInteractionLevel != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         'Peer Contact: ${item.latestPeerInteractionLevel!.label.split("(")[0].trim()}',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.navy),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.navy,
+                        ),
                       ),
                     ],
                   ] else if (showAutoAudit) ...[
                     const Text(
                       'Auto-updated from Elder daily activities (No caregiver filing needed)',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF166534)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF166534),
+                      ),
                     ),
                     if (autoPeer != null) ...[
                       const SizedBox(height: 2),
                       Text(
                         'Observed Engagement: $autoPeer • ${report.totalPeriodActivitiesCount} activities today',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.navy),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.navy,
+                        ),
                       ),
                     ],
                   ] else ...[
                     const Text(
                       'Unassessed — No Caregiver Social Audit On File',
-                      style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.muted),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 8),
 
                   // Weekly Music Therapy & Emotional Wellness Schedule
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFDF2F8),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFCE7F3)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
                     ),
-                    child: Row(
-                      children: const [
-                        Icon(LucideIcons.music, size: 12, color: Color(0xFFDB2777)),
+                    decoration: BoxDecoration(
+                      color: AppColors.lavenderBg.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: const Color(0xFFE4DCF9)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          LucideIcons.music,
+                          size: 13,
+                          color: AppColors.primary,
+                        ),
                         SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             'Weekly Music Therapy: Mon, Wed, Fri (10:00 AM • 10 Mins)',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF9D174D)),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.navy,
+                            ),
                           ),
                         ),
                       ],
@@ -820,12 +1089,19 @@ class _CaregiverSocialAuditDashboardPageState
                   // Auto-Tracked Elder Activities Today by Morning / Afternoon / Night
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: hasTodayActivities ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                      color: hasTodayActivities
+                          ? const Color(0xFFF0FDF4)
+                          : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: hasTodayActivities ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0),
+                        color: hasTodayActivities
+                            ? const Color(0xFF86EFAC)
+                            : const Color(0xFFE2E8F0),
                       ),
                     ),
                     child: Column(
@@ -834,24 +1110,30 @@ class _CaregiverSocialAuditDashboardPageState
                         Row(
                           children: [
                             Icon(
-                              hasTodayActivities ? LucideIcons.checkCircle2 : LucideIcons.sparkles,
+                              hasTodayActivities
+                                  ? LucideIcons.checkCircle2
+                                  : LucideIcons.sparkles,
                               size: 13,
-                              color: hasTodayActivities ? const Color(0xFF16A34A) : AppColors.muted,
+                              color: hasTodayActivities
+                                  ? const Color(0xFF16A34A)
+                                  : AppColors.muted,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 hasTodayActivities
                                     ? (isSinhala
-                                        ? 'අද දින ක්‍රියාකාරකම් (${report.totalPeriodActivitiesCount} Auto)'
-                                        : "Today's Elder Activities (${report.totalPeriodActivitiesCount} Auto-Logged)")
+                                          ? 'අද දින ක්‍රියාකාරකම් (${report.totalPeriodActivitiesCount} Auto)'
+                                          : "Today's Elder Activities (${report.totalPeriodActivitiesCount} Auto-Logged)")
                                     : (isSinhala
-                                        ? 'අද දින ක්‍රියාකාරකම් (Auto-Tracked)'
-                                        : "Today's Elder Activities (Auto-Tracked)"),
+                                          ? 'අද දින ක්‍රියාකාරකම් (Auto-Tracked)'
+                                          : "Today's Elder Activities (Auto-Tracked)"),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
-                                  color: hasTodayActivities ? const Color(0xFF166534) : AppColors.navy,
+                                  color: hasTodayActivities
+                                      ? const Color(0xFF166534)
+                                      : AppColors.navy,
                                 ),
                               ),
                             ),
@@ -887,33 +1169,66 @@ class _CaregiverSocialAuditDashboardPageState
           ),
           const SizedBox(height: 12),
 
-          // Action Buttons
+          // Compact, balanced Action Buttons
           Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Expanded(
+              IconButton(
+                onPressed: () => context.go(
+                  '/dashboard/social-audit/resident/${item.residentId}',
+                ),
+                icon: const Icon(
+                  LucideIcons.history,
+                  size: 17,
+                  color: AppColors.primary,
+                ),
+                tooltip: 'View Audit History & Details',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.lavenderBg,
+                  side: const BorderSide(color: Color(0xFFE4DCF9)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primaryDeep],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
                 child: ElevatedButton.icon(
                   onPressed: () => _openAuditDialogForResident(item),
                   icon: const Icon(LucideIcons.clipboardPlus, size: 14),
                   label: Text(
                     hasAudit ? 'Re-Audit' : 'Record Audit',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () => context.go('/dashboard/social-audit/resident/${item.residentId}'),
-                icon: const Icon(LucideIcons.history, size: 18, color: AppColors.primary),
-                tooltip: 'View Audit History & Details',
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.surfaceSecondary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
             ],
@@ -946,7 +1261,9 @@ class _CaregiverSocialAuditDashboardPageState
             style: TextStyle(
               fontSize: 9.8,
               fontWeight: FontWeight.w700,
-              color: items.isNotEmpty ? const Color(0xFF166534) : AppColors.muted,
+              color: items.isNotEmpty
+                  ? const Color(0xFF166534)
+                  : AppColors.muted,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -959,7 +1276,10 @@ class _CaregiverSocialAuditDashboardPageState
                   padding: const EdgeInsets.only(top: 3),
                   child: Text(
                     isSinhala ? 'තවම නැත' : 'None yet',
-                    style: const TextStyle(fontSize: 9.8, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 9.8,
+                      color: AppColors.muted,
+                    ),
                   ),
                 )
               : Wrap(
@@ -971,7 +1291,10 @@ class _CaregiverSocialAuditDashboardPageState
                         : '';
                     final doneMark = entry.completed ? ' ✓' : '';
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2.5,
+                      ),
                       decoration: BoxDecoration(
                         color: entry.completed
                             ? const Color(0xFFDCFCE7)
@@ -1020,7 +1343,11 @@ class _CaregiverSocialAuditDashboardPageState
             children: [
               const Text(
                 'Recent Caregiver Social Audit Activity',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.navy),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.navy,
+                ),
               ),
               Text(
                 'Showing ${recent.length} latest entries',
@@ -1029,43 +1356,175 @@ class _CaregiverSocialAuditDashboardPageState
             ],
           ),
           const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowColor: WidgetStateProperty.all(AppColors.surfaceSecondary),
-              columns: const [
-                DataColumn(label: Text('Resident', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('Audit Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('Caregiver / Staff', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('Social Score', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('Peer Interaction', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-                DataColumn(label: Text('Reporting Window', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
-              ],
-              rows: recent.map((audit) {
-                return DataRow(
-                  cells: [
-                    DataCell(Text(audit.residentName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                    DataCell(Text(_formatDateTime(audit.auditDate), style: const TextStyle(fontSize: 12))),
-                    DataCell(Text(audit.caregiverName, style: const TextStyle(fontSize: 12))),
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(6),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFE4DCF9)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                      child: DataTable(
+                        headingRowColor: WidgetStateProperty.all(
+                          AppColors.lavenderBg,
                         ),
-                        child: Text(
-                          audit.socialScore != null ? '${audit.socialScore!.toStringAsFixed(1)}%' : 'N/A',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
-                        ),
+                        dividerThickness: 0.7,
+                        dataRowMinHeight: 50,
+                        dataRowMaxHeight: 56,
+                        columnSpacing: 28,
+                        columns: const [
+                          DataColumn(
+                            label: Text(
+                              'Resident',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Audit Date',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Caregiver / Staff',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Social Score',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Peer Interaction',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Reporting Window',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                        ],
+                        rows: recent.map((audit) {
+                          return DataRow(
+                            cells: [
+                              DataCell(
+                                Text(
+                                  audit.residentName,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  _formatDateTime(audit.auditDate),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  audit.caregiverName,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFFA7F3D0),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    audit.socialScore != null
+                                        ? '${audit.socialScore!.toStringAsFixed(1)}%'
+                                        : 'N/A',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF047857),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  audit.peerInteractionLevel.label
+                                      .split('(')[0]
+                                      .trim(),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  '${audit.reportingPeriodDays} Days',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ),
-                    DataCell(Text(audit.peerInteractionLevel.label.split('(')[0].trim(), style: const TextStyle(fontSize: 12))),
-                    DataCell(Text('${audit.reportingPeriodDays} Days', style: const TextStyle(fontSize: 12))),
-                  ],
-                );
-              }).toList(),
-            ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -1083,11 +1542,19 @@ class _CaregiverSocialAuditDashboardPageState
       ),
       child: Column(
         children: [
-          const Icon(LucideIcons.alertTriangle, size: 36, color: AppColors.riskHigh),
+          const Icon(
+            LucideIcons.alertTriangle,
+            size: 36,
+            color: AppColors.riskHigh,
+          ),
           const SizedBox(height: 10),
           Text(
             _errorMessage!,
-            style: const TextStyle(fontSize: 13, color: AppColors.riskHigh, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.riskHigh,
+              fontWeight: FontWeight.w600,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
@@ -1100,6 +1567,101 @@ class _CaregiverSocialAuditDashboardPageState
             child: const Text('Try Again'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Subtle translucent liquid-glass frame + staggered entrance & hover animation
+/// for Resident Profile Cards in the Social Audit Dashboard.
+class _ResidentLiquidGlassCard extends StatefulWidget {
+  final int index;
+  final double width;
+  final Widget child;
+
+  const _ResidentLiquidGlassCard({
+    required this.index,
+    required this.width,
+    required this.child,
+  });
+
+  @override
+  State<_ResidentLiquidGlassCard> createState() =>
+      _ResidentLiquidGlassCardState();
+}
+
+class _ResidentLiquidGlassCardState extends State<_ResidentLiquidGlassCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return SizedBox(
+      width: widget.width,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+          duration: Duration(
+            milliseconds: reduceMotion ? 0 : 280 + (widget.index % 6) * 50,
+          ),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) {
+            return Opacity(
+              opacity: t.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, (1.0 - t) * 12.0),
+                child: child,
+              ),
+            );
+          },
+          child: AnimatedContainer(
+            duration: Duration(milliseconds: reduceMotion ? 0 : 190),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(
+              0,
+              (_hovered && !reduceMotion) ? -3.0 : 0.0,
+              0,
+            ),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.74),
+                  const Color(0xFFEDE8FF).withValues(alpha: 0.48),
+                  Colors.white.withValues(alpha: 0.60),
+                ],
+              ),
+              border: Border.all(
+                color: _hovered
+                    ? AppColors.primary.withValues(alpha: 0.42)
+                    : const Color(0xFFDCD3F8).withValues(alpha: 0.9),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (_hovered ? AppColors.primary : AppColors.navy)
+                      .withValues(alpha: _hovered ? 0.12 : 0.05),
+                  blurRadius: _hovered ? 22 : 14,
+                  offset: Offset(0, _hovered ? 8 : 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: widget.child,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

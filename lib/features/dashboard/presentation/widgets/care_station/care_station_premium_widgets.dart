@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -370,14 +372,15 @@ class CareStationHeroBanner extends StatelessWidget {
               }
 
               return ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 240),
+                constraints: const BoxConstraints(minHeight: 185),
                 child: Stack(
                   children: [
                     Positioned.fill(
                       child: Image.asset(
                         CareStationPalette.heroAsset,
                         fit: BoxFit.cover,
-                        alignment: const Alignment(0.25, -0.35),
+                        alignment: const Alignment(0.5, -0.05),
+                        filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => const ColoredBox(
                           color: CareStationPalette.softLavender,
                         ),
@@ -390,7 +393,7 @@ class CareStationHeroBanner extends StatelessWidget {
                             gradient: LinearGradient(
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
-                              stops: const [0.0, 0.38, 0.62, 0.85, 1.0],
+                              stops: const [0.0, 0.28, 0.42, 0.56, 1.0],
                               colors: [
                                 CareStationPalette.crispWhite.withValues(
                                   alpha: 0.86,
@@ -539,6 +542,7 @@ class _QuickHelpActionCard extends StatefulWidget {
 
 class _QuickHelpActionCardState extends State<_QuickHelpActionCard> {
   bool _pressed = false;
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
@@ -548,85 +552,145 @@ class _QuickHelpActionCardState extends State<_QuickHelpActionCard> {
     return Semantics(
       button: true,
       label: '${widget.title}. ${widget.subtitle}',
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: (_pressed && !reduceMotion) ? 0.985 : 1.0,
-          duration: const Duration(milliseconds: 110),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 74),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-            decoration: BoxDecoration(
-              color: widget.bgColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: widget.borderColor, width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color:
-                      (isPrimary
-                              ? CareStationPalette.primary
-                              : CareStationPalette.navy)
-                          .withValues(alpha: isPrimary ? 0.22 : 0.04),
-                  blurRadius: isPrimary ? 16 : 10,
-                  offset: const Offset(0, 4),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _pressed = true),
+          onTapUp: (_) => setState(() => _pressed = false),
+          onTapCancel: () => setState(() => _pressed = false),
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: (_pressed && !reduceMotion) ? 0.985 : 1.0,
+            duration: const Duration(milliseconds: 110),
+            child: AnimatedContainer(
+              duration: Duration(milliseconds: reduceMotion ? 0 : 180),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(
+                0,
+                (_hovered && !reduceMotion) ? -2.5 : 0,
+                0,
+              ),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: 0.72),
+                    const Color(0xFFEDE8FF).withValues(alpha: 0.45),
+                    Colors.white.withValues(alpha: 0.58),
+                  ],
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: isPrimary
-                        ? Colors.white.withValues(alpha: 0.20)
-                        : CareStationPalette.crispWhite,
-                    borderRadius: BorderRadius.circular(13),
-                    border: isPrimary
-                        ? null
-                        : Border.all(color: CareStationPalette.hairline),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    widget.icon,
-                    size: 22,
-                    color: isPrimary ? Colors.white : widget.fgColor,
-                  ),
+                border: Border.all(
+                  color: _hovered
+                      ? CareStationPalette.primary.withValues(alpha: 0.45)
+                      : const Color(0xFFDCD3F8),
+                  width: 1.15,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          color: widget.fgColor,
-                          fontFamilyFallback: CareStationPalette.fontFallback,
+                boxShadow: [
+                  BoxShadow(
+                    color:
+                        (isPrimary
+                                ? CareStationPalette.primary
+                                : CareStationPalette.navy)
+                            .withValues(
+                              alpha: _hovered
+                                  ? (isPrimary ? 0.24 : 0.09)
+                                  : (isPrimary ? 0.16 : 0.04),
+                            ),
+                    blurRadius: _hovered ? 18 : 12,
+                    offset: Offset(0, _hovered ? 6 : 3),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isPrimary
+                          ? CareStationPalette.primary
+                          : Colors.white.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: isPrimary
+                                ? Colors.white.withValues(alpha: 0.20)
+                                : CareStationPalette.softLavender,
+                            borderRadius: BorderRadius.circular(11),
+                            border: isPrimary
+                                ? null
+                                : Border.all(
+                                    color: CareStationPalette.lavenderBorder,
+                                  ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            widget.icon,
+                            size: 18,
+                            color: isPrimary
+                                ? Colors.white
+                                : CareStationPalette.primary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.subtitle,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.title,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isPrimary
+                                      ? Colors.white
+                                      : CareStationPalette.navy,
+                                  fontFamilyFallback:
+                                      CareStationPalette.fontFallback,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                widget.subtitle,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: isPrimary
+                                      ? Colors.white.withValues(alpha: 0.88)
+                                      : CareStationPalette.mutedText,
+                                  fontFamilyFallback:
+                                      CareStationPalette.fontFallback,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          LucideIcons.arrowRight,
+                          size: 16,
                           color: isPrimary
-                              ? Colors.white.withValues(alpha: 0.88)
-                              : CareStationPalette.mutedText,
-                          fontFamilyFallback: CareStationPalette.fontFallback,
+                              ? Colors.white
+                              : CareStationPalette.primary,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                Icon(LucideIcons.arrowRight, size: 18, color: widget.fgColor),
-              ],
+              ),
             ),
           ),
         ),

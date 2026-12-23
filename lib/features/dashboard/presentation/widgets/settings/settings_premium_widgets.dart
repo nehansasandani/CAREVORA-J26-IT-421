@@ -364,14 +364,15 @@ class SettingsHeroBanner extends StatelessWidget {
               }
 
               return ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 230),
+                constraints: const BoxConstraints(minHeight: 225),
                 child: Stack(
                   children: [
                     Positioned.fill(
                       child: Image.asset(
                         SettingsEditorialPalette.heroAsset,
                         fit: BoxFit.cover,
-                        alignment: const Alignment(0.35, -0.10),
+                        alignment: const Alignment(0.5, 0.08),
+                        filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => const ColoredBox(
                           color: SettingsEditorialPalette.softLavender,
                         ),
@@ -384,7 +385,7 @@ class SettingsHeroBanner extends StatelessWidget {
                             gradient: LinearGradient(
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
-                              stops: const [0.0, 0.34, 0.48, 0.62, 1.0],
+                              stops: const [0.0, 0.26, 0.38, 0.48, 1.0],
                               colors: [
                                 SettingsEditorialPalette.crispWhite.withValues(
                                   alpha: 0.90,
