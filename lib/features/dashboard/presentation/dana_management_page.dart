@@ -1,24 +1,19 @@
 import 'dart:convert';
-import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/services/url_launcher_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/application/auth_controller.dart';
 
-enum _DanaMealType {
-  breakfast,
-  lunch,
-  eveningTea,
-  dinner,
-  supplies,
-}
+enum _DanaMealType { breakfast, lunch, eveningTea, dinner, supplies }
 
 class _DanaItem {
   final String name;
@@ -26,17 +21,15 @@ class _DanaItem {
 
   const _DanaItem({required this.name, this.checked = false});
 
-  _DanaItem copyWith({String? name, bool? checked}) => _DanaItem(
-        name: name ?? this.name,
-        checked: checked ?? this.checked,
-      );
+  _DanaItem copyWith({String? name, bool? checked}) =>
+      _DanaItem(name: name ?? this.name, checked: checked ?? this.checked);
 
   Map<String, dynamic> toJson() => {'name': name, 'checked': checked};
 
   factory _DanaItem.fromJson(Map<String, dynamic> json) => _DanaItem(
-        name: (json['name'] ?? '').toString(),
-        checked: json['checked'] == true,
-      );
+    name: (json['name'] ?? '').toString(),
+    checked: json['checked'] == true,
+  );
 }
 
 class _DanaBooking {
@@ -99,24 +92,24 @@ class _DanaBooking {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'donorName': donorName,
-        'phone': phone,
-        'occasionOrGroup': occasionOrGroup,
-        'dateIso':
-            '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-        'mealType': mealType.name,
-        'residentCount': residentCount,
-        'items': items.map((e) => e.toJson()).toList(),
-        'dietaryNote': dietaryNote,
-        'reminderSent': reminderSent,
-        'reminderCallTime': reminderCallTime,
-        'isCompleted': isCompleted,
-      };
+    'id': id,
+    'donorName': donorName,
+    'phone': phone,
+    'occasionOrGroup': occasionOrGroup,
+    'dateIso':
+        '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+    'mealType': mealType.name,
+    'residentCount': residentCount,
+    'items': items.map((e) => e.toJson()).toList(),
+    'dietaryNote': dietaryNote,
+    'reminderSent': reminderSent,
+    'reminderCallTime': reminderCallTime,
+    'isCompleted': isCompleted,
+  };
 
   factory _DanaBooking.fromJson(Map<String, dynamic> json) {
-    final parsedDate = DateTime.tryParse((json['dateIso'] ?? '').toString()) ??
-        DateTime.now();
+    final parsedDate =
+        DateTime.tryParse((json['dateIso'] ?? '').toString()) ?? DateTime.now();
     final mealStr = (json['mealType'] ?? 'lunch').toString();
     final meal = _DanaMealType.values.firstWhere(
       (m) => m.name == mealStr,
@@ -250,7 +243,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
             _bookings = [];
             _defaultResidentCount = savedOverride ?? 10;
             _isDbSynced = false;
-            _syncError = 'Sign in with a live account to sync meal & donation bookings.';
+            _syncError =
+                'Sign in with a live account to sync meal & donation bookings.';
             _isLoading = false;
           });
         }
@@ -269,13 +263,18 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         final facilityCount =
             (data?['facilityResidentCount'] as num?)?.toInt() ?? 0;
 
-        final loaded = rawBookings
-            .map((e) => _DanaBooking.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList()
-          ..sort((a, b) => a.date.compareTo(b.date));
+        final loaded =
+            rawBookings
+                .map(
+                  (e) => _DanaBooking.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+              ..sort((a, b) => a.date.compareTo(b.date));
 
-        final effectiveHeadcount = savedOverride ??
-            (facilityCount > 0 ? facilityCount : 10);
+        final effectiveHeadcount =
+            savedOverride ?? (facilityCount > 0 ? facilityCount : 10);
 
         if (mounted) {
           setState(() {
@@ -294,8 +293,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
       if (mounted) {
         setState(() {
           _isDbSynced = false;
-          _syncError =
-              'Could not load meal & donation bookings from server. Please restart backend and tap Refresh.';
+          _syncError = 'Could not load meal & donation bookings from server. Please restart backend and tap Refresh.';
           _isLoading = false;
         });
       }
@@ -309,7 +307,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     } catch (_) {}
   }
 
-  Future<_DanaBooking?> _syncUpdateBookingToBackend(_DanaBooking updated) async {
+  Future<_DanaBooking?> _syncUpdateBookingToBackend(
+    _DanaBooking updated,
+  ) async {
     final token = await _resolveAuthToken();
     if (token == null || token.isEmpty) return null;
     try {
@@ -369,8 +369,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     final token = await _resolveAuthToken();
     if (token == null || token.isEmpty) return false;
     try {
-      final uri =
-          Uri.parse('${AppConfig.backendBaseUrl}/api/dana-bookings/$id');
+      final uri = Uri.parse(
+        '${AppConfig.backendBaseUrl}/api/dana-bookings/$id',
+      );
       final res = await http
           .delete(uri, headers: {'Authorization': 'Bearer $token'})
           .timeout(const Duration(seconds: 10));
@@ -499,7 +500,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         return false;
       }
       if (q.isNotEmpty) {
-        final matchDonor = b.donorName.toLowerCase().contains(q) ||
+        final matchDonor =
+            b.donorName.toLowerCase().contains(q) ||
             b.phone.toLowerCase().contains(q) ||
             b.occasionOrGroup.toLowerCase().contains(q) ||
             b.items.any((it) => it.name.toLowerCase().contains(q));
@@ -511,7 +513,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
 
   Future<void> _toggleReminderSent(_DanaBooking booking, bool isSi) async {
     final now = TimeOfDay.now();
-    final period = now.hour < 12 ? (isSi ? 'පෙ.ව.' : 'AM') : (isSi ? 'ප.ව.' : 'PM');
+    final period = now.hour < 12
+        ? (isSi ? 'පෙ.ව.' : 'AM')
+        : (isSi ? 'ප.ව.' : 'PM');
     final h = now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod;
     final m = now.minute.toString().padLeft(2, '0');
     final stamp = '$period $h:$m';
@@ -523,8 +527,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     );
 
     setState(() {
-      _bookings =
-          _bookings.map((b) => b.id == booking.id ? updated : b).toList();
+      _bookings = _bookings
+          .map((b) => b.id == booking.id ? updated : b)
+          .toList();
     });
     await _syncUpdateBookingToBackend(updated);
   }
@@ -532,20 +537,23 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
   Future<void> _toggleCompleted(_DanaBooking booking) async {
     final updated = booking.copyWith(isCompleted: !booking.isCompleted);
     setState(() {
-      _bookings =
-          _bookings.map((b) => b.id == booking.id ? updated : b).toList();
+      _bookings = _bookings
+          .map((b) => b.id == booking.id ? updated : b)
+          .toList();
     });
     await _syncUpdateBookingToBackend(updated);
   }
 
   Future<void> _toggleBookingItem(_DanaBooking booking, int itemIndex) async {
     final nextItems = List<_DanaItem>.from(booking.items);
-    nextItems[itemIndex] =
-        nextItems[itemIndex].copyWith(checked: !nextItems[itemIndex].checked);
+    nextItems[itemIndex] = nextItems[itemIndex].copyWith(
+      checked: !nextItems[itemIndex].checked,
+    );
     final updated = booking.copyWith(items: nextItems);
     setState(() {
-      _bookings =
-          _bookings.map((b) => b.id == booking.id ? updated : b).toList();
+      _bookings = _bookings
+          .map((b) => b.id == booking.id ? updated : b)
+          .toList();
     });
     await _syncUpdateBookingToBackend(updated);
   }
@@ -590,9 +598,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF0F766E),
-          content: Text(
-            isSi ? 'දාන සටහන මකා දැමුවා ✓' : 'Booking deleted ✓',
-          ),
+          content: Text(isSi ? 'දාන සටහන මකා දැමුවා ✓' : 'Booking deleted ✓'),
         ),
       );
     } else {
@@ -613,7 +619,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     final itemsText = b.items.map((e) => '• ${e.name}').join('\n');
     final waMessage = isSi
         ? 'ආයුබෝවන් ${b.donorName},\n${_formatDateLabel(b.date, true)} (${_mealLabel(b.mealType, true)} - ${_mealTimeHint(b.mealType, true)}) අපගේ වැඩිහිටි නිවාසයේ වැඩිහිටියන් ${b.residentCount} දෙනෙකු වෙනුවෙන් ඔබ භාරගත් දානය පිළිබඳව මතක් කිරීමකි.\n\nභාරගත් දේවල්:\n$itemsText\n\nවිශේෂ සටහන: ${b.dietaryNote.isEmpty ? "සාමාන්‍ය පරිදි" : b.dietaryNote}\nස්තූතියි!'
-        : 'Hello ${b.donorName}, gentle 2-day reminder for your ${ _mealLabel(b.mealType, false) } booking on ${_formatDateLabel(b.date, false)} for ${b.residentCount} elders.\nItems:\n$itemsText';
+        : 'Hello ${b.donorName}, gentle 2-day reminder for your ${_mealLabel(b.mealType, false)} booking on ${_formatDateLabel(b.date, false)} for ${b.residentCount} elders.\nItems:\n$itemsText';
 
     showDialog(
       context: context,
@@ -795,23 +801,16 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
             },
             icon: const Icon(LucideIcons.checkCircle2, size: 17),
             label: Text(
-              isSi
-                  ? 'මතක් කිරීම සම්පූර්ණයි ✓'
-                  : 'Mark Reminder Confirmed ✓',
+              isSi ? 'මතක් කිරීම සම්පූර්ණයි ✓' : 'Mark Reminder Confirmed ✓',
             ),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
           ),
         ],
       ),
     );
   }
 
-  void _openBookingFormPage({
-    required bool isSinhala,
-    _DanaBooking? existing,
-  }) {
+  void _openBookingFormPage({required bool isSinhala, _DanaBooking? existing}) {
     _donorCtrl.text = existing?.donorName ?? '';
     _phoneCtrl.text = existing?.phone ?? '';
     _occasionCtrl.text = existing?.occasionOrGroup ?? '';
@@ -936,8 +935,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
 
     setState(() {
       if (existing != null) {
-        _bookings =
-            _bookings.map((b) => b.id == existing.id ? saved : b).toList();
+        _bookings = _bookings
+            .map((b) => b.id == existing.id ? saved : b)
+            .toList();
       } else {
         _bookings = [..._bookings, saved];
       }
@@ -954,11 +954,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         content: Text(
           existing != null
               ? (isSinhala
-                  ? 'දාන සටහන database එකේ සාර්ථකව යාවත්කාලීන කළා ✓'
-                  : 'Booking updated in database ✓')
+                    ? 'දාන සටහන database එකේ සාර්ථකව යාවත්කාලීන කළා ✓'
+                    : 'Booking updated in database ✓')
               : (isSinhala
-                  ? 'නව දානය database එකේ සාර්ථකව සුරකින ලදී ✓'
-                  : 'New booking saved to database ✓'),
+                    ? 'නව දානය database එකේ සාර්ථකව සුරකින ලදී ✓'
+                    : 'New booking saved to database ✓'),
         ),
       ),
     );
@@ -975,39 +975,39 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
 
     final quickItems = _formMeal == _DanaMealType.supplies
         ? (isSinhala
-            ? const [
-                'වියළි ආහාර (සහල්, පරිප්පු, සීනි)',
-                'කිරිපිටි සහ තේ කොළ පැකට්',
-                'වැඩිහිටි ඩයපර් හා සනීපාරක්ෂක ද්‍රව්‍ය',
-                'ඖෂධ සහ ප්‍රථමාධාර ද්‍රව්‍ය',
-                'ඇඳ ඇතිරිලි, තුවා සහ ඇඳුම්',
-                'සබන්, දත් බෙහෙත් සහ පිරිසිදුකාරක',
-              ]
-            : const [
-                'Dry Rations (Rice, Dhal & Sugar)',
-                'Milk Powder & Tea Packets',
-                'Adult Diapers & Hygiene Kit',
-                'Medicines & First Aid',
-                'Bed Sheets, Towels & Clothes',
-                'Soap, Toothpaste & Toiletries',
-              ])
+              ? const [
+                  'වියළි ආහාර (සහල්, පරිප්පු, සීනි)',
+                  'කිරිපිටි සහ තේ කොළ පැකට්',
+                  'වැඩිහිටි ඩයපර් හා සනීපාරක්ෂක ද්‍රව්‍ය',
+                  'ඖෂධ සහ ප්‍රථමාධාර ද්‍රව්‍ය',
+                  'ඇඳ ඇතිරිලි, තුවා සහ ඇඳුම්',
+                  'සබන්, දත් බෙහෙත් සහ පිරිසිදුකාරක',
+                ]
+              : const [
+                  'Dry Rations (Rice, Dhal & Sugar)',
+                  'Milk Powder & Tea Packets',
+                  'Adult Diapers & Hygiene Kit',
+                  'Medicines & First Aid',
+                  'Bed Sheets, Towels & Clothes',
+                  'Soap, Toothpaste & Toiletries',
+                ])
         : (isSinhala
-            ? const [
-                'සුදු/රතු බත් සහ ව්‍යංජන',
-                'පරිප්පු, මාළු හා මැල්ලුම්',
-                'කිරිබත් සහ ලුණු මිරිස්',
-                'කිරි තේ සහ බිස්කට්',
-                'පලතුරු සහ යෝගට්',
-                'වියළි ආහාර මලු',
-              ]
-            : const [
-                'Rice & Curries',
-                'Dhal, Fish & Mallum',
-                'Milk Rice & Lunu Miris',
-                'Milk Tea & Biscuits',
-                'Fresh Fruits & Yogurt',
-                'Dry Rations Pack',
-              ]);
+              ? const [
+                  'සුදු/රතු බත් සහ ව්‍යංජන',
+                  'පරිප්පු, මාළු හා මැල්ලුම්',
+                  'කිරිබත් සහ ලුණු මිරිස්',
+                  'කිරි තේ සහ බිස්කට්',
+                  'පලතුරු සහ යෝගට්',
+                  'වියළි ආහාර මලු',
+                ]
+              : const [
+                  'Rice & Curries',
+                  'Dhal, Fish & Mallum',
+                  'Milk Rice & Lunu Miris',
+                  'Milk Tea & Biscuits',
+                  'Fresh Fruits & Yogurt',
+                  'Dry Rations Pack',
+                ]);
 
     final quickDietary = isSinhala
         ? const [
@@ -1015,11 +1015,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
             'ලුණු අඩු ආහාර',
             'මෘදු / දිරවීමට පහසු',
           ]
-        : const [
-            'Sugar-free (Diabetic)',
-            'Low-salt',
-            'Soft & easy-to-digest',
-          ];
+        : const ['Sugar-free (Diabetic)', 'Low-salt', 'Soft & easy-to-digest'];
 
     InputDecoration cleanInput({
       required String label,
@@ -1033,7 +1029,10 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         prefixIcon: Icon(icon, size: 17, color: const Color(0xFF4F46E5)),
         filled: true,
         fillColor: const Color(0xFFFAF9FF),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
           borderSide: const BorderSide(color: Color(0xFFE5DEFF)),
@@ -1200,8 +1199,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                               ),
                               builder: (ctx, child) => Theme(
                                 data: Theme.of(ctx).copyWith(
-                                  colorScheme:
-                                      Theme.of(ctx).colorScheme.copyWith(
+                                  colorScheme: Theme.of(ctx).colorScheme
+                                      .copyWith(
                                         primary: const Color(0xFF4F46E5),
                                         onPrimary: Colors.white,
                                       ),
@@ -1262,8 +1261,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                                 isSinhala,
                                               )
                                             : (isSinhala
-                                                ? 'දිනය තෝරන්න'
-                                                : 'Select date'),
+                                                  ? 'දිනය තෝරන්න'
+                                                  : 'Select date'),
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: _formDate != null
@@ -1329,8 +1328,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                 children: [
                                   InkWell(
                                     onTap: _formHeadcount > 1
-                                        ? () =>
-                                            setState(() => _formHeadcount--)
+                                        ? () => setState(() => _formHeadcount--)
                                         : null,
                                     borderRadius: BorderRadius.circular(99),
                                     child: Container(
@@ -1401,11 +1399,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           child: Text(
                             remindDate != null
                                 ? (isSinhala
-                                    ? 'දින 2 ඇමතුම් මතක් කිරීම: ${_formatDateLabel(remindDate, true)}'
-                                    : 'Auto 2-day call reminder on: ${_formatDateLabel(remindDate, false)}')
+                                      ? 'දින 2 ඇමතුම් මතක් කිරීම: ${_formatDateLabel(remindDate, true)}'
+                                      : 'Auto 2-day call reminder on: ${_formatDateLabel(remindDate, false)}')
                                 : (isSinhala
-                                    ? 'දින 2 ඇමතුම් මතක් කිරීම සැකසීමට දිනය තෝරන්න'
-                                    : 'Select a booking date to schedule the 2-day call reminder'),
+                                      ? 'දින 2 ඇමතුම් මතක් කිරීම සැකසීමට දිනය තෝරන්න'
+                                      : 'Select a booking date to schedule the 2-day call reminder'),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -1432,9 +1430,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                     spacing: 6,
                     runSpacing: 6,
                     children: quickDietary.map((tip) {
-                      final active = _dietaryCtrl.text
-                          .toLowerCase()
-                          .contains(tip.toLowerCase());
+                      final active = _dietaryCtrl.text.toLowerCase().contains(
+                        tip.toLowerCase(),
+                      );
                       return Material(
                         color: Colors.transparent,
                         child: InkWell(
@@ -2001,8 +1999,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                     color: Colors.white.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(99),
                                     border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.24),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.24,
+                                      ),
                                     ),
                                   ),
                                   child: Row(
@@ -2054,11 +2053,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                       Text(
                                         existing != null
                                             ? (isSinhala
-                                                ? 'සංස්කරණ ප්‍රකාරය'
-                                                : 'Edit Mode')
+                                                  ? 'සංස්කරණ ප්‍රකාරය'
+                                                  : 'Edit Mode')
                                             : (isSinhala
-                                                ? 'නව වෙන්කිරීමක්'
-                                                : 'New Entry'),
+                                                  ? 'නව වෙන්කිරීමක්'
+                                                  : 'New Entry'),
                                         style: const TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
@@ -2089,8 +2088,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                     ),
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.30),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.30,
+                                      ),
                                     ),
                                   ),
                                   child: Icon(
@@ -2110,11 +2110,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                       Text(
                                         existing != null
                                             ? (isSinhala
-                                                ? 'දාන සටහන සංස්කරණය කරන්න'
-                                                : 'Edit Meal / Donation Booking')
+                                                  ? 'දාන සටහන සංස්කරණය කරන්න'
+                                                  : 'Edit Meal / Donation Booking')
                                             : (isSinhala
-                                                ? 'නව දානයක් සටහන් කරන්න'
-                                                : 'Add Meal / Donation Booking'),
+                                                  ? 'නව දානයක් සටහන් කරන්න'
+                                                  : 'Add Meal / Donation Booking'),
                                         style: const TextStyle(
                                           fontSize: 21,
                                           fontWeight: FontWeight.w900,
@@ -2129,8 +2129,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                             : 'Fill 2 quick sections and save directly to the database.',
                                         style: TextStyle(
                                           fontSize: 13,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.88),
+                                          color: Colors.white.withValues(
+                                            alpha: 0.88,
+                                          ),
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
@@ -2266,7 +2267,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                       _buildMiniSummaryBadge(
                         _formMeal != null
                             ? '${_mealEmoji(_formMeal!)} ${_mealLabel(_formMeal!, isSinhala)}'
-                            : (isSinhala ? '🍽️ වේල තෝරන්න' : '🍽️ Select slot'),
+                            : (isSinhala
+                                  ? '🍽️ වේල තෝරන්න'
+                                  : '🍽️ Select slot'),
                         _formMeal != null
                             ? _mealColor(_formMeal!)
                             : AppColors.muted,
@@ -2325,12 +2328,12 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           _isSaving == true
                               ? (isSinhala ? 'සුරකිමින්...' : 'Saving...')
                               : (existing != null
-                                  ? (isSinhala
-                                      ? 'වෙනස්කම් සුරකින්න'
-                                      : 'Save Changes')
-                                  : (isSinhala
-                                      ? 'දානය සුරකින්න'
-                                      : 'Save Booking')),
+                                    ? (isSinhala
+                                          ? 'වෙනස්කම් සුරකින්න'
+                                          : 'Save Changes')
+                                    : (isSinhala
+                                          ? 'දානය සුරකින්න'
+                                          : 'Save Booking')),
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
@@ -2365,8 +2368,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     final authState = ref.watch(authProvider).state;
     final homeName =
         (authState.elderHomeName != null && authState.elderHomeName!.isNotEmpty)
-            ? authState.elderHomeName!
-            : (isSinhala ? 'වැඩිහිටි නිවාසය' : 'Serene Valley Senior Living');
+        ? authState.elderHomeName!
+        : (isSinhala ? 'වැඩිහිටි නිවාසය' : 'Serene Valley Senior Living');
 
     final dueSoonList = _bookings.where(_needsTwoDayReminder).toList();
     final upcomingCount = _bookings.where((b) => !b.isCompleted).length;
@@ -2378,9 +2381,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
       body: Stack(
         children: [
           const Positioned.fill(
-            child: IgnorePointer(
-              child: _DanaLotusAuroraBackdrop(),
-            ),
+            child: IgnorePointer(child: _DanaLotusAuroraBackdrop()),
           ),
           _isLoading
               ? const Center(child: CircularProgressIndicator())
@@ -2398,106 +2399,113 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                            _buildHeroHeader(homeName, isSinhala),
-                            if (_syncError != null) ...[
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 11,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF2F2),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: const Color(0xFFFECACA),
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(
-                                      LucideIcons.cloudOff,
-                                      size: 17,
-                                      color: Color(0xFFDC2626),
+                                _buildHeroHeader(homeName, isSinhala),
+                                if (_syncError != null) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 11,
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        isSinhala
-                                            ? 'Server එකෙන් දාන දත්ත ලබාගැනීමට නොහැකි විය. Backend එක restart කර Refresh ඔබන්න.'
-                                            : _syncError!,
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF991B1B),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: const Color(0xFFFECACA),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          LucideIcons.cloudOff,
+                                          size: 17,
+                                          color: Color(0xFFDC2626),
                                         ),
-                                      ),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: _loadDanaBookings,
-                                      icon: const Icon(
-                                        LucideIcons.refreshCw,
-                                        size: 14,
-                                      ),
-                                      label: Text(
-                                        isSinhala ? 'නැවත' : 'Retry',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 18),
-                            _buildKpiRow(
-                              dueSoonCount: dueSoonList.length,
-                              upcomingCount: upcomingCount,
-                              completedCount: completedCount,
-                              isSinhala: isSinhala,
-                            ),
-                            if (dueSoonList.isNotEmpty) ...[
-                              const SizedBox(height: 18),
-                              _buildTwoDayAlertSpotlight(dueSoonList, isSinhala),
-                            ],
-                            const SizedBox(height: 20),
-                            _buildFilterToolbar(
-                              dueSoonCount: dueSoonList.length,
-                              upcomingCount: upcomingCount,
-                              completedCount: completedCount,
-                              isSinhala: isSinhala,
-                            ),
-                            const SizedBox(height: 18),
-                            if (filtered.isEmpty)
-                              _buildEmptyState(isSinhala)
-                            else
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final cols =
-                                      constraints.maxWidth >= 980 ? 2 : 1;
-                                  final spacing = 16.0;
-                                  final cardW = (constraints.maxWidth -
-                                          (cols - 1) * spacing) /
-                                      cols;
-                                  return Wrap(
-                                    spacing: spacing,
-                                    runSpacing: spacing,
-                                    children: filtered
-                                        .map(
-                                          (b) => SizedBox(
-                                            width: cardW,
-                                            child:
-                                                _buildBookingCard(b, isSinhala),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            isSinhala
+                                                ? 'Server එකෙන් දාන දත්ත ලබාගැනීමට නොහැකි විය. Backend එක restart කර Refresh ඔබන්න.'
+                                                : _syncError!,
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF991B1B),
+                                            ),
                                           ),
-                                        )
-                                        .toList(),
-                                  );
-                                },
-                              ),
-                            const SizedBox(height: 28),
-                          ],
-                        ),
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: _loadDanaBookings,
+                                          icon: const Icon(
+                                            LucideIcons.refreshCw,
+                                            size: 14,
+                                          ),
+                                          label: Text(
+                                            isSinhala ? 'නැවත' : 'Retry',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 18),
+                                _buildKpiRow(
+                                  dueSoonCount: dueSoonList.length,
+                                  upcomingCount: upcomingCount,
+                                  completedCount: completedCount,
+                                  isSinhala: isSinhala,
+                                ),
+                                if (dueSoonList.isNotEmpty) ...[
+                                  const SizedBox(height: 18),
+                                  _buildTwoDayAlertSpotlight(
+                                    dueSoonList,
+                                    isSinhala,
+                                  ),
+                                ],
+                                const SizedBox(height: 20),
+                                _buildFilterToolbar(
+                                  dueSoonCount: dueSoonList.length,
+                                  upcomingCount: upcomingCount,
+                                  completedCount: completedCount,
+                                  isSinhala: isSinhala,
+                                ),
+                                const SizedBox(height: 18),
+                                if (filtered.isEmpty)
+                                  _buildEmptyState(isSinhala)
+                                else
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final cols = constraints.maxWidth >= 980
+                                          ? 2
+                                          : 1;
+                                      final spacing = 16.0;
+                                      final cardW =
+                                          (constraints.maxWidth -
+                                              (cols - 1) * spacing) /
+                                          cols;
+                                      return Wrap(
+                                        spacing: spacing,
+                                        runSpacing: spacing,
+                                        children: filtered
+                                            .map(
+                                              (b) => SizedBox(
+                                                width: cardW,
+                                                child: _buildBookingCard(
+                                                  b,
+                                                  isSinhala,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                      );
+                                    },
+                                  ),
+                                const SizedBox(height: 28),
+                              ],
+                            ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
         ],
       ),
     );
@@ -2542,310 +2550,265 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
 
   Widget _buildHeroHeader(String homeName, bool isSinhala) {
     final synced = _isDbSynced == true;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF312E81),
-                    Color(0xFF6D28D9),
-                    Color(0xFF0D9488),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-            ),
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+      duration: Duration(milliseconds: reduceMotion ? 0 : 380),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 12.0),
+            child: child,
           ),
-          Positioned(
-            right: -40,
-            top: -55,
-            child: IgnorePointer(
-              child: Container(
-                width: 220,
-                height: 220,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF5EEAD4).withValues(alpha: 0.22),
-                      Colors.transparent,
-                    ],
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 235),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.05),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(19),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.72,
+                    heightFactor: 1.0,
+                    child: Image.asset(
+                      'assets/images/dana_welcome_banner.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.35, 0.05),
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            left: 160,
-            bottom: -80,
-            child: IgnorePointer(
-              child: Container(
-                width: 210,
-                height: 210,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFA78BFA).withValues(alpha: 0.20),
-                      Colors.transparent,
-                    ],
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.28, 0.42, 0.54, 1.0],
+                      colors: [
+                        const Color(0xFFF6F2FF),
+                        const Color(0xFFFAF8FF),
+                        Colors.white.withValues(alpha: 0.65),
+                        Colors.transparent,
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isCompact = constraints.maxWidth < 760;
-
-                final leftContent = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Eyebrow pills matching Analytics Dashboard & Weekly Cognitive Wellness
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.24),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                LucideIcons.utensilsCrossed,
-                                size: 12,
-                                color: Color(0xFF5EEAD4),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isSinhala
-                                    ? 'දාන සහ පරිත්‍යාග • $homeName'
-                                    : 'MEALS & DONATIONS • $homeName',
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  letterSpacing: 0.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6.5,
-                                height: 6.5,
-                                decoration: BoxDecoration(
-                                  color: synced
-                                      ? const Color(0xFF6EE7B7)
-                                      : const Color(0xFFFCD34D),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                synced
-                                    ? (isSinhala
-                                        ? 'සජීවී දත්ත සුරක්ෂිතයි'
-                                        : 'Live DB Synced')
-                                    : (isSinhala ? 'සම්බන්ධ නැත' : 'Offline'),
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.white.withValues(alpha: 0.24),
-                                Colors.white.withValues(alpha: 0.10),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.30),
-                            ),
-                          ),
-                          child: const Icon(
-                            LucideIcons.heartHandshake,
-                            size: 24,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isSinhala
-                                    ? 'දාන සහ පරිත්‍යාග කළමනාකරණය'
-                                    : 'Meals & Donations Manager',
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                isSinhala
-                                    ? 'වෙන්කරගත් දාන, වැඩිහිටි ගණන, භාරගත් ද්‍රව්‍ය සහ දින 2 ඇමතුම් මතක් කිරීම් පහසුවෙන් කළමනාකරණය කරන්න.'
-                                    : 'Track meal sponsorships, elder headcount, committed items & 2-day call reminders.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-
-                final rightActions = Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () =>
-                          _openBookingFormPage(isSinhala: isSinhala),
-                      icon: const Icon(LucideIcons.plus, size: 16),
-                      label: Text(
-                        isSinhala ? 'නව දානයක්' : 'Add Booking',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF312E81),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
-                    ),
-                    Material(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(13),
-                      child: InkWell(
-                        onTap: _loadDanaBookings,
-                        borderRadius: BorderRadius.circular(13),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10.5,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(13),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.28),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                LucideIcons.refreshCw,
-                                size: 15,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isSinhala ? 'නැවුම්' : 'Refresh',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-
-                if (isCompact) {
-                  return Column(
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 26,
+                  vertical: 22,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      leftContent,
-                      const SizedBox(height: 14),
-                      rightActions,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFE4DCF9),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.utensilsCrossed,
+                                  size: 12,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  isSinhala
+                                      ? 'CAREVORA • ප්‍රජා සත්කාර • $homeName'
+                                      : 'CAREVORA • COMMUNITY CARE • $homeName',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: synced
+                                  ? const Color(0xFFECFDF5)
+                                  : const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: synced
+                                    ? const Color(0xFFA7F3D0)
+                                    : const Color(0xFFFDE68A),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6.5,
+                                  height: 6.5,
+                                  decoration: BoxDecoration(
+                                    color: synced
+                                        ? const Color(0xFF059669)
+                                        : const Color(0xFFD97706),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  synced
+                                      ? (isSinhala
+                                            ? 'සජීවී දත්ත සුරක්ෂිතයි'
+                                            : 'Live DB Synced')
+                                      : (isSinhala ? 'සම්බන්ධ නැත' : 'Offline'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: synced
+                                        ? const Color(0xFF047857)
+                                        : const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isSinhala
+                            ? 'ආදරයෙන් පිරිනමන දාන සහ පරිත්‍යාග'
+                            : 'Meals Made with Love',
+                        style: const TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                          letterSpacing: -0.4,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        isSinhala
+                            ? 'වෙන්කරගත් දාන, වැඩිහිටි ගණන, භාරගත් ද්‍රව්‍ය සහ දින 2 ඇමතුම් මතක් කිරීම් පහසුවෙන් කළමනාකරණය කරන්න.'
+                            : 'Coordinate generous meal contributions, care-home dining schedules and community donations with ease.',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: AppColors.body,
+                          fontWeight: FontWeight.w500,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: () =>
+                                _openBookingFormPage(isSinhala: isSinhala),
+                            icon: const Icon(LucideIcons.plus, size: 16),
+                            label: Text(
+                              isSinhala
+                                  ? 'නව දානයක් එක් කරන්න'
+                                  : 'Schedule a Meal',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _loadDanaBookings,
+                            icon: const Icon(LucideIcons.refreshCw, size: 15),
+                            label: Text(
+                              isSinhala ? 'නැවුම්' : 'Refresh',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              backgroundColor: AppColors.lavenderBg.withValues(
+                                alpha: 0.92,
+                              ),
+                              side: const BorderSide(color: Color(0xFFE4DCF9)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
-                  );
-                }
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(child: leftContent),
-                    const SizedBox(width: 16),
-                    rightActions,
-                  ],
-                );
-              },
-            ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -2918,16 +2881,17 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                 child: InkWell(
                   onTap: i == 0
                       ? () =>
-                          setState(() => _activeTab = _DanaFilterTab.dueSoon)
+                            setState(() => _activeTab = _DanaFilterTab.dueSoon)
                       : (i == 1
-                          ? () => setState(
-                              () => _activeTab = _DanaFilterTab.upcoming,
-                            )
-                          : (i == 3
-                              ? () => setState(
-                                  () => _activeTab = _DanaFilterTab.completed,
-                                )
-                              : () => _editDefaultHeadcount(isSinhala))),
+                            ? () => setState(
+                                () => _activeTab = _DanaFilterTab.upcoming,
+                              )
+                            : (i == 3
+                                  ? () => setState(
+                                      () =>
+                                          _activeTab = _DanaFilterTab.completed,
+                                    )
+                                  : () => _editDefaultHeadcount(isSinhala))),
                   borderRadius: BorderRadius.circular(18),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
@@ -3260,9 +3224,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         : (itemCount == 1 ? '1 item' : '$itemCount items');
     final eldersText = isSinhala
         ? 'වැඩිහිටියන් ${b.residentCount}'
-        : (b.residentCount == 1
-            ? '1 elder'
-            : '${b.residentCount} elders');
+        : (b.residentCount == 1 ? '1 elder' : '${b.residentCount} elders');
 
     final infoSection = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -3337,11 +3299,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          _mealIcon(b.mealType),
-                          size: 12,
-                          color: mealClr,
-                        ),
+                        Icon(_mealIcon(b.mealType), size: 12, color: mealClr),
                         const SizedBox(width: 4),
                         Text(
                           '${_mealLabel(b.mealType, isSinhala)} • ${_mealTimeHint(b.mealType, isSinhala)}',
@@ -3437,10 +3395,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           icon: const Icon(LucideIcons.phoneCall, size: 14),
           label: Text(
             isSinhala ? 'අමතන්න' : 'Call Now',
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF059669),
@@ -3457,10 +3412,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           icon: const Icon(LucideIcons.checkCircle2, size: 14),
           label: Text(
             isSinhala ? 'තහවුරු කළා' : 'Mark Done',
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-            ),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           style: OutlinedButton.styleFrom(
             foregroundColor: const Color(0xFF4F46E5),
@@ -3503,11 +3455,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              infoSection,
-              const SizedBox(height: 12),
-              actionsSection,
-            ],
+            children: [infoSection, const SizedBox(height: 12), actionsSection],
           );
         },
       ),
@@ -3694,8 +3642,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isWide =
-                  constraints.maxWidth >= (isSinhala ? 1140 : 980);
+              final isWide = constraints.maxWidth >= (isSinhala ? 1140 : 980);
 
               final slotPills = Wrap(
                 spacing: 7,
@@ -3829,11 +3776,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
               }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  searchBox,
-                  const SizedBox(height: 10),
-                  slotPills,
-                ],
+                children: [searchBox, const SizedBox(height: 10), slotPills],
               );
             },
           ),
@@ -3908,22 +3851,22 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     final days = _daysUntil(b);
     final checkedCount = b.items.where((i) => i.checked).length;
     final totalItems = b.items.length;
-    final double verifyRatio =
-        totalItems == 0 ? 0.0 : (checkedCount / totalItems).clamp(0.0, 1.0);
+    final double verifyRatio = totalItems == 0
+        ? 0.0
+        : (checkedCount / totalItems).clamp(0.0, 1.0);
 
     final nameParts = b.donorName
-        .replaceAll(RegExp(r'^(Mr\.?|Mrs\.?|Ms\.?|Dr\.?)\s*', caseSensitive: false), '')
+        .replaceAll(
+          RegExp(r'^(Mr\.?|Mrs\.?|Ms\.?|Dr\.?)\s*', caseSensitive: false),
+          '',
+        )
         .trim()
         .split(RegExp(r'\s+'))
         .where((p) => p.isNotEmpty)
         .toList();
     final initials = nameParts.isEmpty
         ? 'DN'
-        : nameParts
-            .take(2)
-            .map((p) => p[0])
-            .join()
-            .toUpperCase();
+        : nameParts.take(2).map((p) => p[0]).join().toUpperCase();
 
     return Container(
       decoration: BoxDecoration(
@@ -3933,8 +3876,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           color: urgent
               ? const Color(0xFFF87171)
               : (b.isCompleted
-                  ? const Color(0xFF86EFAC)
-                  : const Color(0xFFE5DEFF)),
+                    ? const Color(0xFF86EFAC)
+                    : const Color(0xFFE5DEFF)),
           width: urgent ? 1.6 : 1.2,
         ),
         boxShadow: [
@@ -3958,8 +3901,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                   colors: urgent
                       ? const [Color(0xFFEF4444), Color(0xFFF97316)]
                       : (b.isCompleted
-                          ? const [Color(0xFF059669), Color(0xFF14B8A6)]
-                          : [mealClr, const Color(0xFF4F46E5)]),
+                            ? const [Color(0xFF059669), Color(0xFF14B8A6)]
+                            : [mealClr, const Color(0xFF4F46E5)]),
                 ),
               ),
             ),
@@ -4010,10 +3953,10 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           color: b.isCompleted
                               ? const Color(0xFFDCFCE7)
                               : (urgent
-                                  ? const Color(0xFFFEE2E2)
-                                  : (days <= 5
-                                      ? const Color(0xFFFEF3C7)
-                                      : const Color(0xFFF1F5F9))),
+                                    ? const Color(0xFFFEE2E2)
+                                    : (days <= 5
+                                          ? const Color(0xFFFEF3C7)
+                                          : const Color(0xFFF1F5F9))),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
@@ -4024,8 +3967,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             color: b.isCompleted
                                 ? const Color(0xFF15803D)
                                 : (urgent
-                                    ? const Color(0xFFB91C1C)
-                                    : const Color(0xFF334155)),
+                                      ? const Color(0xFFB91C1C)
+                                      : const Color(0xFF334155)),
                           ),
                         ),
                       ),
@@ -4174,8 +4117,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             decoration: BoxDecoration(
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(99),
-                              border:
-                                  Border.all(color: const Color(0xFFBFDBFE)),
+                              border: Border.all(
+                                color: const Color(0xFFBFDBFE),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -4231,11 +4175,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             Text(
                               b.reminderSent
                                   ? (isSinhala
-                                      ? 'මතක් කළා (${b.reminderCallTime ?? "✓"})'
-                                      : 'Reminded (${b.reminderCallTime ?? "✓"})')
+                                        ? 'මතක් කළා (${b.reminderCallTime ?? "✓"})'
+                                        : 'Reminded (${b.reminderCallTime ?? "✓"})')
                                   : (isSinhala
-                                      ? 'දින 2 මතක් කිරීම බලාපොරොත්තු'
-                                      : 'Awaiting 2-day call'),
+                                        ? 'දින 2 මතක් කිරීම බලාපොරොත්තු'
+                                        : 'Awaiting 2-day call'),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
@@ -4280,8 +4224,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: checkedCount == totalItems &&
-                                        totalItems > 0
+                                color:
+                                    checkedCount == totalItems && totalItems > 0
                                     ? const Color(0xFF0D9488)
                                     : const Color(0xFF4F46E5),
                               ),
@@ -4367,8 +4311,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             decoration: BoxDecoration(
                               color: const Color(0xFFFFFBEB),
                               borderRadius: BorderRadius.circular(10),
-                              border:
-                                  Border.all(color: const Color(0xFFFDE68A)),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -4411,9 +4356,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                   _openCallReminderSheet(b, isSinhala),
                               icon: const Icon(LucideIcons.phoneCall, size: 14),
                               label: Text(
-                                isSinhala
-                                    ? 'Call මතක් කිරීම'
-                                    : 'Call Reminder',
+                                isSinhala ? 'Call මතක් කිරීම' : 'Call Reminder',
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
@@ -4444,8 +4387,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                 b.isCompleted
                                     ? (isSinhala ? 'නැවත විවෘත' : 'Reopen')
                                     : (isSinhala
-                                        ? 'සම්පූර්ණයි'
-                                        : 'Mark Complete'),
+                                          ? 'සම්පූර්ණයි'
+                                          : 'Mark Complete'),
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
@@ -4568,11 +4511,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           Text(
             _bookings.isEmpty
                 ? (isSinhala
-                    ? 'තවම දාන සටහන් කිසිවක් ඇතුළත් කර නොමැත'
-                    : 'No Meals or Donations Recorded Yet')
+                      ? 'තවම දාන සටහන් කිසිවක් ඇතුළත් කර නොමැත'
+                      : 'No Meals or Donations Recorded Yet')
                 : (isSinhala
-                    ? 'මෙම කොටසේ දැනට දාන සටහන් නොමැත'
-                    : 'No bookings match this filter'),
+                      ? 'මෙම කොටසේ දැනට දාන සටහන් නොමැත'
+                      : 'No bookings match this filter'),
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w900,
@@ -4583,11 +4526,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           Text(
             _bookings.isEmpty
                 ? (isSinhala
-                    ? 'වැඩිහිටි නිවාසයේ ඉදිරි දාන, වැඩිහිටි සංඛ්‍යාව සහ දින 2 ඇමතුම් මතක් කිරීම් සුරක්ෂිතව සටහන් කරන්න.'
-                    : 'Record upcoming sponsored meals and supply donations safely in the facility database with automatic 2-day reminders.')
+                      ? 'වැඩිහිටි නිවාසයේ ඉදිරි දාන, වැඩිහිටි සංඛ්‍යාව සහ දින 2 ඇමතුම් මතක් කිරීම් සුරක්ෂිතව සටහන් කරන්න.'
+                      : 'Record upcoming sponsored meals and supply donations safely in the facility database with automatic 2-day reminders.')
                 : (isSinhala
-                    ? 'වෙනත් filter එකක් තෝරන්න හෝ අලුත් දාන සටහනක් එක් කරන්න.'
-                    : 'Try another filter tab or add a new booking.'),
+                      ? 'වෙනත් filter එකක් තෝරන්න හෝ අලුත් දාන සටහනක් එක් කරන්න.'
+                      : 'Try another filter tab or add a new booking.'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 13,
@@ -4617,186 +4560,20 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
   }
 }
 
-/// Serene animated Lotus Petal & Warm Aurora backdrop exclusively for Dana & Alms.
-class _DanaLotusAuroraBackdrop extends StatefulWidget {
+/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
+class _DanaLotusAuroraBackdrop extends StatelessWidget {
   const _DanaLotusAuroraBackdrop();
 
   @override
-  State<_DanaLotusAuroraBackdrop> createState() =>
-      _DanaLotusAuroraBackdropState();
-}
-
-class _DanaLotusAuroraBackdropState extends State<_DanaLotusAuroraBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 26),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _DanaLotusAuroraPainter(_controller.value),
-            size: Size.infinite,
-          );
-        },
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
+        ),
       ),
     );
   }
-}
-
-class _DanaLotusAuroraPainter extends CustomPainter {
-  final double t;
-
-  const _DanaLotusAuroraPainter(this.t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final tau = math.pi * 2;
-
-    // 1. Soft breathing aurora halos (lavender, warm gold, calm teal)
-    final halos = [
-      (
-        Offset(
-          w * (0.14 + 0.04 * math.sin(t * tau)),
-          h * (0.18 + 0.03 * math.cos(t * tau)),
-        ),
-        math.min(w, h) * 0.36,
-        const Color(0xFF8B5CF6).withValues(alpha: 0.075),
-      ),
-      (
-        Offset(
-          w * (0.86 + 0.035 * math.cos(t * tau)),
-          h * (0.24 + 0.04 * math.sin(t * tau)),
-        ),
-        math.min(w, h) * 0.34,
-        const Color(0xFF14B8A6).withValues(alpha: 0.07),
-      ),
-      (
-        Offset(
-          w * (0.76 + 0.04 * math.sin(t * tau + 1.4)),
-          h * (0.82 + 0.03 * math.cos(t * tau + 0.9)),
-        ),
-        math.min(w, h) * 0.32,
-        const Color(0xFFF59E0B).withValues(alpha: 0.06),
-      ),
-    ];
-
-    for (final (center, radius, color) in halos) {
-      final paint = Paint()
-        ..shader = RadialGradient(
-          colors: [color, color.withValues(alpha: 0.0)],
-        ).createShader(Rect.fromCircle(center: center, radius: radius));
-      canvas.drawCircle(center, radius, paint);
-    }
-
-    // 2. Gentle concentric serenity ripples (bottom-left & top-right)
-    final rippleCenters = [
-      Offset(w * 0.08, h * 0.78),
-      Offset(w * 0.92, h * 0.62),
-    ];
-    for (int cIdx = 0; cIdx < rippleCenters.length; cIdx++) {
-      final c = rippleCenters[cIdx];
-      for (int ring = 0; ring < 3; ring++) {
-        final phase = (t + ring / 3.0 + cIdx * 0.25) % 1.0;
-        final r = 24.0 + phase * 110.0;
-        final alpha = ((1.0 - phase) * 0.14).clamp(0.0, 0.14);
-        final p = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = (cIdx == 0
-                  ? const Color(0xFF7C3AED)
-                  : const Color(0xFF0D9488))
-              .withValues(alpha: alpha);
-        canvas.drawCircle(c, r, p);
-      }
-    }
-
-    // 3. Gently drifting translucent lotus petals
-    const petalSpecs = [
-      (0.10, 0.25, 13.0, 0.12, Color(0xFFEC4899)),
-      (0.26, 0.72, 11.0, 0.45, Color(0xFF8B5CF6)),
-      (0.48, 0.14, 10.0, 0.72, Color(0xFF14B8A6)),
-      (0.68, 0.85, 14.0, 0.28, Color(0xFFF59E0B)),
-      (0.84, 0.38, 12.0, 0.61, Color(0xFFEC4899)),
-      (0.92, 0.78, 11.0, 0.88, Color(0xFF6366F1)),
-      (0.35, 0.46, 9.5, 0.19, Color(0xFF0D9488)),
-      (0.58, 0.60, 10.5, 0.52, Color(0xFFA855F7)),
-    ];
-
-    for (int i = 0; i < petalSpecs.length; i++) {
-      final (bx, by, len, offset, baseColor) = petalSpecs[i];
-      final yNorm = (by - ((t + offset) % 1.0) * 0.35 + 1.0) % 1.0;
-      final xNorm = bx + 0.025 * math.sin((t + offset) * tau + i);
-      final cx = w * xNorm;
-      final cy = h * yNorm;
-      final angle = 0.55 * math.sin((t + offset) * tau + i * 0.7);
-
-      canvas.save();
-      canvas.translate(cx, cy);
-      canvas.rotate(angle);
-
-      final path = Path()
-        ..moveTo(0, -len)
-        ..quadraticBezierTo(len * 0.65, -len * 0.15, 0, len)
-        ..quadraticBezierTo(-len * 0.65, -len * 0.15, 0, -len)
-        ..close();
-
-      final fill = Paint()
-        ..color = baseColor.withValues(alpha: 0.14)
-        ..style = PaintingStyle.fill;
-      final stroke = Paint()
-        ..color = baseColor.withValues(alpha: 0.24)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9;
-
-      canvas.drawPath(path, fill);
-      canvas.drawPath(path, stroke);
-      canvas.restore();
-    }
-
-    // 4. Subtle twinkling 4-point blessing sparkles
-    const sparkleCoords = [
-      (0.18, 0.42, 0.1),
-      (0.42, 0.82, 0.35),
-      (0.62, 0.22, 0.6),
-      (0.79, 0.54, 0.8),
-      (0.29, 0.18, 0.5),
-      (0.88, 0.16, 0.22),
-    ];
-    for (final (sx, sy, phase) in sparkleCoords) {
-      final pulse = 0.5 + 0.5 * math.sin((t * 2 + phase) * tau);
-      final cx = w * sx;
-      final cy = h * sy;
-      final r = 4.0 + pulse * 3.5;
-      final p = Paint()
-        ..color = const Color(0xFFF59E0B).withValues(alpha: 0.10 + pulse * 0.18)
-        ..strokeWidth = 1.2
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(cx - r, cy), Offset(cx + r, cy), p);
-      canvas.drawLine(Offset(cx, cy - r), Offset(cx, cy + r), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DanaLotusAuroraPainter oldDelegate) =>
-      oldDelegate.t != t;
 }

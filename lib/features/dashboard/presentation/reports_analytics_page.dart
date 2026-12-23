@@ -891,15 +891,22 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: Image.asset(
-              'assets/images/caregiver_analytics_hero.jpg',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.45, -0.45),
-              errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/elder_hero_banner_bg.jpg',
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: AppColors.lavenderBg,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: 0.62,
+                heightFactor: 1.0,
+                child: Image.asset(
+                  'assets/images/caregiver_analytics_hero.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => Image.asset(
+                    'assets/images/elder_hero_banner_bg.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const ColoredBox(color: AppColors.lavenderBg),
+                  ),
                 ),
               ),
             ),
@@ -927,7 +934,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: const BoxConstraints(maxWidth: 540),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

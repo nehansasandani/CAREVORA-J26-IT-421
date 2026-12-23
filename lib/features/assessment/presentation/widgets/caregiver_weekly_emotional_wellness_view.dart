@@ -651,9 +651,12 @@ class _CaregiverWeeklyEmotionalWellnessViewState
         final int selectedDay = (_selectedDayIndex ?? fallbackDay).clamp(0, 6);
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildHeroHeader(
                 residentOptions,
@@ -722,6 +725,8 @@ class _CaregiverWeeklyEmotionalWellnessViewState
               ).animate().fadeIn(delay: 320.ms, duration: 360.ms),
             ],
           ),
+            ),
+          ),
         );
       },
     );
@@ -769,7 +774,7 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                   child: Image.asset(
                     'assets/images/caregiver_emotional_wellness_hero.jpg',
                     fit: BoxFit.cover,
-                    alignment: const Alignment(0.35, -0.18),
+                    alignment: Alignment.centerRight,
                     errorBuilder: (_, _, _) =>
                         const ColoredBox(color: AppColors.lavenderBg),
                   ),
@@ -781,10 +786,10 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                         gradient: LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          stops: const [0.0, 0.44, 0.66, 1.0],
+                          stops: const [0.0, 0.36, 0.54, 1.0],
                           colors: [
-                            Colors.white.withValues(alpha: 0.94),
-                            Colors.white.withValues(alpha: 0.78),
+                            Colors.white.withValues(alpha: 0.88),
+                            Colors.white.withValues(alpha: 0.58),
                             Colors.transparent,
                             Colors.transparent,
                           ],
@@ -4152,7 +4157,9 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 22),
+                      const Divider(height: 1, color: Color(0xFFE9E1FF)),
+                      const SizedBox(height: 22),
 
                       // 4. BOTTOM ELDER NOTED REASONS & CARE QUOTE BANNER
                       _buildElderNotedReasonsBanner(
@@ -4304,29 +4311,36 @@ class _CaregiverWeeklyEmotionalWellnessViewState
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 10,
-                    runSpacing: 6,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('💬', style: TextStyle(fontSize: 15)),
-                          const SizedBox(width: 7),
-                          Text(
-                            isSinhala
-                                ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
-                                : 'Elder Noted Reasons & Details',
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF78350F),
+                  Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.messageSquareHeart,
+                              size: 24,
+                              color: AppColors.primary,
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 10),
+                            Text(
+                              isSinhala
+                                  ? 'වැඩිහිටියා සටහන් කළ හේතු (Elder Noted Reasons)'
+                                  : 'Elder Noted Reasons & Details',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ],
+                        ),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -4345,15 +4359,16 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                               ? 'ප්‍රශ්න ${sortedEntries.length} කට හේතු'
                               : '${sortedEntries.length} noted',
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFB45309),
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  ),
+                  const SizedBox(height: 14),
                   ...sortedEntries.map(
                     (entry) => _buildElderNotedReasonQaCard(entry, isSinhala),
                   ),
@@ -4568,25 +4583,26 @@ class _CaregiverWeeklyEmotionalWellnessViewState
     String? actionLabel,
     VoidCallback? onActionTap,
   }) {
-    final bool isStrong = scoreValue >= 60.0;
-    final Color pillColor = isRecorded
-        ? (isStrong ? const Color(0xFF16A34A) : const Color(0xFFD97706))
-        : const Color(0xFF64748B);
+    final Color pillColor = isRecorded ? AppColors.primary : AppColors.muted;
     final Color pillBg = isRecorded
-        ? (isStrong ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7))
-        : const Color(0xFFF1F5F9);
+        ? AppColors.lavenderBg
+        : const Color(0xFFF8F9FB);
     final double barTarget = isRecorded
         ? (scoreValue / 100.0).clamp(0.0, 1.0)
         : 0.0;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-            child: Icon(icon, size: 18, color: iconColor),
+            decoration: BoxDecoration(
+              color: AppColors.lavenderBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE9E1FF)),
+            ),
+            child: Icon(icon, size: 18, color: AppColors.primary),
           ),
           const SizedBox(width: 12),
           Expanded(
