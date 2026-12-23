@@ -73,6 +73,7 @@ class AuthState {
     int? residentId,
     int? caregiverId,
     String? avatarUrl,
+    bool clearAvatar = false,
     bool? faceLoginEnabled,
   }) {
     return AuthState(
@@ -91,7 +92,7 @@ class AuthState {
       elderHomeName: elderHomeName ?? this.elderHomeName,
       residentId: residentId ?? this.residentId,
       caregiverId: caregiverId ?? this.caregiverId,
-      avatarUrl: avatarUrl ?? this.avatarUrl,
+      avatarUrl: clearAvatar ? null : (avatarUrl ?? this.avatarUrl),
       faceLoginEnabled: faceLoginEnabled ?? this.faceLoginEnabled,
     );
   }
@@ -672,6 +673,65 @@ class AuthNotifier extends ChangeNotifier {
         message: 'Could not reach the server. Please ensure the backend is running.',
       );
     }
+  }
+
+  Future<({bool success, bool persistedToServer, String? message})>
+      updateProfileAvatar(String? avatarDataUrl) async {
+    final normalized =
+        (avatarDataUrl != null && avatarDataUrl.trim().isNotEmpty)
+            ? avatarDataUrl.trim()
+            : null;
+    final token = _state.token;
+    bool persistedToServer = false;
+
+    if (token != null && token.isNotEmpty) {
+      try {
+        final uri = Uri.parse('$baseUrl/api/auth/avatar');
+        final response = await http
+            .post(
+              uri,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+              body: jsonEncode({'avatarUrl': normalized}),
+            )
+            .timeout(const Duration(seconds: 12));
+
+        if (response.statusCode == 200) {
+          persistedToServer = true;
+        } else if (response.statusCode == 401 || response.statusCode == 403) {
+          return (
+            success: false,
+            persistedToServer: false,
+            message: 'Session expired. Please sign in again.',
+          );
+        }
+      } catch (_) {
+        // Fallback to local cache when backend is offline or not restarted yet
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    if (normalized != null) {
+      await prefs.setString('carevora_avatar_url', normalized);
+    } else {
+      await prefs.remove('carevora_avatar_url');
+    }
+
+    _state = _state.copyWith(
+      avatarUrl: normalized,
+      clearAvatar: normalized == null,
+    );
+    notifyListeners();
+
+    return (
+      success: true,
+      persistedToServer: persistedToServer,
+      message: normalized == null
+          ? 'Profile picture removed.'
+          : 'Profile picture updated successfully.',
+    );
   }
 
   void _startLockoutCountdown(int seconds) {
