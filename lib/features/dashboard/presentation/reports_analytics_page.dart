@@ -970,10 +970,11 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
 
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 235),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E0F3)),
+        border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.05),
@@ -985,6 +986,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
         child: Stack(
+          alignment: Alignment.centerLeft,
           children: [
             Positioned.fill(
               child: Align(

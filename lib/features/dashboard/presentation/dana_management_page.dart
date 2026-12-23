@@ -2584,6 +2584,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(19),
           child: Stack(
+            alignment: Alignment.centerLeft,
             children: [
               Positioned.fill(
                 child: Align(
@@ -2719,19 +2720,42 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        isSinhala
-                            ? 'ආදරයෙන් පිරිනමන දාන සහ පරිත්‍යාග'
-                            : 'Meals Made with Love',
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                          letterSpacing: -0.4,
-                          height: 1.15,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFE4DCF9),
+                              ),
+                            ),
+                            child: const Icon(
+                              LucideIcons.utensilsCrossed,
+                              color: AppColors.primary,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              isSinhala
+                                  ? 'ආදරයෙන් පිරිනමන දාන සහ පරිත්‍යාග'
+                                  : 'Meals Made with Love',
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.3,
+                                height: 1.15,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
                         isSinhala
                             ? 'වෙන්කරගත් දාන, වැඩිහිටි ගණන, භාරගත් ද්‍රව්‍ය සහ දින 2 ඇමතුම් මතක් කිරීම් පහසුවෙන් කළමනාකරණය කරන්න.'

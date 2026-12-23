@@ -287,18 +287,42 @@ class CareStationHeroBanner extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Text(
-                          heading,
-                          style: TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.navy,
-                            letterSpacing: isSi ? 0.0 : -0.4,
-                            height: 1.15,
-                            fontFamilyFallback: CareStationPalette.fontFallback,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFE4DCF9),
+                                ),
+                              ),
+                              child: const Icon(
+                                LucideIcons.phoneCall,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                heading,
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                  letterSpacing: isSi ? 0.0 : -0.3,
+                                  height: 1.15,
+                                  fontFamilyFallback:
+                                      CareStationPalette.fontFallback,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 460),
                           child: Text(

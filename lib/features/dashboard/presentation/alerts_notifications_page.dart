@@ -648,6 +648,7 @@ class _AlertsNotificationsPageState
       },
       child: Container(
         width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 235),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -663,6 +664,7 @@ class _AlertsNotificationsPageState
         child: ClipRRect(
           borderRadius: BorderRadius.circular(19),
           child: Stack(
+            alignment: Alignment.centerLeft,
             children: [
               Positioned.fill(
                 child: Align(
