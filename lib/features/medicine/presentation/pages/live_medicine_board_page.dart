@@ -310,7 +310,7 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 185),
+      constraints: const BoxConstraints(minHeight: 235),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -326,6 +326,7 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
         child: Stack(
+          alignment: Alignment.centerLeft,
           children: [
             Positioned.fill(
               child: Align(
@@ -351,9 +352,9 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
                     end: Alignment.centerRight,
                     stops: const [0.0, 0.28, 0.40, 0.52, 1.0],
                     colors: [
-                      const Color(0xFFF3EEFF),
+                      const Color(0xFFF6F2FF),
                       const Color(0xFFFAF8FF),
-                      Colors.white.withValues(alpha: 0.72),
+                      Colors.white.withValues(alpha: 0.68),
                       Colors.transparent,
                       Colors.transparent,
                     ],
@@ -364,7 +365,7 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 660),
+                constraints: const BoxConstraints(maxWidth: 490),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -460,10 +461,10 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
                                 ? 'දිනපතා බෙහෙත් පුවරුව'
                                 : 'Live Medicine Board',
                             style: const TextStyle(
-                              fontSize: 26,
+                              fontSize: 24,
                               fontWeight: FontWeight.w800,
                               color: AppColors.navy,
-                              letterSpacing: -0.4,
+                              letterSpacing: -0.3,
                             ),
                           ),
                         ),
@@ -1643,8 +1644,7 @@ class _FloatingMedicineCardWrapperState
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
-/// Zero foreground clutter, zero distracting floating capsules or pulsing rings.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _MedicineBoardAmbientBackdrop extends StatelessWidget {
   final bool isForeground;
 
@@ -1653,14 +1653,6 @@ class _MedicineBoardAmbientBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isForeground) return const SizedBox.shrink();
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }

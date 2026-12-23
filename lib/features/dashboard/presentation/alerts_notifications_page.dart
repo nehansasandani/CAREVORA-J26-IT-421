@@ -648,6 +648,7 @@ class _AlertsNotificationsPageState
       },
       child: Container(
         width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 235),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -663,6 +664,7 @@ class _AlertsNotificationsPageState
         child: ClipRRect(
           borderRadius: BorderRadius.circular(19),
           child: Stack(
+            alignment: Alignment.centerLeft,
             children: [
               Positioned.fill(
                 child: Align(
@@ -1662,8 +1664,7 @@ class _LiquidGlassAnimatedCardState extends State<_LiquidGlassAnimatedCard> {
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
-/// Keeps clinical alerts easy to scan without distracting background motion.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _AlertsClinicalBackdrop extends StatelessWidget {
   final bool hasUrgent;
 
@@ -1671,15 +1672,7 @@ class _AlertsClinicalBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }
 
