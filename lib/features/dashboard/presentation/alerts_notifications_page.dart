@@ -744,29 +744,15 @@ class _AlertsNotificationsPageState
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: hasUrgent
-                                  ? const Color(0xFFFEF2F2)
-                                  : AppColors.lavenderBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: hasUrgent
-                                    ? const Color(0xFFFECACA)
-                                    : const Color(0xFFE4DCF9),
-                              ),
-                            ),
-                            child: Icon(
-                              hasUrgent
-                                  ? LucideIcons.bellRing
-                                  : LucideIcons.shieldCheck,
-                              color: hasUrgent
-                                  ? const Color(0xFFDC2626)
-                                  : AppColors.primary,
-                              size: 22,
-                            ),
+                          _AnimatedAlertBellBox(
+                            isAcknowledged: false,
+                            isUrgent: hasUrgent,
+                            stripColor: hasUrgent
+                                ? const Color(0xFFDC2626)
+                                : AppColors.primary,
+                            overrideIcon: hasUrgent
+                                ? LucideIcons.bellRing
+                                : LucideIcons.shieldCheck,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1046,22 +1032,10 @@ class _AlertsNotificationsPageState
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: stripColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          isAcknowledged
-                              ? LucideIcons.checkCheck
-                              : (isUrgent
-                                    ? LucideIcons.bellRing
-                                    : LucideIcons.info),
-                          color: stripColor,
-                          size: 21,
-                        ),
+                      _AnimatedAlertBellBox(
+                        isAcknowledged: isAcknowledged,
+                        isUrgent: isUrgent,
+                        stripColor: stripColor,
                       ),
                       const SizedBox(width: 15),
                       Expanded(
@@ -1705,6 +1679,109 @@ class _AlertsClinicalBackdrop extends StatelessWidget {
           colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
         ),
       ),
+    );
+  }
+}
+
+class _AnimatedAlertBellBox extends StatefulWidget {
+  final bool isAcknowledged;
+  final bool isUrgent;
+  final Color stripColor;
+  final IconData? overrideIcon;
+
+  const _AnimatedAlertBellBox({
+    required this.isAcknowledged,
+    required this.isUrgent,
+    required this.stripColor,
+    this.overrideIcon,
+  });
+
+  @override
+  State<_AnimatedAlertBellBox> createState() => _AnimatedAlertBellBoxState();
+}
+
+class _AnimatedAlertBellBoxState extends State<_AnimatedAlertBellBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedAlertBellBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final shouldAnimate = !disableAnimations;
+
+    final iconData =
+        widget.overrideIcon ??
+        (widget.isAcknowledged
+            ? LucideIcons.checkCheck
+            : (widget.isUrgent ? LucideIcons.bellRing : LucideIcons.info));
+
+    if (!shouldAnimate) {
+      return Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: widget.stripColor.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Icon(iconData, color: widget.stripColor, size: 21),
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value;
+        // Ringing shake in the first 60% of the cycle, calm pause in the rest
+        final phase = (t * 8.0) % 1.0;
+        final wave = phase < 0.25
+            ? phase * 4.0
+            : (phase < 0.75 ? 2.0 - phase * 4.0 : phase * 4.0 - 4.0);
+        final shakeAngle = t < 0.6 ? 0.24 * (1.0 - t / 0.6) * wave : 0.0;
+        // Smoothly pulse box color opacity as the bell rings
+        final pulse = t < 0.5 ? (t / 0.5) : (1.0 - (t - 0.5) / 0.5);
+        final bgAlpha = 0.10 + (0.24 * pulse);
+        final borderAlpha = 0.18 + (0.38 * pulse);
+
+        return Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: widget.stripColor.withValues(alpha: bgAlpha),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: widget.stripColor.withValues(alpha: borderAlpha),
+            ),
+          ),
+          child: Transform.rotate(
+            angle: shakeAngle,
+            alignment: Alignment.topCenter,
+            child: Icon(iconData, color: widget.stripColor, size: 21),
+          ),
+        );
+      },
     );
   }
 }
