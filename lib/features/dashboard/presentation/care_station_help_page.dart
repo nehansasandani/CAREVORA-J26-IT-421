@@ -1512,12 +1512,13 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Tab selector (Residents, Team Caregivers, Doctors, Stations)
+        // Full-width Segmented Tab Bar (Matching Analytics Dashboard & Meals)
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFE5E0F3)),
             boxShadow: [
               BoxShadow(
@@ -1527,39 +1528,56 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
               ),
             ],
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tabs = [
                 _buildSegmentButton(
                   index: 0,
                   label: isSi ? 'නේවාසිකයින්' : 'Residents',
                   icon: LucideIcons.users,
                   count: residents.length,
                 ),
-                const SizedBox(width: 6),
                 _buildSegmentButton(
                   index: 1,
                   label: isSi ? 'සත්කාර කණ්ඩායම' : 'Caregivers',
                   icon: LucideIcons.userCheck,
                   count: otherCaregivers.length,
                 ),
-                const SizedBox(width: 6),
                 _buildSegmentButton(
                   index: 2,
                   label: isSi ? 'වෛද්‍යවරු' : 'Doctors',
                   icon: LucideIcons.stethoscope,
                   count: _elderDoctors.length,
                 ),
-                const SizedBox(width: 6),
                 _buildSegmentButton(
                   index: 3,
                   label: isSi ? 'හෙද මධ්‍යස්ථාන' : 'Nurse Stations',
                   icon: LucideIcons.radio,
                   count: _caregiverStations.length,
                 ),
-              ],
-            ),
+              ];
+              if (constraints.maxWidth >= 640) {
+                return Row(
+                  children: [
+                    for (int i = 0; i < tabs.length; i++) ...[
+                      Expanded(child: tabs[i]),
+                      if (i < tabs.length - 1) const SizedBox(width: 6),
+                    ],
+                  ],
+                );
+              }
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (int i = 0; i < tabs.length; i++) ...[
+                      tabs[i],
+                      if (i < tabs.length - 1) const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              );
+            },
           ),
         ),
 
@@ -1778,7 +1796,6 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     required int index,
     required bool isSi,
   }) {
-    final gradientColors = _avatarGradientFor(index);
     final initials = _extractInitials(contact.name);
     final avatarUrl = _resolveAvatarUrl(contact, index);
     final displayName = _localizeContactName(contact, isSi);
@@ -1826,182 +1843,253 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     }
 
     return _HoverCareCard(
-      accentColor: gradientColors.first,
+      accentColor: AppColors.primary,
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE5E0F3), width: 1.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE5E0F3), width: 1.0),
           boxShadow: [
             BoxShadow(
               color: AppColors.navy.withValues(alpha: 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(19),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Soft Carevora Lavender Top Header Band
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFFF6F2FF), Color(0xFFFAF9FF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    // Clean CAREVORA avatar ring + live status dot
+                    Stack(
+                      clipBehavior: Clip.none,
                       children: [
-                        // Clean CAREVORA avatar ring + live status dot
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0xFFDCD3F8),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.all(1.5),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: CarevoraAvatar(
-                                  avatarUrl: avatarUrl,
-                                  radius: 25,
-                                  initials: initials,
-                                  backgroundColor: AppColors.lavenderBg,
-                                  foregroundColor: AppColors.primary,
-                                ),
-                              ),
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFDCD3F8),
+                              width: 1.5,
                             ),
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(2.5),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: _PulsingStatusDot(
-                                  color: contact.statusColor,
-                                ),
-                              ),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(1.5),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
                             ),
-                          ],
+                            child: CarevoraAvatar(
+                              avatarUrl: avatarUrl,
+                              radius: 25,
+                              initials: initials,
+                              backgroundColor: AppColors.lavenderBg,
+                              foregroundColor: AppColors.primary,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                displayName,
-                                style: const TextStyle(
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.navy,
-                                  height: 1.25,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 5),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: contact.statusColor.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: contact.statusColor.withValues(
-                                      alpha: 0.25,
-                                    ),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 6,
-                                      height: 6,
-                                      decoration: BoxDecoration(
-                                        color: contact.statusColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      displayStatus,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: contact.statusColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                displayRole,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: gradientColors.first,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (displaySubtitle != null &&
-                                  displaySubtitle.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  contact.phoneOrExt.isNotEmpty
-                                      ? '$displaySubtitle • ${contact.phoneOrExt}'
-                                      : displaySubtitle,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: AppColors.muted,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ] else if (contact.phoneOrExt.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  contact.phoneOrExt,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: AppColors.muted,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ],
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: _PulsingStatusDot(
+                              color: contact.statusColor,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                              height: 1.25,
+                              letterSpacing: -0.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: contact.statusColor.withValues(
+                                  alpha: 0.30,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: contact.statusColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  displayStatus,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: contact.statusColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, thickness: 1, color: Color(0xFFEAE2FA)),
 
-                    // Compact centered green WhatsApp button
-                    Center(
+              // Structured Info Chips + Clean Full-Width Action Footer
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: const Color(0xFFE4DCF9)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                contact.icon,
+                                size: 13,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  displayRole,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (contact.phoneOrExt.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.page,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: const Color(0xFFE5E0F3),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  LucideIcons.radio,
+                                  size: 12.5,
+                                  color: AppColors.muted,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  contact.phoneOrExt,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (displaySubtitle != null &&
+                        displaySubtitle.isNotEmpty) ...[
+                      const SizedBox(height: 9),
+                      Text(
+                        displaySubtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.muted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: Color(0xFFECE8F7),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Full-width Clean Action Button
+                    SizedBox(
+                      width: double.infinity,
                       child: Material(
                         color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           onTap: () {
                             UrlLauncherService.launchWhatsApp(
@@ -2014,37 +2102,28 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
                                   : 'Opening WhatsApp for $displayName...',
                             );
                           },
-                          borderRadius: BorderRadius.circular(11),
+                          borderRadius: BorderRadius.circular(12),
                           child: Ink(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 9,
-                              horizontal: 22,
+                              vertical: 10.5,
+                              horizontal: 16,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF16A34A),
-                              borderRadius: BorderRadius.circular(11),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF16A34A)
-                                      .withValues(alpha: 0.16),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
+                            child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
+                                const Icon(
                                   LucideIcons.messageCircle,
                                   size: 15,
                                   color: Colors.white,
                                 ),
-                                SizedBox(width: 7),
+                                const SizedBox(width: 7),
                                 Text(
-                                  'WhatsApp',
-                                  style: TextStyle(
+                                  isSi ? 'WhatsApp අමතන්න' : 'WhatsApp Call',
+                                  style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white,
