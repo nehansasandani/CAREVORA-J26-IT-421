@@ -199,13 +199,19 @@ class SettingsHeroBanner extends StatelessWidget {
                       child: FractionallySizedBox(
                         widthFactor: 0.72,
                         heightFactor: 1.0,
-                        child: Image.asset(
-                          SettingsEditorialPalette.careSupportAsset,
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(0.30, -0.78),
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (_, _, _) => const ColoredBox(
-                            color: SettingsEditorialPalette.softLavender,
+                        child: ClipRect(
+                          child: Transform.scale(
+                            scale: 1.28,
+                            alignment: const Alignment(0.80, -0.30),
+                            child: Image.asset(
+                              SettingsEditorialPalette.heroAsset,
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(0.0, 0.44),
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (_, _, _) => const ColoredBox(
+                                color: SettingsEditorialPalette.softLavender,
+                              ),
+                            ),
                           ),
                         ),
                       ),

@@ -526,10 +526,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return ColoredBox(
       color: SettingsEditorialPalette.warmOffWhite,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: isElder
+            ? const EdgeInsets.fromLTRB(16, 12, 16, 28)
+            : const EdgeInsets.fromLTRB(24, 22, 24, 36),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1520),
+            constraints: BoxConstraints(maxWidth: isElder ? 1520 : 1240),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
