@@ -865,7 +865,7 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     final elderCaregivers = _getElderCaregivers(authState);
 
     return Scaffold(
-      backgroundColor: CareStationPalette.warmOffWhite,
+      backgroundColor: AppColors.page,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 22, 24, 36),
         child: Center(
@@ -1518,11 +1518,11 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: CareStationPalette.hairline),
+            border: Border.all(color: const Color(0xFFE5E0F3)),
             boxShadow: [
               BoxShadow(
-                color: CareStationPalette.navy.withValues(alpha: 0.03),
-                blurRadius: 10,
+                color: AppColors.navy.withValues(alpha: 0.03),
+                blurRadius: 12,
                 offset: const Offset(0, 3),
               ),
             ],
@@ -1584,7 +1584,7 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
             prefixIcon: const Icon(
               LucideIcons.search,
               size: 18,
-              color: AppColors.muted,
+              color: AppColors.primary,
             ),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
@@ -1603,11 +1603,11 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: const BorderSide(color: Color(0xFFE5E0F3)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: const BorderSide(color: Color(0xFFE5E0F3)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
@@ -1829,13 +1829,9 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
       accentColor: gradientColors.first,
       child: Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Colors.white, Color(0xFFFAF9FF)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFDCD3F8), width: 1.15),
+          border: Border.all(color: const Color(0xFFE5E0F3), width: 1.1),
           boxShadow: [
             BoxShadow(
               color: AppColors.navy.withValues(alpha: 0.04),

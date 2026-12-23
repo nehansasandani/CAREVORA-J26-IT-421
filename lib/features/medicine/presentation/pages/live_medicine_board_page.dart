@@ -1643,8 +1643,7 @@ class _FloatingMedicineCardWrapperState
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
-/// Zero foreground clutter, zero distracting floating capsules or pulsing rings.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _MedicineBoardAmbientBackdrop extends StatelessWidget {
   final bool isForeground;
 
@@ -1653,14 +1652,6 @@ class _MedicineBoardAmbientBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isForeground) return const SizedBox.shrink();
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }

@@ -4283,21 +4283,12 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
-/// Keeps clinical prescription entry calm and free from visual clutter.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _DoctorPrescribingAmbientBackdrop extends StatelessWidget {
   const _DoctorPrescribingAmbientBackdrop();
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }

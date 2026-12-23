@@ -1688,8 +1688,7 @@ class _LiquidGlassAnimatedCardState extends State<_LiquidGlassAnimatedCard> {
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
-/// Keeps clinical alerts easy to scan without distracting background motion.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _AlertsClinicalBackdrop extends StatelessWidget {
   final bool hasUrgent;
 
@@ -1697,14 +1696,6 @@ class _AlertsClinicalBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }

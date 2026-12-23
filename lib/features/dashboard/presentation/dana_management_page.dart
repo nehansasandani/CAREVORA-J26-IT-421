@@ -4560,20 +4560,12 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _DanaLotusAuroraBackdrop extends StatelessWidget {
   const _DanaLotusAuroraBackdrop();
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }

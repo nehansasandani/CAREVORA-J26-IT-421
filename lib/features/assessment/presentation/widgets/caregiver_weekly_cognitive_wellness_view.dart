@@ -497,17 +497,12 @@ class _CaregiverWeeklyCognitiveWellnessViewState
     final int selectedDay = (_selectedDayIndex ?? fallbackDay).clamp(0, 6);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F2FF),
-      body: Stack(
-        children: [
-          const Positioned.fill(
-            child: _CognitiveNeuralConstellationBackdrop(),
-          ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 18, 24, 36),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      backgroundColor: AppColors.page,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 18, 24, 36),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             _buildHeroHeader(filteredResidents, activeResident)
                 .animate()
                 .fadeIn(duration: 320.ms)
@@ -539,8 +534,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                     borderRadius: BorderRadius.circular(99),
                     child: const LinearProgressIndicator(
                       minHeight: 3.5,
-                      color: Color(0xFF4F46E5),
-                      backgroundColor: Color(0xFFE0E7FF),
+                      color: AppColors.primary,
+                      backgroundColor: AppColors.lavenderBg,
                     ),
                   ),
                 ),
@@ -619,13 +614,6 @@ class _CaregiverWeeklyCognitiveWellnessViewState
           ],
         ),
       ),
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: _CognitiveForegroundShimmer(),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -651,262 +639,276 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF312E81),
-                Color(0xFF6D28D9),
-                Color(0xFF0D9488),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(22),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE5E0F3)),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.22),
+                color: AppColors.navy.withValues(alpha: 0.05),
                 blurRadius: 20,
-                offset: const Offset(0, 8),
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isCompact = constraints.maxWidth < 740;
-
-              final leftSection = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.26),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.68,
+                      heightFactor: 1.0,
+                      child: Image.asset(
+                        'assets/images/care_station/care_support_hero.jpg',
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.55, -0.18),
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.shieldCheck,
-                          size: 13,
-                          color: Colors.white,
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          stops: const [0.0, 0.34, 0.46, 0.56, 1.0],
+                          colors: [
+                            const Color(0xFFF6F2FF),
+                            const Color(0xFFFAF8FF),
+                            Colors.white.withValues(alpha: 0.68),
+                            Colors.transparent,
+                            Colors.transparent,
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            badgeText,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 26,
+                    vertical: 24,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFE4DCF9),
                             ),
-                            overflow: TextOverflow.ellipsis,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.shieldCheck,
+                                size: 13,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  badgeText,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                    letterSpacing: 0.2,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.25),
-                          ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFE4DCF9),
+                                ),
+                              ),
+                              child: const Icon(
+                                LucideIcons.brain,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                titleText,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: const Icon(
-                          LucideIcons.brain,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          titleText,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitleText,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.white.withValues(alpha: 0.88),
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              );
-
-              final rightActions = Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.people_alt_rounded,
-                          size: 16,
-                          color: Color(0xFF4F46E5),
-                        ),
-                        const SizedBox(width: 6),
+                        const SizedBox(height: 8),
                         Text(
-                          isSinhala
-                              ? 'නේවාසිකයින් ${_residents.length}'
-                              : '${_residents.length} Residents',
+                          subtitleText,
                           style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1E1B4B),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.body,
+                            height: 1.45,
                           ),
+                        ),
+                        const SizedBox(height: 18),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFA7F3D0),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.people_alt_rounded,
+                                    size: 15,
+                                    color: Color(0xFF059669),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    isSinhala
+                                        ? 'නේවාසිකයින් ${_residents.length}'
+                                        : '${_residents.length} Residents',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF047857),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Material(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                onTap: () =>
+                                    _loadInitialData(forceRefresh: true),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: const Color(0xFFE4DCF9),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.refreshCw,
+                                        size: 14,
+                                        color: AppColors.primary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isSinhala ? 'යාවත්කාලීන' : 'Refresh',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                onTap: widget.onBackToResidents,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 9,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: const Color(0xFFE5E0F3),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.arrowLeft,
+                                        size: 14,
+                                        color: AppColors.navy,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isSinhala
+                                            ? 'නේවාසික ලැයිස්තුව'
+                                            : 'Resident Directory',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.navy,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: () => _loadInitialData(forceRefresh: true),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 13,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.34),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.refreshCw,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isSinhala ? 'යාවත්කාලීන' : 'Refresh',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: widget.onBackToResidents,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.34),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.arrowLeft,
-                              size: 15,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isSinhala
-                                  ? 'නේවාසික ලැයිස්තුව'
-                                  : 'Resident Directory',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-
-              if (isCompact) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    leftSection,
-                    const SizedBox(height: 14),
-                    rightActions,
-                  ],
-                );
-              }
-
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: leftSection),
-                  const SizedBox(width: 16),
-                  rightActions,
-                ],
-              );
-            },
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -922,7 +924,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
               border: Border.all(color: const Color(0xFFDDD2FB), width: 1.3),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                  color: AppColors.primary.withValues(alpha: 0.08),
                   blurRadius: 12,
                   offset: const Offset(0, 3),
                 ),
@@ -934,7 +936,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                 const Icon(
                   LucideIcons.search,
                   size: 18,
-                  color: Color(0xFF4F46E5),
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -985,7 +987,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -1054,19 +1056,19 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? const Color(0xFF4F46E5)
+                                  ? AppColors.primary
                                   : Colors.white,
                               borderRadius: BorderRadius.circular(99),
                               border: Border.all(
                                 color: isSelected
-                                    ? const Color(0xFF4F46E5)
+                                    ? AppColors.primary
                                     : const Color(0xFFDDD2FB),
                                 width: 1.2,
                               ),
                               boxShadow: isSelected
                                   ? [
                                       BoxShadow(
-                                        color: const Color(0xFF4F46E5)
+                                        color: AppColors.primary
                                             .withValues(alpha: 0.22),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
@@ -1083,10 +1085,10 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                                   radius: 14,
                                   backgroundColor: isSelected
                                       ? Colors.white.withValues(alpha: 0.22)
-                                      : const Color(0xFFEDE9FE),
+                                      : AppColors.primarySoft,
                                   foregroundColor: isSelected
                                       ? Colors.white
-                                      : const Color(0xFF4F46E5),
+                                      : AppColors.primaryDeep,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
@@ -1109,7 +1111,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                                     decoration: BoxDecoration(
                                       color: isSelected
                                           ? Colors.white.withValues(alpha: 0.2)
-                                          : const Color(0xFFEEF2FF),
+                                          : AppColors.lavenderBg,
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: Text(
@@ -1119,7 +1121,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                                         fontWeight: FontWeight.w800,
                                         color: isSelected
                                             ? Colors.white
-                                            : const Color(0xFF4F46E5),
+                                            : AppColors.primary,
                                       ),
                                     ),
                                   ),
@@ -1168,7 +1170,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                color: AppColors.primary.withValues(alpha: 0.08),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -1177,7 +1179,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
           child: Icon(
             icon,
             size: 18,
-            color: const Color(0xFF4F46E5),
+            color: AppColors.primary,
           ),
         ),
       ),
@@ -1215,7 +1217,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFF9F6FF), Color(0xFFF0ECFF)],
+          colors: [Color(0xFFF9F6FF), Color(0xFFF2ECFF)],
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
@@ -1237,7 +1239,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.35),
+                        color: AppColors.primary.withValues(alpha: 0.35),
                         width: 2,
                       ),
                     ),
@@ -1245,8 +1247,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       avatarUrl: activeResident.avatarUrl,
                       initials: initials,
                       radius: 26,
-                      backgroundColor: const Color(0xFFEDE9FE),
-                      foregroundColor: const Color(0xFF312E81),
+                      backgroundColor: AppColors.primarySoft,
+                      foregroundColor: AppColors.primaryDeep,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -1283,7 +1285,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF312E81),
+                                  color: AppColors.primaryDeep,
                                 ),
                               ),
                             ),
@@ -1325,7 +1327,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                             const Icon(
                               LucideIcons.home,
                               size: 13,
-                              color: Color(0xFF4F46E5),
+                              color: AppColors.primary,
                             ),
                             const SizedBox(width: 5),
                             Flexible(
@@ -1356,7 +1358,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                   border: Border.all(color: const Color(0xFFE0D5FC)),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.06),
+                      color: AppColors.primary.withValues(alpha: 0.06),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -1375,7 +1377,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       icon: const Icon(
                         LucideIcons.chevronLeft,
                         size: 16,
-                        color: Color(0xFF4F46E5),
+                        color: AppColors.primary,
                       ),
                       padding: EdgeInsets.zero,
                       constraints:
@@ -1403,7 +1405,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                             const Icon(
                               LucideIcons.calendar,
                               size: 14,
-                              color: Color(0xFF4F46E5),
+                              color: AppColors.primary,
                             ),
                             const SizedBox(width: 7),
                             Text(
@@ -1432,7 +1434,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                         size: 16,
                         color: _weekOffset >= 0
                             ? AppColors.muted.withValues(alpha: 0.4)
-                            : const Color(0xFF4F46E5),
+                            : AppColors.primary,
                       ),
                       padding: EdgeInsets.zero,
                       constraints:
@@ -1455,7 +1457,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       fontSize: 13,
                       fontStyle: FontStyle.italic,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF312E81),
+                      color: AppColors.primaryDeep,
                       height: 1.3,
                     ),
                   ),
@@ -1463,7 +1465,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                   const Icon(
                     LucideIcons.sparkles,
                     size: 21,
-                    color: Color(0xFF4F46E5),
+                    color: AppColors.primary,
                   ),
                 ],
               );
@@ -1509,7 +1511,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFC7D2FE)),
+                border: Border.all(color: const Color(0xFFDDD2FB)),
               ),
               child: Wrap(
                 spacing: 10,
@@ -1519,7 +1521,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                   const Icon(
                     LucideIcons.history,
                     size: 15,
-                    color: Color(0xFF4F46E5),
+                    color: AppColors.primary,
                   ),
                   Text(
                     isSinhala
@@ -1549,8 +1551,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       ),
                     ),
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF4F46E5),
-                      backgroundColor: const Color(0xFFEEF2FF),
+                      foregroundColor: AppColors.primary,
+                      backgroundColor: AppColors.lavenderBg,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 6,
@@ -1586,7 +1588,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
     final avgText = avgCognitive != null ? '${avgCognitive.round()}%' : '—';
 
     String deltaLabel = isSinhala ? 'මූලික අගය' : 'Baseline';
-    Color deltaColor = const Color(0xFF4F46E5);
+    Color deltaColor = AppColors.primary;
     Color deltaBg = const Color(0xFFEDE9FE);
     if (deltaVsEarlier != null) {
       final rounded = deltaVsEarlier.round();
@@ -1624,10 +1626,10 @@ class _CaregiverWeeklyCognitiveWellnessViewState
         badgeColor: deltaColor,
         badgeBg: deltaBg,
         icon: LucideIcons.brain,
-        iconColor: const Color(0xFF4F46E5),
-        iconBg: const Color(0xFFE0E7FF),
-        gradientColors: const [Color(0xFFFFFFFF), Color(0xFFF3EEFF)],
-        borderColor: const Color(0xFFE3D7FC),
+        iconColor: AppColors.primary,
+        iconBg: AppColors.lavenderBg,
+        gradientColors: const [Colors.white, Colors.white],
+        borderColor: const Color(0xFFDCD3F8),
       ),
       _CogKpiCardItem(
         title: isSinhala ? 'හොඳම දිනය' : 'Best Day',
@@ -1636,10 +1638,10 @@ class _CaregiverWeeklyCognitiveWellnessViewState
             ? '($bestDayName)'
             : (isSinhala ? 'දත්ත නැත' : 'No data'),
         icon: LucideIcons.award,
-        iconColor: const Color(0xFF16A34A),
-        iconBg: const Color(0xFFDCFCE7),
-        gradientColors: const [Color(0xFFFFFFFF), Color(0xFFE9FBF0)],
-        borderColor: const Color(0xFFC6F2D7),
+        iconColor: AppColors.primary,
+        iconBg: AppColors.lavenderBg,
+        gradientColors: const [Colors.white, Colors.white],
+        borderColor: const Color(0xFFDCD3F8),
       ),
       _CogKpiCardItem(
         title: isSinhala ? 'අවම දිනය' : 'Lowest Day',
@@ -1649,10 +1651,10 @@ class _CaregiverWeeklyCognitiveWellnessViewState
             ? '($lowestDayName)'
             : (isSinhala ? 'දත්ත නැත' : 'No data'),
         icon: LucideIcons.trendingDown,
-        iconColor: const Color(0xFFDC2626),
-        iconBg: const Color(0xFFFEE2E2),
-        gradientColors: const [Color(0xFFFFFFFF), Color(0xFFFFECEF)],
-        borderColor: const Color(0xFFFCCFD6),
+        iconColor: AppColors.primary,
+        iconBg: AppColors.lavenderBg,
+        gradientColors: const [Colors.white, Colors.white],
+        borderColor: const Color(0xFFDCD3F8),
       ),
       _CogKpiCardItem(
         title: isSinhala ? 'සම්පූර්ණ කළ ඇගයීම්' : 'Assessments Completed',
@@ -1660,10 +1662,10 @@ class _CaregiverWeeklyCognitiveWellnessViewState
         subValue:
             isSinhala ? '$totalSessions සැසි' : '$totalSessions sessions',
         icon: LucideIcons.clipboardCheck,
-        iconColor: const Color(0xFF0D9488),
-        iconBg: const Color(0xFFCCFBF1),
-        gradientColors: const [Color(0xFFFFFFFF), Color(0xFFECFEFF)],
-        borderColor: const Color(0xFFCFFAFE),
+        iconColor: AppColors.primary,
+        iconBg: AppColors.lavenderBg,
+        gradientColors: const [Colors.white, Colors.white],
+        borderColor: const Color(0xFFDCD3F8),
       ),
     ];
 
@@ -1827,8 +1829,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       statusIcon = LucideIcons.alertTriangle;
     } else {
       statusText = isSinhala ? 'ස්ථාවර මට්ටම' : 'Steady cognition';
-      statusColor = const Color(0xFF4F46E5);
-      statusBg = const Color(0xFFEEF2FF);
+      statusColor = AppColors.primary;
+      statusBg = AppColors.primarySoft;
       statusIcon = LucideIcons.activity;
     }
 
@@ -1836,12 +1838,12 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFE8E1FA), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.05),
+            color: AppColors.primary.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -1855,13 +1857,13 @@ class _CaregiverWeeklyCognitiveWellnessViewState
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   LucideIcons.barChart2,
                   size: 17,
-                  color: Color(0xFF4F46E5),
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1968,7 +1970,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                                     child: InkWell(
                                       onTap: () => onSelectDay(idx),
                                       borderRadius: BorderRadius.circular(10),
-                                      hoverColor: const Color(0xFF4F46E5)
+                                      hoverColor: AppColors.primary
                                           .withValues(alpha: 0.04),
                                       child: const SizedBox.expand(),
                                     ),
@@ -1998,7 +2000,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                                         ? FontWeight.w800
                                         : FontWeight.w600,
                                     color: isSelected
-                                        ? const Color(0xFF4F46E5)
+                                        ? AppColors.primary
                                         : AppColors.navy,
                                   ),
                                 ),
@@ -2035,12 +2037,12 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFE8E1FA), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.05),
+            color: AppColors.primary.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -2054,13 +2056,13 @@ class _CaregiverWeeklyCognitiveWellnessViewState
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   LucideIcons.calendarDays,
                   size: 17,
-                  color: Color(0xFF4F46E5),
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(width: 10),
@@ -2094,165 +2096,190 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                 final score = dailyScores[idx];
                 final sessions = dayBuckets[idx];
                 final isBest = bestDayIdx == idx && score != null;
-                final isLowHighlight = score != null && score < 55.0;
                 final isSelected = selectedDay == idx;
 
                 final status =
                     score != null ? _statusForScore(score, isSinhala) : null;
 
-                Color cardBg = Colors.white;
-                Color cardBorder = const Color(0xFFEAE4F9);
-                if (isBest) {
-                  cardBg = const Color(0xFFF3ECFF);
-                  cardBorder = const Color(0xFF4F46E5);
-                } else if (isLowHighlight) {
-                  cardBg = const Color(0xFFFFF1F3);
-                  cardBorder = const Color(0xFFFECDD3);
-                }
+                const List<Color> cardGradient = [
+                  Color(0xFF6D28D9),
+                  Color(0xFFF3EEFF),
+                  Color(0xFFFAF7FF),
+                ];
+                final Color cardBorder = isSelected
+                    ? AppColors.primaryDeep
+                    : AppColors.primary;
 
                 final card = InkWell(
                   onTap: () => onSelectDay(idx),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isBest ? null : cardBg,
-                          gradient: isBest
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFF6D28D9),
-                                    Color(0xFFEDE9FE),
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  stops: [0.0, 0.34],
-                                )
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFF312E81)
-                                : cardBorder,
-                            width: isSelected ? 2.2 : 1.3,
+                  borderRadius: BorderRadius.circular(18),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: double.infinity,
+                    height: 152,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: cardGradient,
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0.0, 0.30, 1.0],
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: cardBorder,
+                        width: isSelected ? 2.4 : 1.3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(
+                            alpha: isSelected ? 0.24 : 0.10,
                           ),
-                          boxShadow: isSelected || isBest
-                              ? [
-                                  BoxShadow(
-                                    color: const Color(0xFF4F46E5)
-                                        .withValues(alpha: 0.14),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ]
-                              : null,
+                          blurRadius: isSelected ? 16 : 10,
+                          offset: Offset(0, isSelected ? 6 : 3),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${_dayShort(date.weekday)} (${date.day} ${_monthShort(date.month)})',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isBest ? Colors.white : AppColors.body,
-                              ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF5B21B6), Color(0xFF7C3AED)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                            const SizedBox(height: 10),
-                            Text(
-                              score != null ? '${score.round()}%' : '—',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: score != null
-                                    ? AppColors.navy
-                                    : AppColors.muted,
-                              ),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(16),
                             ),
-                            const SizedBox(height: 6),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (status != null) ...[
-                                  Text(status.emoji,
-                                      style: const TextStyle(fontSize: 13)),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      status.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.navy,
-                                      ),
-                                    ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${_dayShort(date.weekday)} • ${date.day} ${_monthShort(date.month)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
                                   ),
-                                ] else
+                                ),
+                              ),
+                              if (isBest) ...[
+                                const SizedBox(width: 4),
+                                Container(
+                                  padding: const EdgeInsets.all(2.5),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFEF3C7),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    LucideIcons.award,
+                                    size: 11,
+                                    color: Color(0xFFD97706),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  score != null ? '${score.round()}%' : '—',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w900,
+                                    color: score != null
+                                        ? AppColors.navy
+                                        : AppColors.muted,
+                                    height: 1.05,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                if (status != null)
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(status.emoji,
+                                          style: const TextStyle(fontSize: 13)),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          status.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.navy,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else
                                   Text(
                                     isSinhala ? 'වාර්තා නැත' : 'No data',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontSize: 11,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.muted,
                                     ),
                                   ),
                               ],
                             ),
-                            if (sessions.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.78),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  sessions.length == 1
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: 10,
+                            left: 8,
+                            right: 8,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE9E0FF),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              sessions.isNotEmpty
+                                  ? (sessions.length == 1
                                       ? (isSinhala ? 'සැසි 1' : '1 session')
                                       : (isSinhala
                                           ? 'සැසි ${sessions.length}'
-                                          : '${sessions.length} sessions'),
-                                  style: const TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF312E81),
-                                  ),
-                                ),
+                                          : '${sessions.length} sessions'))
+                                  : (isSinhala ? 'හිස්' : 'Pending'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDeep,
                               ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (isBest)
-                        Positioned(
-                          top: -8,
-                          right: 8,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFEF3C7),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              LucideIcons.award,
-                              size: 13,
-                              color: Color(0xFFD97706),
                             ),
                           ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
 
@@ -2318,8 +2345,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
         subtitle: isSinhala ? 'කාලය හා ස්ථානය' : 'Time & place',
         score: avgField((s) => s.orientation),
         icon: LucideIcons.compass,
-        color: const Color(0xFF4F46E5),
-        bgColor: const Color(0xFFEEF2FF),
+        color: AppColors.primary,
+        bgColor: AppColors.lavenderBg,
       ),
       _DomainSummaryData(
         title: isSinhala ? 'මතකය' : 'Memory',
@@ -2359,12 +2386,12 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFE8E1FA), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.05),
+            color: AppColors.primary.withValues(alpha: 0.05),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -2381,13 +2408,13 @@ class _CaregiverWeeklyCognitiveWellnessViewState
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   LucideIcons.layers,
                   size: 17,
-                  color: Color(0xFF4F46E5),
+                  color: AppColors.primary,
                 ),
               ),
               Text(
@@ -2696,7 +2723,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFFF3EEFF), Color(0xFFEAE3FE)],
+            colors: [Color(0xFFF9F6FF), Color(0xFFF2ECFF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -2711,7 +2738,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                 const Icon(
                   LucideIcons.calendarCheck,
                   size: 17,
-                  color: Color(0xFF312E81),
+                  color: AppColors.primaryDeep,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -2817,7 +2844,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                     const Icon(
                       LucideIcons.clipboardList,
                       size: 13,
-                      color: Color(0xFF312E81),
+                      color: AppColors.primaryDeep,
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -2825,7 +2852,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF312E81),
+                        color: AppColors.primaryDeep,
                       ),
                     ),
                   ],
@@ -2839,7 +2866,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFFF3EEFF), Color(0xFFEDE9FE)],
+            colors: [Color(0xFFF9F6FF), Color(0xFFF2ECFF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -2854,7 +2881,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                 const Icon(
                   LucideIcons.calendarClock,
                   size: 17,
-                  color: Color(0xFF4F46E5),
+                  color: AppColors.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -2960,9 +2987,16 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFE8E1FA), width: 1.3),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2979,13 +3013,13 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                   Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEEF2FF),
+                      color: AppColors.lavenderBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       LucideIcons.clipboardCheck,
                       size: 17,
-                      color: Color(0xFF4F46E5),
+                      color: AppColors.primary,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -3031,7 +3065,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       ),
                     ),
                     selected: _sessionFilter == _SessionFilterMode.selectedDay,
-                    selectedColor: const Color(0xFF4F46E5),
+                    selectedColor: AppColors.primary,
                     backgroundColor: AppColors.surfaceSecondary,
                     onSelected: (_) => setState(
                       () => _sessionFilter = _SessionFilterMode.selectedDay,
@@ -3051,7 +3085,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       ),
                     ),
                     selected: _sessionFilter == _SessionFilterMode.allWeek,
-                    selectedColor: const Color(0xFF4F46E5),
+                    selectedColor: AppColors.primary,
                     backgroundColor: AppColors.surfaceSecondary,
                     onSelected: (_) => setState(
                       () => _sessionFilter = _SessionFilterMode.allWeek,
@@ -3071,7 +3105,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       ),
                     ),
                     selected: _sessionFilter == _SessionFilterMode.allHistory,
-                    selectedColor: const Color(0xFF4F46E5),
+                    selectedColor: AppColors.primary,
                     backgroundColor: AppColors.surfaceSecondary,
                     onSelected: (_) => setState(
                       () => _sessionFilter = _SessionFilterMode.allHistory,
@@ -3124,9 +3158,9 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: [
-                                const Color(0xFF4F46E5).withValues(alpha: 0.0),
-                                const Color(0xFF4F46E5).withValues(alpha: 0.25),
-                                const Color(0xFF4F46E5).withValues(alpha: 0.0),
+                                AppColors.primary.withValues(alpha: 0.0),
+                                AppColors.primary.withValues(alpha: 0.25),
+                                AppColors.primary.withValues(alpha: 0.0),
                               ],
                             ),
                           ),
@@ -3154,7 +3188,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       (
         isSinhala ? 'දිශානතිය' : 'Orientation',
         _normalizePct(s.orientation),
-        const Color(0xFF4F46E5),
+        AppColors.primary,
       ),
       (
         isSinhala ? 'මතකය' : 'Memory',
@@ -3205,8 +3239,8 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       painter: _CogScoreArcPainter(
                         progress:
                             score != null ? (score / 100.0).clamp(0.0, 1.0) : 0,
-                        startColor: const Color(0xFF4F46E5),
-                        endColor: const Color(0xFF0D9488),
+                        startColor: AppColors.primary,
+                        endColor: const Color(0xFF9B7BFF),
                       ),
                       child: Center(
                         child: Text(
@@ -3326,9 +3360,9 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
+                    color: AppColors.lavenderBg,
                     borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: const Color(0xFFC7D2FE)),
+                    border: Border.all(color: const Color(0xFFDDD2FB)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -3336,7 +3370,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                       const Icon(
                         LucideIcons.cpu,
                         size: 12.5,
-                        color: Color(0xFF4F46E5),
+                        color: AppColors.primary,
                       ),
                       const SizedBox(width: 5),
                       Text(
@@ -3344,7 +3378,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF312E81),
+                          color: AppColors.primaryDeep,
                         ),
                       ),
                     ],
@@ -3438,7 +3472,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
             height: 34,
             child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: Color(0xFF4F46E5),
+              color: AppColors.primary,
             ),
           ),
           const SizedBox(height: 14),
@@ -3468,7 +3502,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
       ),
       child: Column(
         children: [
-          const Icon(LucideIcons.users, size: 36, color: Color(0xFF4F46E5)),
+          const Icon(LucideIcons.users, size: 36, color: AppColors.primary),
           const SizedBox(height: 10),
           Text(
             isSinhala
@@ -3564,7 +3598,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
     // Highlight selected column gently
     final selectedCenterX = colWidth * selectedIndex + colWidth / 2;
     final colHighlight = Paint()
-      ..color = const Color(0xFF4F46E5).withValues(alpha: 0.045);
+      ..color = AppColors.primary.withValues(alpha: 0.04);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(
@@ -3591,7 +3625,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
 
     if (points.isEmpty) {
       final dashedPaint = Paint()
-        ..color = const Color(0xFF4F46E5).withValues(alpha: 0.22)
+        ..color = AppColors.primary.withValues(alpha: 0.22)
         ..strokeWidth = 1.5;
       final yMid = topPad + chartHeight * 0.5;
       canvas.drawLine(
@@ -3618,8 +3652,8 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
       final fillPaint = Paint()
         ..shader = LinearGradient(
           colors: [
-            const Color(0xFF4F46E5).withValues(alpha: 0.22),
-            const Color(0xFF0D9488).withValues(alpha: 0.02),
+            AppColors.primary.withValues(alpha: 0.22),
+            AppColors.primary.withValues(alpha: 0.01),
           ],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -3627,7 +3661,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
       canvas.drawPath(fillPath, fillPaint);
 
       final strokePaint = Paint()
-        ..color = const Color(0xFF4F46E5)
+        ..color = AppColors.primary
         ..strokeWidth = 2.8
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
@@ -3635,7 +3669,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
       canvas.drawPath(linePath, strokePaint);
     } else {
       final guidePaint = Paint()
-        ..color = const Color(0xFF4F46E5).withValues(alpha: 0.22)
+        ..color = AppColors.primary.withValues(alpha: 0.2)
         ..strokeWidth = 1.5;
       canvas.drawLine(
         points.first.value,
@@ -3656,7 +3690,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
         canvas.drawCircle(
           pos,
           10,
-          Paint()..color = const Color(0xFF4F46E5).withValues(alpha: 0.16),
+          Paint()..color = AppColors.primary.withValues(alpha: 0.16),
         );
       }
 
@@ -3665,8 +3699,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
         pos,
         isSel ? 6 : 5,
         Paint()
-          ..color =
-              isBest ? const Color(0xFF312E81) : const Color(0xFF4F46E5)
+          ..color = isBest ? AppColors.primaryDeep : AppColors.primary
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.8,
       );
@@ -3677,7 +3710,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w800,
-            color: isSel ? const Color(0xFF312E81) : AppColors.navy,
+            color: isSel ? AppColors.primaryDeep : AppColors.navy,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -3694,7 +3727,7 @@ class _CognitiveWeeklyTrendPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(selectedCenterX, topPad + chartHeight),
         3.5,
-        Paint()..color = const Color(0xFF4F46E5).withValues(alpha: 0.45),
+        Paint()..color = AppColors.primary.withValues(alpha: 0.45),
       );
     }
   }
@@ -3832,394 +3865,4 @@ class _DomainSummaryData {
     required this.color,
     required this.bgColor,
   });
-}
-
-// =============================================================================
-// BESPOKE COGNITIVE BACKGROUND ANIMATION: NEURAL SYNAPSE CONSTELLATION
-// =============================================================================
-
-class _CognitiveNeuralConstellationBackdrop extends StatefulWidget {
-  const _CognitiveNeuralConstellationBackdrop();
-
-  @override
-  State<_CognitiveNeuralConstellationBackdrop> createState() =>
-      _CognitiveNeuralConstellationBackdropState();
-}
-
-class _CognitiveNeuralConstellationBackdropState
-    extends State<_CognitiveNeuralConstellationBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 26),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: IgnorePointer(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            return CustomPaint(
-              painter: _NeuralConstellationPainter(t: _controller.value),
-              size: Size.infinite,
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _NeuralNodeSeed {
-  final double baseX;
-  final double baseY;
-  final double ampX;
-  final double ampY;
-  final double freqX;
-  final double freqY;
-  final double phase;
-  final double radius;
-  final bool isTeal;
-
-  const _NeuralNodeSeed({
-    required this.baseX,
-    required this.baseY,
-    required this.ampX,
-    required this.ampY,
-    required this.freqX,
-    required this.freqY,
-    required this.phase,
-    required this.radius,
-    required this.isTeal,
-  });
-}
-
-class _NeuralConstellationPainter extends CustomPainter {
-  final double t;
-
-  _NeuralConstellationPainter({required this.t});
-
-  static const List<_NeuralNodeSeed> _seeds = [
-    _NeuralNodeSeed(baseX: 0.05, baseY: 0.08, ampX: 0.025, ampY: 0.022, freqX: 1, freqY: 2, phase: 0.2, radius: 4.0, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.14, baseY: 0.20, ampX: 0.030, ampY: 0.018, freqX: 2, freqY: 1, phase: 1.1, radius: 3.4, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.04, baseY: 0.36, ampX: 0.022, ampY: 0.028, freqX: 1, freqY: 1, phase: 2.3, radius: 4.4, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.12, baseY: 0.54, ampX: 0.028, ampY: 0.024, freqX: 2, freqY: 1, phase: 3.0, radius: 3.6, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.05, baseY: 0.72, ampX: 0.024, ampY: 0.026, freqX: 1, freqY: 2, phase: 4.2, radius: 4.2, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.15, baseY: 0.88, ampX: 0.030, ampY: 0.020, freqX: 1, freqY: 1, phase: 5.1, radius: 3.8, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.28, baseY: 0.10, ampX: 0.026, ampY: 0.022, freqX: 1, freqY: 2, phase: 0.9, radius: 3.5, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.36, baseY: 0.28, ampX: 0.024, ampY: 0.025, freqX: 2, freqY: 1, phase: 2.0, radius: 3.2, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.29, baseY: 0.62, ampX: 0.028, ampY: 0.020, freqX: 1, freqY: 2, phase: 3.8, radius: 3.6, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.38, baseY: 0.85, ampX: 0.025, ampY: 0.022, freqX: 2, freqY: 1, phase: 4.9, radius: 4.0, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.52, baseY: 0.06, ampX: 0.030, ampY: 0.018, freqX: 1, freqY: 1, phase: 1.7, radius: 4.2, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.56, baseY: 0.42, ampX: 0.025, ampY: 0.026, freqX: 2, freqY: 1, phase: 2.8, radius: 3.2, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.50, baseY: 0.78, ampX: 0.026, ampY: 0.024, freqX: 1, freqY: 2, phase: 0.5, radius: 3.8, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.68, baseY: 0.14, ampX: 0.028, ampY: 0.022, freqX: 2, freqY: 1, phase: 3.4, radius: 3.6, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.74, baseY: 0.34, ampX: 0.022, ampY: 0.026, freqX: 1, freqY: 2, phase: 1.5, radius: 4.0, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.70, baseY: 0.66, ampX: 0.026, ampY: 0.020, freqX: 1, freqY: 1, phase: 4.6, radius: 3.5, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.78, baseY: 0.90, ampX: 0.024, ampY: 0.022, freqX: 2, freqY: 1, phase: 2.2, radius: 4.1, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.88, baseY: 0.09, ampX: 0.026, ampY: 0.024, freqX: 1, freqY: 2, phase: 0.7, radius: 4.3, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.95, baseY: 0.26, ampX: 0.020, ampY: 0.026, freqX: 2, freqY: 1, phase: 2.6, radius: 3.8, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.89, baseY: 0.48, ampX: 0.025, ampY: 0.022, freqX: 1, freqY: 1, phase: 3.9, radius: 4.4, isTeal: true),
-    _NeuralNodeSeed(baseX: 0.96, baseY: 0.68, ampX: 0.022, ampY: 0.025, freqX: 1, freqY: 2, phase: 5.4, radius: 3.6, isTeal: false),
-    _NeuralNodeSeed(baseX: 0.91, baseY: 0.86, ampX: 0.026, ampY: 0.020, freqX: 2, freqY: 1, phase: 1.3, radius: 4.0, isTeal: true),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double angle = t * 2 * math.pi;
-
-    // 1. Soft breathing Aurora mesh orbs (Indigo, Violet, Teal)
-    final orb1Center = Offset(
-      size.width * (0.14 + 0.06 * math.sin(angle)),
-      size.height * (0.18 + 0.05 * math.cos(angle)),
-    );
-    final orb2Center = Offset(
-      size.width * (0.86 + 0.05 * math.cos(angle * 0.9)),
-      size.height * (0.24 + 0.06 * math.sin(angle)),
-    );
-    final orb3Center = Offset(
-      size.width * (0.50 + 0.08 * math.sin(angle + 1.4)),
-      size.height * (0.82 + 0.05 * math.cos(angle + 0.8)),
-    );
-
-    _drawGlowOrb(
-      canvas,
-      orb1Center,
-      math.max(size.width, size.height) * 0.34,
-      const Color(0xFF6366F1).withValues(alpha: 0.11),
-    );
-    _drawGlowOrb(
-      canvas,
-      orb2Center,
-      math.max(size.width, size.height) * 0.32,
-      const Color(0xFF0D9488).withValues(alpha: 0.11),
-    );
-    _drawGlowOrb(
-      canvas,
-      orb3Center,
-      math.max(size.width, size.height) * 0.36,
-      const Color(0xFF8B5CF6).withValues(alpha: 0.10),
-    );
-
-    // 2. Compute smooth harmonic positions for all 22 neural nodes
-    final List<Offset> positions = List.generate(_seeds.length, (i) {
-      final s = _seeds[i];
-      final x = (s.baseX + s.ampX * math.sin(angle * s.freqX + s.phase)) *
-          size.width;
-      final y = (s.baseY + s.ampY * math.cos(angle * s.freqY + s.phase)) *
-          size.height;
-      return Offset(x, y);
-    });
-
-    // 3. Draw luminous synapse connections & travelling synaptic light pulses
-    final double maxLinkDist = math.min(size.width, size.height) * 0.28 + 90;
-    int edgeCounter = 0;
-
-    for (int i = 0; i < positions.length; i++) {
-      for (int j = i + 1; j < positions.length; j++) {
-        final p1 = positions[i];
-        final p2 = positions[j];
-        final dist = (p1 - p2).distance;
-        if (dist < maxLinkDist) {
-          final strength = (1.0 - dist / maxLinkDist).clamp(0.0, 1.0);
-          final bool tealEdge = _seeds[i].isTeal || _seeds[j].isTeal;
-          final Color edgeColor =
-              tealEdge ? const Color(0xFF0D9488) : const Color(0xFF4F46E5);
-
-          final linePaint = Paint()
-            ..color = edgeColor.withValues(alpha: 0.20 * strength)
-            ..strokeWidth = 1.0 + 0.9 * strength
-            ..style = PaintingStyle.stroke;
-          canvas.drawLine(p1, p2, linePaint);
-
-          // Travelling synaptic pulse along every 3rd active pathway
-          if (edgeCounter % 3 == 0 && strength > 0.22) {
-            final pulsePhase = (t * 2.5 + edgeCounter * 0.19) % 1.0;
-            final pulsePos = Offset.lerp(p1, p2, pulsePhase)!;
-            canvas.drawCircle(
-              pulsePos,
-              4.2 * strength,
-              Paint()..color = edgeColor.withValues(alpha: 0.22 * strength),
-            );
-            canvas.drawCircle(
-              pulsePos,
-              2.1,
-              Paint()..color = edgeColor.withValues(alpha: 0.55 * strength),
-            );
-          }
-          edgeCounter++;
-        }
-      }
-    }
-
-    // 4. Expanding concentric memory ripples around 3 anchor nodes
-    const rippleIndices = [2, 11, 19];
-    for (int rIdx = 0; rIdx < rippleIndices.length; rIdx++) {
-      final pos = positions[rippleIndices[rIdx]];
-      final rippleProgress = (t * 1.6 + rIdx * 0.33) % 1.0;
-      final rippleRadius = 10.0 + rippleProgress * 58.0;
-      final rippleAlpha = (1.0 - rippleProgress) * 0.24;
-      final rippleColor = rIdx.isEven
-          ? const Color(0xFF6D28D9)
-          : const Color(0xFF0D9488);
-      canvas.drawCircle(
-        pos,
-        rippleRadius,
-        Paint()
-          ..color = rippleColor.withValues(alpha: rippleAlpha)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.4,
-      );
-    }
-
-    // 5. Draw glowing neural nodes
-    for (int i = 0; i < positions.length; i++) {
-      final pos = positions[i];
-      final s = _seeds[i];
-      final pulse = 0.78 + 0.22 * math.sin(angle * 2 + s.phase);
-      final color =
-          s.isTeal ? const Color(0xFF0D9488) : const Color(0xFF4F46E5);
-
-      canvas.drawCircle(
-        pos,
-        s.radius * 2.5 * pulse,
-        Paint()..color = color.withValues(alpha: 0.11 * pulse),
-      );
-      canvas.drawCircle(
-        pos,
-        s.radius,
-        Paint()..color = Colors.white.withValues(alpha: 0.85),
-      );
-      canvas.drawCircle(
-        pos,
-        s.radius,
-        Paint()
-          ..color = color.withValues(alpha: 0.45)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
-  }
-
-  void _drawGlowOrb(Canvas canvas, Offset center, double radius, Color color) {
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    final paint = Paint()
-      ..shader = RadialGradient(
-        colors: [color, color.withValues(alpha: 0.0)],
-      ).createShader(rect);
-    canvas.drawCircle(center, radius, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _NeuralConstellationPainter oldDelegate) {
-    return oldDelegate.t != t;
-  }
-}
-
-/// Delicate translucent foreground clarity sparkles & memory rings that float
-/// gently over the viewport edges without obstructing cards or clicks.
-class _CognitiveForegroundShimmer extends StatefulWidget {
-  const _CognitiveForegroundShimmer();
-
-  @override
-  State<_CognitiveForegroundShimmer> createState() =>
-      _CognitiveForegroundShimmerState();
-}
-
-class _CognitiveForegroundShimmerState
-    extends State<_CognitiveForegroundShimmer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 18),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          return CustomPaint(
-            painter: _ClaritySparklePainter(t: _controller.value),
-            size: Size.infinite,
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _ClaritySparklePainter extends CustomPainter {
-  final double t;
-
-  _ClaritySparklePainter({required this.t});
-
-  static const List<List<double>> _sparkles = [
-    // [xFrac, yFrac, size, phase, isTeal(0/1), isHex(0/1)]
-    [0.03, 0.22, 9.0, 0.2, 0, 0],
-    [0.97, 0.16, 10.0, 1.3, 1, 0],
-    [0.96, 0.48, 8.5, 2.5, 0, 1],
-    [0.025, 0.60, 9.5, 3.7, 1, 1],
-    [0.975, 0.78, 9.0, 4.9, 1, 0],
-    [0.04, 0.88, 8.0, 5.6, 0, 0],
-    [0.52, 0.025, 8.0, 2.1, 1, 0],
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final angle = t * 2 * math.pi;
-
-    for (final sp in _sparkles) {
-      final baseX = sp[0] * size.width;
-      final baseY = sp[1] * size.height;
-      final radius = sp[2];
-      final phase = sp[3];
-      final isTeal = sp[4] == 1;
-      final isHex = sp[5] == 1;
-
-      final dx = baseX + math.sin(angle + phase) * 14.0;
-      final dy = baseY + math.cos(angle * 1.2 + phase) * 18.0;
-      final twinkle = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(angle * 2 + phase));
-      final color = (isTeal
-              ? const Color(0xFF0D9488)
-              : const Color(0xFF6D28D9))
-          .withValues(alpha: 0.24 * twinkle);
-
-      canvas.save();
-      canvas.translate(dx, dy);
-      canvas.rotate(angle * 0.4 + phase);
-
-      if (isHex) {
-        final hexPath = Path();
-        for (int k = 0; k < 6; k++) {
-          final a = (k * math.pi / 3);
-          final px = math.cos(a) * radius;
-          final py = math.sin(a) * radius;
-          if (k == 0) {
-            hexPath.moveTo(px, py);
-          } else {
-            hexPath.lineTo(px, py);
-          }
-        }
-        hexPath.close();
-        canvas.drawPath(
-          hexPath,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
-      } else {
-        // 4-point clarity star (✦)
-        final starPath = Path();
-        for (int k = 0; k < 8; k++) {
-          final a = k * math.pi / 4;
-          final r = k.isEven ? radius : radius * 0.30;
-          final px = math.cos(a) * r;
-          final py = math.sin(a) * r;
-          if (k == 0) {
-            starPath.moveTo(px, py);
-          } else {
-            starPath.lineTo(px, py);
-          }
-        }
-        starPath.close();
-        canvas.drawPath(starPath, Paint()..color = color);
-      }
-
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ClaritySparklePainter oldDelegate) {
-    return oldDelegate.t != t;
-  }
 }
