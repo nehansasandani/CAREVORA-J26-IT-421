@@ -1040,8 +1040,6 @@ class _AlertsNotificationsPageState
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Left severity indicator strip
-              Container(width: 5.5, color: stripColor),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(18),
