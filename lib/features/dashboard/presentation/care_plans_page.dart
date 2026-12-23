@@ -441,23 +441,20 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF312E81),
-            Color(0xFF6D28D9),
-            Color(0xFF0D9488),
-          ],
+          colors: [Color(0xFFFFFFFF), Color(0xFFFAF8FF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.22),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -471,14 +468,18 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.26)),
+                  color: AppColors.lavenderBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE4DCF9)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.sparkles, size: 13, color: Colors.white),
+                    const Icon(
+                      LucideIcons.sparkles,
+                      size: 13,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -487,8 +488,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                             : 'MULTIMODAL CLINICAL GUIDANCE • $homeName',
                         style: const TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
                           letterSpacing: 0.2,
                         ),
                         overflow: TextOverflow.ellipsis,
@@ -502,17 +503,17 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
+                      color: AppColors.lavenderBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                      border: Border.all(color: const Color(0xFFE4DCF9)),
                     ),
                     child: const Icon(
                       LucideIcons.clipboardList,
-                      color: Colors.white,
-                      size: 20,
+                      color: AppColors.primary,
+                      size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -520,9 +521,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                     child: Text(
                       isSi ? 'සත්කාර සැලසුම්' : 'Care Plans Management',
                       style: const TextStyle(
-                        fontSize: 24,
+                        fontSize: 25,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        color: AppColors.navy,
                         letterSpacing: -0.4,
                       ),
                     ),
@@ -538,9 +539,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                     : (isSi
                         ? 'නේවාසිකයෙකු තෝරා මතක, මානසික සහ ශරීර සෞඛ්‍ය සඳහා සැකසූ සත්කාර සැලසුම් පරීක්ෂා කරන්න.'
                         : 'Select a resident to review structured, risk-based care plans across Cognitive, Emotional, and Metabolic wellness domains.'),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.88),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.body,
                   height: 1.45,
                 ),
               ),

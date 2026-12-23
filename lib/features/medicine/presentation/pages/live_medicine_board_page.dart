@@ -206,7 +206,7 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
           padding: const EdgeInsets.fromLTRB(24, 22, 24, 36),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1280),
+              constraints: const BoxConstraints(maxWidth: 1240),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -310,7 +310,7 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
 
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 290),
+      constraints: const BoxConstraints(minHeight: 185),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -331,7 +331,7 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: FractionallySizedBox(
-                  widthFactor: 0.58,
+                  widthFactor: 0.72,
                   heightFactor: 1.0,
                   child: Image.asset(
                     'assets/images/live_medicine_board_hero.jpg',
@@ -349,10 +349,10 @@ class _LiveMedicineBoardPageState extends ConsumerState<LiveMedicineBoardPage> {
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    stops: const [0.0, 0.42, 0.52, 0.62, 1.0],
+                    stops: const [0.0, 0.28, 0.40, 0.52, 1.0],
                     colors: [
-                      Colors.white,
-                      Colors.white,
+                      const Color(0xFFF3EEFF),
+                      const Color(0xFFFAF8FF),
                       Colors.white.withValues(alpha: 0.72),
                       Colors.transparent,
                       Colors.transparent,

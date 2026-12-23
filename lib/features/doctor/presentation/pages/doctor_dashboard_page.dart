@@ -1021,7 +1021,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
       },
       child: Container(
         width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 290),
+        constraints: const BoxConstraints(minHeight: 185),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -1062,8 +1062,8 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                       end: Alignment.centerRight,
                       stops: const [0.0, 0.40, 0.50, 0.60, 1.0],
                       colors: [
-                        Colors.white,
-                        Colors.white,
+                        const Color(0xFFF3EEFF),
+                        const Color(0xFFFAF8FF),
                         Colors.white.withValues(alpha: 0.72),
                         Colors.transparent,
                         Colors.transparent,

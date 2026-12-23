@@ -867,10 +867,10 @@ class _CareStationHelpPageState extends ConsumerState<CareStationHelpPage> {
     return Scaffold(
       backgroundColor: CareStationPalette.warmOffWhite,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 36),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1520),
+            constraints: const BoxConstraints(maxWidth: 1240),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

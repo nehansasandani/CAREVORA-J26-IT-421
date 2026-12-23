@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -822,9 +824,14 @@ class _CaregiverSocialAuditDashboardPageState
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
-          children: list
-              .map((item) => _buildResidentCard(item, itemWidth))
-              .toList(),
+          children: List.generate(
+            list.length,
+            (index) => _ResidentLiquidGlassCard(
+              index: index,
+              width: itemWidth,
+              child: _buildResidentCard(list[index], itemWidth),
+            ),
+          ),
         );
       },
     );
@@ -848,19 +855,11 @@ class _CaregiverSocialAuditDashboardPageState
     final isSinhala = ref.watch(languageProvider).isSinhala;
 
     return Container(
-      width: width,
+      width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFDCD3F8), width: 1.15),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -898,18 +897,19 @@ class _CaregiverSocialAuditDashboardPageState
                       Text(
                         item.name,
                         style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.navy,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
-                        'Room: ${item.roomNumber ?? "101"} • Age: ${item.age ?? 75} • ID: ${item.residentId}',
+                        'Room ${item.roomNumber ?? "101"} • Age ${item.age ?? 75} • ID ${item.residentId}',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
                           color: AppColors.muted,
                         ),
                       ),
@@ -1192,26 +1192,42 @@ class _CaregiverSocialAuditDashboardPageState
                 ),
               ),
               const SizedBox(width: 8),
-              ElevatedButton.icon(
-                onPressed: () => _openAuditDialogForResident(item),
-                icon: const Icon(LucideIcons.clipboardPlus, size: 14),
-                label: Text(
-                  hasAudit ? 'Re-Audit' : 'Record Audit',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primaryDeep],
                   ),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                child: ElevatedButton.icon(
+                  onPressed: () => _openAuditDialogForResident(item),
+                  icon: const Icon(LucideIcons.clipboardPlus, size: 14),
+                  label: Text(
+                    hasAudit ? 'Re-Audit' : 'Record Audit',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                   ),
                 ),
               ),
@@ -1340,112 +1356,175 @@ class _CaregiverSocialAuditDashboardPageState
             ],
           ),
           const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              headingRowColor: WidgetStateProperty.all(
-                AppColors.surfaceSecondary,
-              ),
-              columns: const [
-                DataColumn(
-                  label: Text(
-                    'Resident',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFE4DCF9)),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                ),
-                DataColumn(
-                  label: Text(
-                    'Audit Date',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
-                ),
-                DataColumn(
-                  label: Text(
-                    'Caregiver / Staff',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
-                ),
-                DataColumn(
-                  label: Text(
-                    'Social Score',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
-                ),
-                DataColumn(
-                  label: Text(
-                    'Peer Interaction',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
-                ),
-                DataColumn(
-                  label: Text(
-                    'Reporting Window',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
-                ),
-              ],
-              rows: recent.map((audit) {
-                return DataRow(
-                  cells: [
-                    DataCell(
-                      Text(
-                        audit.residentName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                      child: DataTable(
+                        headingRowColor: WidgetStateProperty.all(
+                          AppColors.lavenderBg,
                         ),
-                      ),
-                    ),
-                    DataCell(
-                      Text(
-                        _formatDateTime(audit.auditDate),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    DataCell(
-                      Text(
-                        audit.caregiverName,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          audit.socialScore != null
-                              ? '${audit.socialScore!.toStringAsFixed(1)}%'
-                              : 'N/A',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF166534),
+                        dividerThickness: 0.7,
+                        dataRowMinHeight: 50,
+                        dataRowMaxHeight: 56,
+                        columnSpacing: 28,
+                        columns: const [
+                          DataColumn(
+                            label: Text(
+                              'Resident',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
                           ),
-                        ),
+                          DataColumn(
+                            label: Text(
+                              'Audit Date',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Caregiver / Staff',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Social Score',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Peer Interaction',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                          DataColumn(
+                            label: Text(
+                              'Reporting Window',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ),
+                        ],
+                        rows: recent.map((audit) {
+                          return DataRow(
+                            cells: [
+                              DataCell(
+                                Text(
+                                  audit.residentName,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  _formatDateTime(audit.auditDate),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  audit.caregiverName,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFFA7F3D0),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    audit.socialScore != null
+                                        ? '${audit.socialScore!.toStringAsFixed(1)}%'
+                                        : 'N/A',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF047857),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  audit.peerInteractionLevel.label
+                                      .split('(')[0]
+                                      .trim(),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.body,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Text(
+                                  '${audit.reportingPeriodDays} Days',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ),
-                    DataCell(
-                      Text(
-                        audit.peerInteractionLevel.label.split('(')[0].trim(),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    DataCell(
-                      Text(
-                        '${audit.reportingPeriodDays} Days',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ],
-                );
-              }).toList(),
-            ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -1488,6 +1567,101 @@ class _CaregiverSocialAuditDashboardPageState
             child: const Text('Try Again'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Subtle translucent liquid-glass frame + staggered entrance & hover animation
+/// for Resident Profile Cards in the Social Audit Dashboard.
+class _ResidentLiquidGlassCard extends StatefulWidget {
+  final int index;
+  final double width;
+  final Widget child;
+
+  const _ResidentLiquidGlassCard({
+    required this.index,
+    required this.width,
+    required this.child,
+  });
+
+  @override
+  State<_ResidentLiquidGlassCard> createState() =>
+      _ResidentLiquidGlassCardState();
+}
+
+class _ResidentLiquidGlassCardState extends State<_ResidentLiquidGlassCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return SizedBox(
+      width: widget.width,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.0, end: 1.0),
+          duration: Duration(
+            milliseconds: reduceMotion ? 0 : 280 + (widget.index % 6) * 50,
+          ),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) {
+            return Opacity(
+              opacity: t.clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(0, (1.0 - t) * 12.0),
+                child: child,
+              ),
+            );
+          },
+          child: AnimatedContainer(
+            duration: Duration(milliseconds: reduceMotion ? 0 : 190),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(
+              0,
+              (_hovered && !reduceMotion) ? -3.0 : 0.0,
+              0,
+            ),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.74),
+                  const Color(0xFFEDE8FF).withValues(alpha: 0.48),
+                  Colors.white.withValues(alpha: 0.60),
+                ],
+              ),
+              border: Border.all(
+                color: _hovered
+                    ? AppColors.primary.withValues(alpha: 0.42)
+                    : const Color(0xFFDCD3F8).withValues(alpha: 0.9),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (_hovered ? AppColors.primary : AppColors.navy)
+                      .withValues(alpha: _hovered ? 0.12 : 0.05),
+                  blurRadius: _hovered ? 22 : 14,
+                  offset: Offset(0, _hovered ? 8 : 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: widget.child,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
