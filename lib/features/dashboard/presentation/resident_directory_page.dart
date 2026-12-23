@@ -1467,228 +1467,226 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
 
     return Container(
       width: double.infinity,
-      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(minHeight: 235),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 18,
+            color: AppColors.navy.withValues(alpha: 0.05),
+            blurRadius: 20,
             offset: const Offset(0, 6),
           ),
         ],
       ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: const Color(0xFFE5E0F3),
-          width: 1.0,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/resident_directory_hero.jpg',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.35, -0.22),
-              errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/elder_hero_banner_bg.jpg',
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: AppColors.lavenderBg,
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: const [0.0, 0.36, 0.50, 0.68, 1.0],
-                    colors: [
-                      Colors.white.withValues(alpha: 0.98),
-                      Colors.white.withValues(alpha: 0.92),
-                      Colors.white.withValues(alpha: 0.45),
-                      Colors.white.withValues(alpha: 0.05),
-                      Colors.transparent,
-                    ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FractionallySizedBox(
+                  widthFactor: 0.68,
+                  heightFactor: 1.0,
+                  child: Image.asset(
+                    'assets/images/resident_directory_hero.jpg',
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0.35, -0.22),
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, _, _) => Image.asset(
+                      'assets/images/elder_hero_banner_bg.jpg',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const ColoredBox(color: AppColors.lavenderBg),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppColors.lavenderBg,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFFE9E1FF),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.34, 0.46, 0.56, 1.0],
+                      colors: [
+                        const Color(0xFFF6F2FF),
+                        const Color(0xFFFAF8FF),
+                        Colors.white.withValues(alpha: 0.68),
+                        Colors.transparent,
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 540),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.lavenderBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE4DCF9)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(badgeIcon, size: 13, color: AppColors.primary),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              badgeText,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                                letterSpacing: 0.2,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    const SizedBox(height: 12),
+                    Row(
                       children: [
-                        Icon(badgeIcon, size: 13, color: AppColors.primary),
-                        const SizedBox(width: 6),
-                        Flexible(
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE4DCF9)),
+                          ),
+                          child: Icon(
+                            auth.isElder
+                                ? LucideIcons.heartHandshake
+                                : LucideIcons.users,
+                            color: AppColors.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
                           child: Text(
-                            badgeText,
+                            titleText,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 24,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                              letterSpacing: 0.2,
+                              color: AppColors.navy,
+                              letterSpacing: -0.3,
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: AppColors.lavenderBg,
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: const Color(0xFFE9E1FF),
-                          ),
-                        ),
-                        child: Icon(
-                          auth.isElder ? LucideIcons.heartHandshake : LucideIcons.users,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
+                    const SizedBox(height: 8),
+                    Text(
+                      subtitleText,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.body,
+                        height: 1.45,
                       ),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          titleText,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.navy,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitleText,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.body,
-                      height: 1.45,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (!auth.isElder)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.people_alt_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isSi
-                                    ? 'නේවාසිකයින් $scopedCount'
-                                    : '$scopedCount Residents',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      Material(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          onTap: _isLoading ? null : _fetchData,
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (!auth.isElder)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 9,
+                            ),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFFE5E0F3),
+                                color: const Color(0xFFA7F3D0),
                               ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (_isLoading)
-                                  const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.primary,
-                                    ),
-                                  )
-                                else
-                                  const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 16,
-                                    color: AppColors.navy,
-                                  ),
-                                const SizedBox(width: 6),
+                                const Icon(
+                                  LucideIcons.users,
+                                  size: 15,
+                                  color: Color(0xFF059669),
+                                ),
+                                const SizedBox(width: 7),
                                 Text(
-                                  isSi ? 'නැවුම් කරන්න' : 'Refresh',
+                                  isSi
+                                      ? 'නේවාසිකයින් $scopedCount'
+                                      : '$scopedCount Residents',
                                   style: const TextStyle(
                                     fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.navy,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF047857),
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                        OutlinedButton.icon(
+                          onPressed: _isLoading ? null : _fetchData,
+                          icon: _isLoading
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.primary,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.refreshCw, size: 14),
+                          label: Text(isSi ? 'නැවුම් කරන්න' : 'Refresh'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            backgroundColor: AppColors.lavenderBg.withValues(
+                              alpha: 0.92,
+                            ),
+                            side: const BorderSide(color: Color(0xFFE4DCF9)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

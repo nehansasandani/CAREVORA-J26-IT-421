@@ -429,15 +429,15 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
   Color _mealColor(_DanaMealType type) {
     switch (type) {
       case _DanaMealType.breakfast:
-        return const Color(0xFFD97706);
+        return AppColors.primary;
       case _DanaMealType.lunch:
-        return const Color(0xFF059669);
+        return const Color(0xFF0D9488);
       case _DanaMealType.eveningTea:
-        return const Color(0xFF7C3AED);
+        return const Color(0xFF8B5CF6);
       case _DanaMealType.dinner:
-        return const Color(0xFF2563EB);
+        return AppColors.primaryDeep;
       case _DanaMealType.supplies:
-        return const Color(0xFFDB2777);
+        return AppColors.primary;
     }
   }
 
@@ -2584,6 +2584,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(19),
           child: Stack(
+            alignment: Alignment.centerLeft,
             children: [
               Positioned.fill(
                 child: Align(
@@ -2719,19 +2720,42 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        isSinhala
-                            ? 'ආදරයෙන් පිරිනමන දාන සහ පරිත්‍යාග'
-                            : 'Meals Made with Love',
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.navy,
-                          letterSpacing: -0.4,
-                          height: 1.15,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFE4DCF9),
+                              ),
+                            ),
+                            child: const Icon(
+                              LucideIcons.utensilsCrossed,
+                              color: AppColors.primary,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              isSinhala
+                                  ? 'ආදරයෙන් පිරිනමන දාන සහ පරිත්‍යාග'
+                                  : 'Meals Made with Love',
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: -0.3,
+                                height: 1.15,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
                         isSinhala
                             ? 'වෙන්කරගත් දාන, වැඩිහිටි ගණන, භාරගත් ද්‍රව්‍ය සහ දින 2 ඇමතුම් මතක් කිරීම් පහසුවෙන් කළමනාකරණය කරන්න.'
@@ -2828,8 +2852,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         isSinhala ? 'දින 2 ඇතුළත මතක් කළ යුතු' : 'Call Reminders',
         '$dueSoonCount',
         isSinhala ? 'අමතා තහවුරු කරන්න' : 'Pending call confirmation',
-        dueSoonCount > 0 ? const Color(0xFFDC2626) : const Color(0xFF0D9488),
-        dueSoonCount > 0 ? const Color(0xFFFEF2F2) : const Color(0xFFCCFBF1),
+        AppColors.primary,
+        AppColors.lavenderBg,
+        Colors.white,
         _activeTab == _DanaFilterTab.dueSoon,
       ),
       (
@@ -2837,8 +2862,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         isSinhala ? 'ඉදිරි දාන වෙන්කිරීම්' : 'Upcoming Bookings',
         '$upcomingCount',
         isSinhala ? 'සැලසුම් කළ දාන' : 'Scheduled meals & donations',
-        const Color(0xFF4F46E5),
-        const Color(0xFFEEF2FF),
+        AppColors.primary,
+        AppColors.lavenderBg,
+        Colors.white,
         _activeTab == _DanaFilterTab.upcoming,
       ),
       (
@@ -2846,8 +2872,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         isSinhala ? 'නේවාසික වැඩිහිටි ගණන' : 'Default Elder Headcount',
         '$_defaultResidentCount',
         isSinhala ? 'සෑම දානයකටම සාමාන්‍ය' : 'Elders at the home',
-        const Color(0xFF0284C7),
-        const Color(0xFFE0F2FE),
+        AppColors.primary,
+        AppColors.lavenderBg,
+        Colors.white,
         false,
       ),
       (
@@ -2855,8 +2882,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         isSinhala ? 'සම්පූර්ණ වූ දාන' : 'Completed Donations',
         '$completedCount',
         isSinhala ? 'සාර්ථකව ලැබුණු දාන' : 'Fulfilled donations',
-        const Color(0xFF059669),
-        const Color(0xFFDCFCE7),
+        AppColors.primary,
+        AppColors.lavenderBg,
+        Colors.white,
         _activeTab == _DanaFilterTab.completed,
       ),
     ];
@@ -2873,7 +2901,8 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           spacing: spacing,
           runSpacing: spacing,
           children: List.generate(cards.length, (i) {
-            final (icon, title, value, sub, color, softBg, isActive) = cards[i];
+            final (icon, title, value, sub, color, softBg, cardTint, isActive) =
+                cards[i];
             return SizedBox(
               width: w,
               child: Material(
@@ -2897,19 +2926,18 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                     duration: const Duration(milliseconds: 180),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.96),
+                      color: cardTint,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: isActive
-                            ? color.withValues(alpha: 0.70)
-                            : const Color(0xFFE5DEFF),
-                        width: isActive ? 1.6 : 1.15,
+                            ? AppColors.primary
+                            : const Color(0xFFE5E0F3),
+                        width: isActive ? 1.5 : 1.0,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (isActive ? color : const Color(0xFF4F46E5))
-                              .withValues(alpha: isActive ? 0.11 : 0.04),
-                          blurRadius: isActive ? 16 : 12,
+                          color: AppColors.navy.withValues(alpha: 0.03),
+                          blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
                       ],
@@ -2922,6 +2950,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           decoration: BoxDecoration(
                             color: softBg,
                             borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: const Color(0xFFE9E1FF)),
                           ),
                           child: Icon(icon, color: color, size: 20),
                         ),
@@ -3060,71 +3089,41 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFFFFF), Color(0xFFFFF8F5)],
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFEF4444).withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              height: 3.5,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFFF97316),
-                    Color(0xFFEF4444),
-                    Color(0xFFEC4899),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 15, 18, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFF97316), Color(0xFFEF4444)],
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFEF4444)
-                                  .withValues(alpha: 0.24),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          LucideIcons.bellRing,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.lavenderBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE9E1FF)),
+                    ),
+                    child: const Icon(
+                      LucideIcons.bellRing,
+                      color: AppColors.primary,
+                      size: 18,
+                    ),
+                  ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -3198,9 +3197,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 
@@ -3234,16 +3231,16 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           height: 42,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: mealClr.withValues(alpha: 0.11),
+            color: AppColors.lavenderBg,
             borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: mealClr.withValues(alpha: 0.28)),
+            border: Border.all(color: const Color(0xFFE4DCF9)),
           ),
           child: Text(
             initials,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13.5,
-              fontWeight: FontWeight.w900,
-              color: mealClr,
+              fontWeight: FontWeight.w800,
+              color: AppColors.primary,
             ),
           ),
         ),
@@ -3326,7 +3323,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                       const Icon(
                         LucideIcons.phone,
                         size: 12.5,
-                        color: Color(0xFF4F46E5),
+                        color: AppColors.primary,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -3334,7 +3331,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF312E81),
+                          color: AppColors.navy,
                         ),
                       ),
                     ],
@@ -3345,7 +3342,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                       const Icon(
                         LucideIcons.calendar,
                         size: 12.5,
-                        color: Color(0xFF64748B),
+                        color: AppColors.muted,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -3353,7 +3350,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF475569),
+                          color: AppColors.body,
                         ),
                       ),
                     ],
@@ -3364,7 +3361,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                       const Icon(
                         LucideIcons.users,
                         size: 12.5,
-                        color: Color(0xFF0D9488),
+                        color: AppColors.primary,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -3372,7 +3369,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F766E),
+                          color: AppColors.primary,
                         ),
                       ),
                     ],
@@ -3398,7 +3395,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF059669),
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -3415,9 +3412,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF4F46E5),
-            backgroundColor: const Color(0xFFFAF9FF),
-            side: const BorderSide(color: Color(0xFFD8CCFF)),
+            foregroundColor: AppColors.navy,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFFE5E0F3)),
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(11),
@@ -3430,16 +3427,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.page,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFF3E8FF)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1E1B4B).withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        border: Border.all(color: const Color(0xFFE5E0F3)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -3512,18 +3502,12 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
             duration: const Duration(milliseconds: 170),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10.5),
             decoration: BoxDecoration(
-              gradient: active
-                  ? const LinearGradient(
-                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    )
-                  : null,
+              color: active ? AppColors.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(13),
               boxShadow: active
                   ? [
                       BoxShadow(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
+                        color: AppColors.primary.withValues(alpha: 0.20),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -3537,7 +3521,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                 Icon(
                   t.$2,
                   size: 14.5,
-                  color: active ? Colors.white : const Color(0xFF4F46E5),
+                  color: active ? Colors.white : AppColors.primary,
                 ),
                 const SizedBox(width: 7),
                 Flexible(
@@ -3561,7 +3545,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                   decoration: BoxDecoration(
                     color: active
                         ? Colors.white.withValues(alpha: 0.22)
-                        : const Color(0xFFEEF2FF),
+                        : AppColors.lavenderBg,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
@@ -3569,7 +3553,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
-                      color: active ? Colors.white : const Color(0xFF4F46E5),
+                      color: active ? Colors.white : AppColors.primary,
                     ),
                   ),
                 ),
@@ -3652,7 +3636,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                   _buildSlotFilterPill(
                     icon: LucideIcons.layers,
                     label: isSinhala ? 'සියලු වේලාවන්' : 'All Slots',
-                    color: const Color(0xFF4F46E5),
+                    color: AppColors.primary,
                     selected: _mealFilter == null,
                     onTap: () => setState(() => _mealFilter = null),
                   ),
@@ -3728,7 +3712,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                   prefixIcon: const Icon(
                     LucideIcons.search,
                     size: 16,
-                    color: Color(0xFF4F46E5),
+                    color: AppColors.primary,
                   ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -3745,19 +3729,19 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                       : null,
                   isDense: true,
                   filled: true,
-                  fillColor: const Color(0xFFFAF9FF),
+                  fillColor: AppColors.lavenderBg.withValues(alpha: 0.55),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10.5,
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(99),
-                    borderSide: const BorderSide(color: Color(0xFFE5DEFF)),
+                    borderSide: const BorderSide(color: Color(0xFFE4DCF9)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(99),
                     borderSide: const BorderSide(
-                      color: Color(0xFF4F46E5),
+                      color: AppColors.primary,
                       width: 1.5,
                     ),
                   ),
@@ -3801,13 +3785,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-            color: selected
-                ? color.withValues(alpha: 0.13)
-                : const Color(0xFFFAF9FF),
+            color: selected ? AppColors.primary : Colors.white,
             borderRadius: BorderRadius.circular(99),
             border: Border.all(
-              color: selected ? color : const Color(0xFFE5DEFF),
-              width: selected ? 1.4 : 1.0,
+              color: selected ? AppColors.primary : const Color(0xFFE5E0F3),
+              width: 1.0,
             ),
           ),
           child: Row(
@@ -3817,13 +3799,15 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                 width: 20,
                 height: 20,
                 decoration: BoxDecoration(
-                  color: selected ? color : color.withValues(alpha: 0.12),
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : AppColors.lavenderBg,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   icon,
                   size: 11.5,
-                  color: selected ? Colors.white : color,
+                  color: selected ? Colors.white : AppColors.primary,
                 ),
               ),
               const SizedBox(width: 6),
@@ -3832,7 +3816,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: selected ? color : AppColors.navy,
+                  color: selected ? Colors.white : AppColors.navy,
                 ),
               ),
             ],
@@ -3868,46 +3852,37 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
         ? 'DN'
         : nameParts.take(2).map((p) => p[0]).join().toUpperCase();
 
+    const List<Color> headerWash = [Color(0xFFF6F2FF), Color(0xFFFAF9FF)];
+    const Color headerDivider = Color(0xFFEAE2FA);
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.97),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: urgent
-              ? const Color(0xFFF87171)
-              : (b.isCompleted
-                    ? const Color(0xFF86EFAC)
-                    : const Color(0xFFE5DEFF)),
-          width: urgent ? 1.6 : 1.2,
-        ),
+        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: (urgent ? const Color(0xFFEF4444) : const Color(0xFF4F46E5))
-                .withValues(alpha: 0.06),
+            color: AppColors.navy.withValues(alpha: 0.04),
             blurRadius: 16,
-            offset: const Offset(0, 6),
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              height: 3.5,
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: urgent
-                      ? const [Color(0xFFEF4444), Color(0xFFF97316)]
-                      : (b.isCompleted
-                            ? const [Color(0xFF059669), Color(0xFF14B8A6)]
-                            : [mealClr, const Color(0xFF4F46E5)]),
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: headerWash,
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3920,8 +3895,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: mealClr.withValues(alpha: 0.11),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: mealClr.withValues(alpha: 0.22),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -3956,8 +3934,15 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                     ? const Color(0xFFFEE2E2)
                                     : (days <= 5
                                           ? const Color(0xFFFEF3C7)
-                                          : const Color(0xFFF1F5F9))),
+                                          : Colors.white)),
                           borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: b.isCompleted
+                                ? const Color(0xFFA7F3D0)
+                                : (urgent
+                                      ? const Color(0xFFFECACA)
+                                      : const Color(0xFFE5E0F3)),
+                          ),
                         ),
                         child: Text(
                           _relativeDayChip(b, isSinhala),
@@ -3985,23 +3970,19 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                         height: 42,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              mealClr.withValues(alpha: 0.18),
-                              const Color(0xFFEEF2FF),
-                            ],
-                          ),
+                          color: Colors.white,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: mealClr.withValues(alpha: 0.35),
+                            color: const Color(0xFFDCD3F8),
+                            width: 1.5,
                           ),
                         ),
                         child: Text(
                           initials,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w900,
-                            color: mealClr,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -4039,9 +4020,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F3FF),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: const Color(0xFFDDD6FE)),
+                          border: Border.all(color: const Color(0xFFE4DCF9)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -4049,7 +4030,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             const Icon(
                               LucideIcons.users,
                               size: 13.5,
-                              color: Color(0xFF4F46E5),
+                              color: AppColors.primary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -4059,7 +4040,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF4F46E5),
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
@@ -4067,7 +4048,15 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: headerDivider),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
                   // Date, Phone & Reminder Status Chips
                   Wrap(
@@ -4080,9 +4069,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFAF9FF),
+                          color: AppColors.lavenderBg,
                           borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: const Color(0xFFE5DEFF)),
+                          border: Border.all(color: const Color(0xFFE4DCF9)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -4090,7 +4079,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             const Icon(
                               LucideIcons.calendar,
                               size: 13,
-                              color: Color(0xFF4F46E5),
+                              color: AppColors.primary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -4115,10 +4104,10 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: AppColors.lavenderBg,
                               borderRadius: BorderRadius.circular(99),
                               border: Border.all(
-                                color: const Color(0xFFBFDBFE),
+                                color: const Color(0xFFE4DCF9),
                               ),
                             ),
                             child: Row(
@@ -4127,15 +4116,15 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                 const Icon(
                                   LucideIcons.phone,
                                   size: 13,
-                                  color: Color(0xFF1D4ED8),
+                                  color: AppColors.primary,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
                                   b.phone,
                                   style: const TextStyle(
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF1D4ED8),
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
                                   ),
                                 ),
                               ],
@@ -4199,9 +4188,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                   Container(
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFAF9FF),
+                      color: const Color(0xFFF6F2FF),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0xFFEAE4FB)),
+                      border: Border.all(color: const Color(0xFFE4DCF9)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4227,7 +4216,7 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                 color:
                                     checkedCount == totalItems && totalItems > 0
                                     ? const Color(0xFF0D9488)
-                                    : const Color(0xFF4F46E5),
+                                    : AppColors.primary,
                               ),
                             ),
                           ],
@@ -4238,10 +4227,10 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                           child: LinearProgressIndicator(
                             value: verifyRatio,
                             minHeight: 4.5,
-                            backgroundColor: const Color(0xFFEDE9FE),
+                            backgroundColor: const Color(0xFFE5DEFB),
                             color: checkedCount == totalItems && totalItems > 0
                                 ? const Color(0xFF0D9488)
-                                : const Color(0xFF4F46E5),
+                                : AppColors.primary,
                           ),
                         ),
                         const SizedBox(height: 9),
@@ -4363,9 +4352,9 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                 ),
                               ),
                               style: FilledButton.styleFrom(
-                                backgroundColor: urgent
-                                    ? const Color(0xFFEF4444)
-                                    : const Color(0xFF4F46E5),
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 10,
@@ -4395,11 +4384,11 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF0F766E),
+                                foregroundColor: AppColors.primary,
                                 side: const BorderSide(
-                                  color: Color(0xFF99F6E4),
+                                  color: Color(0xFFE4DCF9),
                                 ),
-                                backgroundColor: const Color(0xFFF0FDFA),
+                                backgroundColor: AppColors.lavenderBg,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 13,
                                   vertical: 10,
@@ -4425,13 +4414,13 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEEF2FF),
+                              color: AppColors.lavenderBg,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: const Icon(
                               LucideIcons.pencil,
                               size: 15,
-                              color: Color(0xFF4F46E5),
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
@@ -4560,20 +4549,12 @@ class _DanaManagementPageState extends ConsumerState<DanaManagementPage> {
   }
 }
 
-/// Serene, restrained CAREVORA lavender/ivory ambient background wash.
+/// Clean flat CAREVORA page background matching Analytics Dashboard.
 class _DanaLotusAuroraBackdrop extends StatelessWidget {
   const _DanaLotusAuroraBackdrop();
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFCFBFF), Color(0xFFF6F3FF), Color(0xFFFAF9FD)],
-        ),
-      ),
-    );
+    return const ColoredBox(color: AppColors.page);
   }
 }

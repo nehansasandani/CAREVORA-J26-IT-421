@@ -16,10 +16,10 @@ class SettingsEditorialPalette {
   static const Color teal = AppColors.primary;
   static const Color tealTint = AppColors.lavenderBg;
 
-  static const Color warmOffWhite = Color(0xFFF8F9FB);
+  static const Color warmOffWhite = AppColors.page;
   static const Color crispWhite = Color(0xFFFFFFFF);
-  static const Color hairline = Color(0xFFE2E8F0);
-  static const Color subtleBorder = Color(0xFFE2E8F0);
+  static const Color hairline = Color(0xFFE5E0F3);
+  static const Color subtleBorder = Color(0xFFE5E0F3);
 
   static const Color mintTint = Color(0xFFF0FDF4);
   static const Color mintDark = Color(0xFF15803D);
@@ -169,6 +169,227 @@ class SettingsHeroBanner extends StatelessWidget {
         : (isSi
               ? 'සායනික දැනුම්දීම්, භාෂාව සහ ගිණුම් ආරක්ෂක සැකසුම් කළමනාකරණය කරන්න.'
               : 'Manage clinical alert preferences, display comfort, language, and account security.');
+
+    if (!isElder) {
+      return SettingsEntrance(
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 235),
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FractionallySizedBox(
+                        widthFactor: 0.72,
+                        heightFactor: 1.0,
+                        child: Image.asset(
+                          SettingsEditorialPalette.careSupportAsset,
+                          fit: BoxFit.cover,
+                          alignment: const Alignment(0.30, -0.78),
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, _, _) => const ColoredBox(
+                            color: SettingsEditorialPalette.softLavender,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            stops: const [0.0, 0.28, 0.42, 0.54, 1.0],
+                            colors: [
+                              const Color(0xFFF6F2FF),
+                              const Color(0xFFFAF8FF),
+                              Colors.white.withValues(alpha: 0.65),
+                              Colors.transparent,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 26,
+                      vertical: 24,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.lavenderBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: const Color(0xFFE4DCF9),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.shieldCheck,
+                                      size: 12,
+                                      color: AppColors.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      isSi
+                                          ? 'CAREVORA • සැකසුම්'
+                                          : 'CAREVORA • CAREGIVER SETTINGS',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                        letterSpacing: isSi ? 0.0 : 0.2,
+                                        fontFamilyFallback:
+                                            SettingsEditorialPalette
+                                                .fontFallback,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (preferencesSavedConfirmed)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: const Color(0xFFA7F3D0),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6.5,
+                                        height: 6.5,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFF059669),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        isSi
+                                            ? 'සැකසුම් සුරැකේ'
+                                            : 'Preferences Saved',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF047857),
+                                          fontFamilyFallback:
+                                              SettingsEditorialPalette
+                                                  .fontFallback,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: AppColors.lavenderBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFE4DCF9),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  LucideIcons.settings,
+                                  color: AppColors.primary,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  heading,
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
+                                    letterSpacing: isSi ? 0.0 : -0.3,
+                                    height: 1.15,
+                                    fontFamilyFallback:
+                                        SettingsEditorialPalette.fontFallback,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 440),
+                            child: Text(
+                              description,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.body,
+                                height: 1.45,
+                                fontFamilyFallback:
+                                    SettingsEditorialPalette.fontFallback,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     Widget buildContent({required bool isCompact}) {
       return Column(

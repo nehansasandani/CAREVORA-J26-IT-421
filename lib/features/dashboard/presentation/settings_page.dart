@@ -731,14 +731,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFF4F46E5).withValues(alpha: 0.28),
-          width: 1.3,
+          color: const Color(0xFFE5E0F3),
+          width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+            color: AppColors.navy.withValues(alpha: 0.04),
             blurRadius: 14,
-            offset: const Offset(0, 6),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -757,12 +757,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
+                    color: AppColors.lavenderBg,
                     borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE9E1FF)),
                   ),
                   child: const Icon(
                     LucideIcons.keyRound,
-                    color: Color(0xFF4F46E5),
+                    color: AppColors.primary,
                     size: 24,
                   ),
                 ),
@@ -834,18 +835,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: enabled
               ? AppColors.primary.withValues(alpha: 0.35)
-              : const Color(0xFFE2E8F0),
-          width: 1.0,
+              : const Color(0xFFE5E0F3),
+          width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -866,8 +867,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   decoration: BoxDecoration(
                     color: enabled
                         ? const Color(0xFFCCFBF1)
-                        : const Color(0xFFF1F5F9),
+                        : AppColors.lavenderBg,
                     borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: enabled
+                          ? const Color(0xFF99F6E4)
+                          : const Color(0xFFE9E1FF),
+                    ),
                   ),
                   child: Icon(
                     LucideIcons.scanFace,
@@ -1223,13 +1229,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1479,7 +1485,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ],
         ),
         const SizedBox(height: 10),
-        const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
+        const Divider(height: 1, thickness: 1, color: Color(0xFFE5E0F3)),
       ],
     );
   }

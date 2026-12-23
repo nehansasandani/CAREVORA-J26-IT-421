@@ -120,6 +120,279 @@ class CareStationHeroBanner extends StatelessWidget {
               ? 'නේවාසිකයින්, වෛද්‍යවරුන් සහ සත්කාර මධ්‍යස්ථාන වෙත ක්ෂණික හඬ සහ WhatsApp ඇමතුම් ලබා ගන්න.'
               : 'Direct voice and WhatsApp communication with residents, on-call doctors, and nurse stations.');
 
+    if (!isElder) {
+      return CareStationEntrance(
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 235),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFDCD3F8), width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy.withValues(alpha: 0.05),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.72,
+                      heightFactor: 1.0,
+                      child: Image.asset(
+                        CareStationPalette.nurseStationAsset,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.25, -0.45),
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: CareStationPalette.softLavender,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          stops: const [0.0, 0.28, 0.42, 0.54, 1.0],
+                          colors: [
+                            const Color(0xFFF6F2FF),
+                            const Color(0xFFFAF8FF),
+                            Colors.white.withValues(alpha: 0.65),
+                            Colors.transparent,
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 26,
+                    vertical: 22,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFE4DCF9),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    LucideIcons.phoneCall,
+                                    size: 12,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      isSi
+                                          ? 'CAREVORA • සත්කාර මධ්‍යස්ථානය • $homeName'
+                                          : 'CAREVORA • CARE STATION • $homeName',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                        letterSpacing: 0.2,
+                                        fontFamilyFallback:
+                                            CareStationPalette.fontFallback,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFA7F3D0),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (isLoadingLive && !hasLiveData)
+                                    const SizedBox(
+                                      width: 11,
+                                      height: 11,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFF059669),
+                                      ),
+                                    )
+                                  else
+                                    Container(
+                                      width: 6.5,
+                                      height: 6.5,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF059669),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    isSi
+                                        ? '$onDutyCount දෙනෙක් සේවයේ'
+                                        : '$onDutyCount Caregivers Available',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF047857),
+                                      fontFamilyFallback:
+                                          CareStationPalette.fontFallback,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFE4DCF9),
+                                ),
+                              ),
+                              child: const Icon(
+                                LucideIcons.phoneCall,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                heading,
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                  letterSpacing: isSi ? 0.0 : -0.3,
+                                  height: 1.15,
+                                  fontFamilyFallback:
+                                      CareStationPalette.fontFallback,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Text(
+                            description,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: AppColors.body,
+                              fontWeight: FontWeight.w500,
+                              height: 1.45,
+                              fontFamilyFallback:
+                                  CareStationPalette.fontFallback,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: isLoadingLive ? null : onRefresh,
+                              icon: isLoadingLive
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.primary,
+                                      ),
+                                    )
+                                  : const Icon(LucideIcons.refreshCw, size: 15),
+                              label: Text(
+                                isSi ? 'නැවුම් කරන්න' : 'Refresh',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  fontFamilyFallback:
+                                      CareStationPalette.fontFallback,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                backgroundColor: AppColors.lavenderBg
+                                    .withValues(alpha: 0.92),
+                                side: const BorderSide(
+                                  color: Color(0xFFE4DCF9),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     Widget buildContent({required bool isCompact}) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
