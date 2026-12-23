@@ -1750,169 +1750,159 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.22),
-              width: 1.2,
+            gradient: const LinearGradient(
+              colors: [Colors.white, Color(0xFFFAF8FF)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFDCD3F8), width: 1.25),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.06),
+                color: AppColors.primary.withValues(alpha: 0.06),
                 blurRadius: 16,
-                offset: const Offset(0, 5),
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(19),
-            child: Column(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
               children: [
                 Container(
-                  height: 4,
-                  width: double.infinity,
+                  padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: ribbonColors),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFFDCD3F8),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(1.5),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: CarevoraAvatar(
+                      avatarUrl:
+                          resident.avatarUrl ??
+                          (auth.isElder ? auth.avatarUrl : null),
+                      radius: 26,
+                      initials: resident.name,
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(2.5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(colors: ribbonColors),
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.all(1.5),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: CarevoraAvatar(
-                            avatarUrl:
-                                resident.avatarUrl ??
-                                (auth.isElder ? auth.avatarUrl : null),
-                            radius: 26,
-                            initials: resident.name,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  displayName,
-                                  style: const TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primarySoft,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    isSi
-                                        ? 'හැඳුනුම්පත: #${resident.id}'
-                                        : 'ID: #${resident.id}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primaryDeep,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
                             ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 7,
-                              runSpacing: 6,
-                              children: [
-                                _buildCardMetaChip(
-                                  icon: Icons.meeting_room_outlined,
-                                  label: isSi
-                                      ? 'කාමරය ${resident.roomNumber.replaceFirst(RegExp(r'^Room\s*', caseSensitive: false), '').trim()}'
-                                      : 'Room ${resident.roomNumber.replaceFirst(RegExp(r'^Room\s*', caseSensitive: false), '').trim()}',
-                                  bg: const Color(0xFFEEF2FF),
-                                  fg: const Color(0xFF4338CA),
-                                ),
-                                if (resident.age != null)
-                                  _buildCardMetaChip(
-                                    icon: Icons.cake_outlined,
-                                    label: isSi
-                                        ? 'වයස ${resident.age}'
-                                        : 'Age ${resident.age}',
-                                    bg: const Color(0xFFF0FDFA),
-                                    fg: const Color(0xFF0F766E),
-                                  ),
-                                if (resident.educationYears != null)
-                                  _buildCardMetaChip(
-                                    icon: Icons.school_outlined,
-                                    label: isSi
-                                        ? 'අධ්‍යාපනය: වසර ${resident.educationYears}'
-                                        : 'Edu: ${resident.educationYears} yrs',
-                                    bg: const Color(0xFFF5F3FF),
-                                    fg: const Color(0xFF6D28D9),
-                                  ),
-                                _buildCardMetaChip(
-                                  icon: Icons.person_outline_rounded,
-                                  label: genderText,
-                                  bg: const Color(0xFFF8FAFC),
-                                  fg: AppColors.body,
-                                ),
-                                _buildCardMetaChip(
-                                  icon: Icons.home_work_outlined,
-                                  label: resident.elderHomeName,
-                                  bg: const Color(0xFFFDF2F8),
-                                  fg: const Color(0xFF9D174D),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!auth.isElder) ...[
-                        const SizedBox(width: 12),
-                        OutlinedButton.icon(
-                          onPressed: _clearSelectedResident,
-                          icon: const Icon(LucideIcons.arrowLeft, size: 15),
-                          label: Text(
-                            isSi ? 'නේවාසික ලැයිස්තුවට' : 'Back to Residents',
                           ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primaryDeep,
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: AppColors.primary),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                          Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primarySoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              isSi
+                                  ? 'හැඳුනුම්පත: #${resident.id}'
+                                  : 'ID: #${resident.id}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryDeep,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 6,
+                        children: [
+                          _buildCardMetaChip(
+                            icon: Icons.meeting_room_outlined,
+                            label: isSi
+                                ? 'කාමරය ${resident.roomNumber.replaceFirst(RegExp(r'^Room\s*', caseSensitive: false), '').trim()}'
+                                : 'Room ${resident.roomNumber.replaceFirst(RegExp(r'^Room\s*', caseSensitive: false), '').trim()}',
+                            bg: const Color(0xFFEEF2FF),
+                            fg: const Color(0xFF4338CA),
+                          ),
+                          if (resident.age != null)
+                            _buildCardMetaChip(
+                              icon: Icons.cake_outlined,
+                              label: isSi
+                                  ? 'වයස ${resident.age}'
+                                  : 'Age ${resident.age}',
+                              bg: const Color(0xFFF0FDFA),
+                              fg: const Color(0xFF0F766E),
+                            ),
+                          if (resident.educationYears != null)
+                            _buildCardMetaChip(
+                              icon: Icons.school_outlined,
+                              label: isSi
+                                  ? 'අධ්‍යාපනය: වසර ${resident.educationYears}'
+                                  : 'Edu: ${resident.educationYears} yrs',
+                              bg: const Color(0xFFF5F3FF),
+                              fg: const Color(0xFF6D28D9),
+                            ),
+                          _buildCardMetaChip(
+                            icon: Icons.person_outline_rounded,
+                            label: genderText,
+                            bg: const Color(0xFFF8FAFC),
+                            fg: AppColors.body,
+                          ),
+                          _buildCardMetaChip(
+                            icon: Icons.home_work_outlined,
+                            label: resident.elderHomeName,
+                            bg: const Color(0xFFFDF2F8),
+                            fg: const Color(0xFF9D174D),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+                if (!auth.isElder) ...[
+                  const SizedBox(width: 12),
+                  OutlinedButton.icon(
+                    onPressed: _clearSelectedResident,
+                    icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                    label: Text(
+                      isSi ? 'නේවාසික ලැයිස්තුවට' : 'Back to Residents',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryDeep,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -2159,19 +2149,19 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isSelected ? selectedBgColor : Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            color: isSelected ? const Color(0xFFFAF8FF) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isSelected ? accentColor : AppColors.border,
-              width: isSelected ? 2.0 : 1.0,
+              color: isSelected ? AppColors.primary : const Color(0xFFDCD3F8),
+              width: isSelected ? 1.8 : 1.1,
             ),
             boxShadow: [
               BoxShadow(
-                color: isSelected
-                    ? accentColor.withValues(alpha: 0.12)
-                    : Colors.black.withValues(alpha: 0.02),
-                blurRadius: isSelected ? 10 : 6,
-                offset: const Offset(0, 3),
+                color: AppColors.primary.withValues(
+                  alpha: isSelected ? 0.10 : 0.04,
+                ),
+                blurRadius: isSelected ? 14 : 8,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -2380,14 +2370,14 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
+        color: AppColors.lavenderBg.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDCD3F8)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(LucideIcons.info, size: 18, color: Color(0xFF2563EB)),
+          const Icon(LucideIcons.info, size: 18, color: AppColors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -2396,8 +2386,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                   : 'Caregiver Guidance Notice: Care plan recommendations provided below are supportive wellness suggestions and non-pharmacological interventions. They are not diagnoses or medical prescriptions. Consult the attending physician or clinical lead before modifying clinical protocols.',
               style: const TextStyle(
                 fontSize: 12,
-                color: Color(0xFF1E40AF),
-                height: 1.4,
+                color: AppColors.navy,
+                height: 1.45,
               ),
             ),
           ),
