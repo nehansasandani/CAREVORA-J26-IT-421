@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../application/social_audit_service.dart';
 
@@ -60,10 +61,10 @@ class _ElderActivityHistoryDialogState
     try {
       final synced =
           await ElderActivityTelemetryService.syncResidentActivityHistoryFromBackend(
-        residentId: widget.residentId,
-        residentName: widget.residentName,
-        token: widget.authToken,
-      );
+            residentId: widget.residentId,
+            residentName: widget.residentName,
+            token: widget.authToken,
+          );
       if (mounted) {
         setState(() {
           _history = synced;
@@ -98,7 +99,8 @@ class _ElderActivityHistoryDialogState
       'Nov',
       'Dec',
     ];
-    final formatted = '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
+    final formatted =
+        '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
     if (dayOnly == today) {
       return widget.isSinhala ? 'අද • $formatted' : 'Today • $formatted';
     }
@@ -192,8 +194,10 @@ class _ElderActivityHistoryDialogState
 
               // Resident & Caregiver strip
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceSecondary,
                   borderRadius: BorderRadius.circular(12),
@@ -289,8 +293,7 @@ class _ElderActivityHistoryDialogState
                     : ListView.separated(
                         shrinkWrap: true,
                         itemCount: _history.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: 12),
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
                         itemBuilder: (context, index) =>
                             _buildDayCard(_history[index], isSi),
                       ),
@@ -415,7 +418,9 @@ class _ElderActivityHistoryDialogState
   }
 
   Widget _buildDayCard(ElderDailyActivityReport report, bool isSi) {
-    final autoScore = ElderActivityTelemetryService.computeAutoSocialScore(report);
+    final autoScore = ElderActivityTelemetryService.computeAutoSocialScore(
+      report,
+    );
     final autoPeer = ElderActivityTelemetryService.computeAutoPeerLabel(report);
     final morning = report.activitiesForPeriod('morning');
     final afternoon = report.activitiesForPeriod('afternoon');
@@ -539,8 +544,9 @@ class _ElderActivityHistoryDialogState
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color:
-                  items.isNotEmpty ? const Color(0xFF166534) : AppColors.muted,
+              color: items.isNotEmpty
+                  ? const Color(0xFF166534)
+                  : AppColors.muted,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -567,31 +573,53 @@ class _ElderActivityHistoryDialogState
                     final durText = entry.durationSeconds > 0
                         ? ' (${ElderActivityTelemetryService.formatDurationCompact(entry.durationSeconds)})'
                         : '';
+                    final detailText = entry.details?.trim();
+                    final hasDetails =
+                        detailText != null && detailText.isNotEmpty;
+                    final fgColor = entry.completed
+                        ? const Color(0xFF065F46)
+                        : const Color(0xFF92400E);
                     return Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                        horizontal: 9,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         color: entry.completed
                             ? const Color(0xFFECFDF5)
                             : const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: entry.completed
                               ? const Color(0xFFA7F3D0)
                               : const Color(0xFFFDE68A),
                         ),
                       ),
-                      child: Text(
-                        '${entry.emoji} ${entry.label(isSinhala: isSi)}$durText',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: entry.completed
-                              ? const Color(0xFF065F46)
-                              : const Color(0xFF92400E),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${entry.emoji} ${entry.label(isSinhala: isSi)}$durText',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: fgColor,
+                            ),
+                          ),
+                          if (hasDetails) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              detailText,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: fgColor.withValues(alpha: 0.85),
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     );
                   }).toList(),

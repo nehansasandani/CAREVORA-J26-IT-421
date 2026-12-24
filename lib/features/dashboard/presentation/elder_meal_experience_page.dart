@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+
+import '../../../core/localization/app_language.dart';
 import '../../../core/services/tts_service.dart';
 import '../../assessment/application/social_audit_service.dart';
 import '../../auth/application/auth_controller.dart';
@@ -18,7 +21,8 @@ class ElderMealExperiencePage extends ConsumerStatefulWidget {
       _ElderMealExperiencePageState();
 }
 
-class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePage>
+class _ElderMealExperiencePageState
+    extends ConsumerState<ElderMealExperiencePage>
     with SingleTickerProviderStateMixin {
   // 1. Food selection (Multi-select, Default matching mockup: Rice & Vegetables selected)
   final Set<String> _selectedFoods = {'rice', 'veg'};
@@ -69,7 +73,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
 
     // Welcome voice guidance for elderly user
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _speak('අද දින ආහාරය පිළිබඳ ඔබේ අත්දැකීම් මෙහි සටහන් කරන්න.');
+      final isSi = ref.read(languageProvider).isSinhala;
+      _speak(
+        isSi
+            ? 'අද දින ආහාරය පිළිබඳ ඔබේ අත්දැකීම් මෙහි සටහන් කරන්න.'
+            : 'Please share your meal experience here.',
+      );
     });
   }
 
@@ -103,8 +112,13 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
     super.dispose();
   }
 
-  String _resolveMealBannerTitle() {
+  String _resolveMealBannerTitle({bool isSi = true}) {
     final hour = DateTime.now().hour;
+    if (!isSi) {
+      if (hour < 12) return 'Your Breakfast Experience';
+      if (hour < 17) return 'Your Lunch Experience';
+      return 'Your Dinner Experience';
+    }
     final String mealName;
     if (hour < 12) {
       mealName = 'උදෑසන ආහාරය';
@@ -116,41 +130,70 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
     return '$mealName ගැන ඔබගේ අත්දැකීම්';
   }
 
+  String _displayLabel(String key, bool isSi) {
+    if (isSi) return key;
+    const map = <String, String>{
+      'බත්': 'Rice',
+      'එළවළු': 'Vegetables',
+      'මාළු': 'Fish',
+      'කුකුල් මස්': 'Chicken',
+      'බිත්තර': 'Egg',
+      'පළතුරු': 'Fruits',
+      'වෙනත්': 'Other',
+      'රසයි': 'Delicious',
+      'සාමාන්‍යයි': 'Okay',
+      'රස නැහැ': 'Not Tasty',
+      'යාලුවන් සමඟ': 'With Friends',
+      'තනිවම': 'Alone',
+      'වතුර': 'Water',
+      'තේ': 'Tea',
+      'කිරි': 'Milk',
+      'පළතුරු යුෂ': 'Fruit Juice',
+    };
+    return map[key] ?? key;
+  }
+
   void _speak(String text) async {
     try {
-      await TtsService.instance.speak(text, isSinhala: true);
+      final isSi = ref.read(languageProvider).isSinhala;
+      await TtsService.instance.speak(text, isSinhala: isSi);
     } catch (_) {}
   }
 
   void _toggleFood(String id, String sinhalaName) {
+    final isSi = ref.read(languageProvider).isSinhala;
     setState(() {
       if (_selectedFoods.contains(id)) {
         _selectedFoods.remove(id);
       } else {
         _selectedFoods.add(id);
-        _speak('$sinhalaName තේරුවා');
+        final spokenName = _displayLabel(sinhalaName, isSi);
+        _speak(isSi ? '$spokenName තේරුවා' : 'Selected $spokenName');
       }
     });
   }
 
   void _toggleBeverage(String id, String sinhalaName) {
+    final isSi = ref.read(languageProvider).isSinhala;
     setState(() {
       if (_selectedBeverages.contains(id)) {
         _selectedBeverages.remove(id);
       } else {
         _selectedBeverages.add(id);
-        _speak('$sinhalaName පානය තේරුවා');
+        final spokenName = _displayLabel(sinhalaName, isSi);
+        _speak(isSi ? '$spokenName පානය තේරුවා' : 'Selected $spokenName');
       }
     });
   }
 
   void _toggleListening() async {
+    final isSi = ref.read(languageProvider).isSinhala;
     if (_isListening) {
       _speech.stop();
       setState(() => _isListening = false);
-      _speak('හඬ සටහන අවසන් කළා.');
+      _speak(isSi ? 'හඬ සටහන අවසන් කළා.' : 'Voice note stopped.');
     } else {
-      _speak('කරුණාකර දැන් කතා කරන්න.');
+      _speak(isSi ? 'කරුණාකර දැන් කතා කරන්න.' : 'Please speak now.');
       if (_speechAvailable) {
         setState(() => _isListening = true);
         await _speech.listen(
@@ -159,7 +202,7 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
               _notesController.text = result.recognizedWords;
             });
           },
-          localeId: 'si_LK',
+          localeId: isSi ? 'si_LK' : 'en_US',
         );
       } else {
         // Fallback simulation for elder convenience
@@ -169,10 +212,14 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
           setState(() {
             _isListening = false;
             if (_notesController.text.isEmpty) {
-              _notesController.text = 'කැඳ සහ සුප් ස්වල්පයක් ලබා ගත්තා.';
+              _notesController.text = isSi
+                  ? 'කැඳ සහ සුප් ස්වල්පයක් ලබා ගත්තා.'
+                  : 'Had some porridge and soup.';
             }
           });
-          _speak('ඔබගේ හඬ සටහන එක් කළා.');
+          _speak(
+            isSi ? 'ඔබගේ හඬ සටහන එක් කළා.' : 'Your voice note has been added.',
+          );
         }
       }
     }
@@ -180,34 +227,50 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
 
   void _showAddOtherFoodDialog() {
     final controller = TextEditingController();
+    final isSi = ref.read(languageProvider).isSinhala;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.restaurant_menu_rounded, color: Color(0xFF7C3AED)),
-            SizedBox(width: 8),
-            Text('වෙනත් ආහාරයක් ඇතුළත් කරන්න', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const Icon(Icons.restaurant_menu_rounded, color: Color(0xFF7C3AED)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                isSi ? 'වෙනත් ආහාරයක් ඇතුළත් කරන්න' : 'Add Another Food Item',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: 'උදා: සුප්, ඕට්ස්, කැඳ...',
+            hintText: isSi
+                ? 'උදා: සුප්, ඕට්ස්, කැඳ...'
+                : 'e.g. Soup, oats, porridge...',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('අවලංගු කරන්න', style: TextStyle(color: Colors.grey)),
+            child: Text(
+              isSi ? 'අවලංගු කරන්න' : 'Cancel',
+              style: const TextStyle(color: Colors.grey),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF7C3AED),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
@@ -220,11 +283,17 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                     _notesController.text += ', $text';
                   }
                 });
-                _speak('$text එකතු කළා');
+                _speak(isSi ? '$text එකතු කළා' : 'Added $text');
               }
               Navigator.pop(ctx);
             },
-            child: const Text('එක් කරන්න', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(
+              isSi ? 'එක් කරන්න' : 'Add',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -233,34 +302,50 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
 
   void _showAddOtherDrinkDialog() {
     final controller = TextEditingController();
+    final isSi = ref.read(languageProvider).isSinhala;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.local_cafe_rounded, color: Color(0xFF7C3AED)),
-            SizedBox(width: 8),
-            Text('වෙනත් පානයක් ඇතුළත් කරන්න', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const Icon(Icons.local_cafe_rounded, color: Color(0xFF7C3AED)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                isSi ? 'වෙනත් පානයක් ඇතුළත් කරන්න' : 'Add Another Beverage',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: 'උදා: තැඹිලි, සුප්, ඖෂධීය පාන...',
+            hintText: isSi
+                ? 'උදා: තැඹිලි, සුප්, ඖෂධීය පාන...'
+                : 'e.g. King coconut, soup, herbal drink...',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('අවලංගු කරන්න', style: TextStyle(color: Colors.grey)),
+            child: Text(
+              isSi ? 'අවලංගු කරන්න' : 'Cancel',
+              style: const TextStyle(color: Colors.grey),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF7C3AED),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
@@ -273,25 +358,97 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                     _notesController.text += ', $text';
                   }
                 });
-                _speak('$text පානය එකතු කළා');
+                _speak(isSi ? '$text පානය එකතු කළා' : 'Added $text');
               }
               Navigator.pop(ctx);
             },
-            child: const Text('එක් කරන්න', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(
+              isSi ? 'එක් කරන්න' : 'Add',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
+  String _buildMealDetailsSummary(bool isSi) {
+    const foodMapSi = <String, String>{
+      'rice': 'බත්',
+      'veg': 'එළවළු',
+      'fish': 'මාළු',
+      'chicken': 'කුකුල් මස්',
+      'egg': 'බිත්තර',
+      'fruit': 'පළතුරු',
+    };
+    const foodMapEn = <String, String>{
+      'rice': 'Rice',
+      'veg': 'Vegetables',
+      'fish': 'Fish',
+      'chicken': 'Chicken',
+      'egg': 'Egg',
+      'fruit': 'Fruits',
+    };
+    const drinkMapSi = <String, String>{
+      'water': 'වතුර',
+      'tea': 'තේ',
+      'milk': 'කිරි',
+      'juice': 'පළතුරු යුෂ',
+    };
+    const drinkMapEn = <String, String>{
+      'water': 'Water',
+      'tea': 'Tea',
+      'milk': 'Milk',
+      'juice': 'Fruit Juice',
+    };
+
+    String resolveFood(String id) {
+      if (id.startsWith('other_')) return id.substring(6);
+      return (isSi ? foodMapSi[id] : foodMapEn[id]) ?? id;
+    }
+
+    String resolveDrink(String id) {
+      if (id.startsWith('other_')) return id.substring(6);
+      return (isSi ? drinkMapSi[id] : drinkMapEn[id]) ?? id;
+    }
+
+    final parts = <String>[];
+    if (_selectedFoods.isNotEmpty) {
+      final foods = _selectedFoods.map(resolveFood).join(', ');
+      parts.add(isSi ? 'ආහාර: $foods' : 'Foods: $foods');
+    }
+    if (_selectedBeverages.isNotEmpty) {
+      final drinks = _selectedBeverages.map(resolveDrink).join(', ');
+      parts.add(isSi ? 'පාන: $drinks' : 'Drinks: $drinks');
+    }
+    final tasteLabel = _selectedTaste == 'delicious'
+        ? (isSi ? 'රසයි' : 'Delicious')
+        : (_selectedTaste == 'normal'
+            ? (isSi ? 'සාමාන්‍යයි' : 'Okay')
+            : (isSi ? 'රස නැහැ' : 'Not Tasty'));
+    parts.add(isSi ? 'රස: $tasteLabel' : 'Taste: $tasteLabel');
+
+    final note = _notesController.text.trim();
+    if (note.isNotEmpty) {
+      parts.add(isSi ? 'සටහන: $note' : 'Note: $note');
+    }
+    return parts.join(' | ');
+  }
+
   void _saveMealExperience() async {
+    final isSi = ref.read(languageProvider).isSinhala;
     final auth = ref.read(authProvider).state;
     if (auth.isElder) {
+      final mealDetails = _buildMealDetailsSummary(isSi);
       await ElderActivityTelemetryService.recordEngagedSeconds(
         residentId: auth.residentId,
         residentName: auth.userName,
         activity: ElderActivityType.meal,
         seconds: 11,
+        details: mealDetails,
         token: auth.token,
       );
       await ElderActivityTelemetryService.recordSocialSignal(
@@ -304,7 +461,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
       await ElderActivityTelemetryService.flushToStorage();
       if (!mounted) return;
     }
-    _speak('ඔබගේ ආහාර තොරතුරු සාර්ථකව සුරැකුණා. ඔබට නිරෝගී සුවය ප්‍රාර්ථනා කරනවා!');
+    _speak(
+      isSi
+          ? 'ඔබගේ ආහාර තොරතුරු සාර්ථකව සුරැකුණා. ඔබට නිරෝගී සුවය ප්‍රාර්ථනා කරනවා!'
+          : 'Your meal experience has been saved successfully. Wishing you good health!',
+    );
 
     await showDialog(
       context: context,
@@ -335,22 +496,28 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   ],
                 ),
                 alignment: Alignment.center,
-                child: const Icon(Icons.check_rounded, size: 44, color: Colors.white),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 44,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'තොරතුරු සුරැකිණි!',
-                style: TextStyle(
+              Text(
+                isSi ? 'තොරතුරු සුරැකිණි!' : 'Saved Successfully!',
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF1E1B4B),
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'අද දින ආහාර පිළිබඳ අත්දැකීම් සාර්ථකව සටහන් කරගන්නා ලදී.',
+              Text(
+                isSi
+                    ? 'අද දින ආහාර පිළිබඳ අත්දැකීම් සාර්ථකව සටහන් කරගන්නා ලදී.'
+                    : 'Your meal experience for today has been recorded.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF64748B),
@@ -361,17 +528,26 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF7C3AED),
-                  padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 36,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                   elevation: 4,
                 ),
                 onPressed: () {
                   Navigator.pop(ctx);
                   context.go('/dashboard/elder-home');
                 },
-                child: const Text(
-                  'හරි, මුල් පිටුවට යන්න',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                child: Text(
+                  isSi ? 'හරි, මුල් පිටුවට යන්න' : 'OK, Go to Home',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -384,22 +560,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent, // Allow DashboardShell ambient backdrop to show through
+      backgroundColor: Colors
+          .transparent, // Allow DashboardShell ambient backdrop to show through
       body: SafeArea(
         child: Stack(
           children: [
-            // Ambient soft background glow & botanical floral flourishes
-            Positioned(
-              left: -40,
-              bottom: -30,
-              child: _buildBotanicalLeavesDecoration(isLeft: true),
-            ),
-            Positioned(
-              right: -40,
-              bottom: -30,
-              child: _buildBotanicalLeavesDecoration(isLeft: false),
-            ),
-
             // Scrollable Content
             SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
@@ -434,112 +599,278 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
   // HERO PURPLE BANNER (Plate of Food + Title + Smiling Grandma Thumbs Up)
   // =========================================================================
   Widget _buildHeroMealBanner() {
+    final isSi = ref.watch(languageProvider).isSinhala;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(
           colors: [
-            Color(0xFF7C3AED), // Royal Purple
-            Color(0xFFA855F7), // Orchid Violet
-            Color(0xFFC084FC), // Luminous Lavender
+            Color(0xFFFAF9F5), // Warm Cream
+            Color(0xFFF1F7F3), // Soft Sage
           ],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        border: Border.all(color: const Color(0xFFD5E5DA), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: 0.28),
+            color: const Color(0xFF2E7D5B).withValues(alpha: 0.08),
             blurRadius: 22,
-            offset: const Offset(0, 8),
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: Stack(
-          children: [
-            // Close Button in Top-Right
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Material(
-                color: Colors.transparent,
-                child: IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
-                  tooltip: 'වසන්න',
-                  onPressed: () {
-                    context.go('/dashboard/elder-home');
+        borderRadius: BorderRadius.circular(23),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxWidth < 720;
+
+            final textContent = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8F3EC),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFC5E0CE)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.restaurant_rounded,
+                        size: 14,
+                        color: Color(0xFF2E7D5B),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isSi
+                            ? 'ආයුබෝවන්! • ආහාර සුවතා සටහන'
+                            : 'Welcome! • Meal Wellness Log',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F5C42),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                StreamBuilder<int>(
+                  stream: Stream.periodic(const Duration(minutes: 1), (i) => i),
+                  builder: (context, _) {
+                    return Text(
+                      _resolveMealBannerTitle(isSi: isSi),
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF1E293B),
+                        letterSpacing: -0.2,
+                        height: 1.2,
+                      ),
+                    );
                   },
                 ),
-              ),
-            ),
-            // Background subtle lavender blossoms fade
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              width: 300,
-              child: Opacity(
-                opacity: 0.18,
-                child: Image.asset(
-                  'assets/images/banner_flowers_fade.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                const SizedBox(height: 6),
+                Text(
+                  isSi
+                      ? 'අද ඔබ රසවත් ආහාර වේලක් භුක්ති වින්දාද?'
+                      : 'Did you enjoy a delicious meal today?',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF2E7D5B),
+                  ),
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  isSi
+                      ? 'ඔබගේ ආහාර අත්දැකීම අප සමඟ බෙදාගන්න.'
+                      : 'Share your meal experience with us.',
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    color: Color(0xFF475569),
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFD5E5DA)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.spa_rounded,
+                            size: 15,
+                            color: Color(0xFF2E7D5B),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            isSi
+                                ? 'සෞඛ්‍ය සම්පන්න ආහාර වේලක්'
+                                : 'Nutritious Meal',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1F5C42),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F3EC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFC5E0CE)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.mic_rounded,
+                            size: 15,
+                            color: Color(0xFF2E7D5B),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            isSi
+                                ? 'කටහඬින් හෝ තෝරා සටහන් කරන්න'
+                                : 'Tap or Speak to Log',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF1F5C42),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+
+            final closeButton = Material(
+              color: Colors.white.withValues(alpha: 0.90),
+              shape: const CircleBorder(),
+              elevation: 1,
+              child: IconButton(
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: Color(0xFF1E293B),
+                  size: 20,
+                ),
+                tooltip: isSi ? 'වසන්න' : 'Close',
+                onPressed: () {
+                  context.go('/dashboard/elder-home');
+                },
               ),
-            ),
+            );
 
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-              child: Row(
+            if (isCompact) {
+              return Stack(
                 children: [
-                  // Left: Realistic Nutritious Plate (Rice, curry, red apple, glass of water)
-                  _buildNutritiousMealPlateIllustration(),
-                  const SizedBox(width: 22),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 52, 14),
+                        child: textContent,
+                      ),
+                      SizedBox(
+                        height: 180,
+                        child: Image.asset(
+                          'assets/images/elder_meal_hero.jpg',
+                          fit: BoxFit.cover,
+                          alignment: const Alignment(0.0, 0.05),
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Positioned(top: 10, right: 10, child: closeButton),
+                ],
+              );
+            }
 
-                  // Center: Title with yellow smile curve underline
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        StreamBuilder<int>(
-                          stream: Stream.periodic(const Duration(minutes: 1), (i) => i),
-                          builder: (context, _) {
-                            return Text(
-                              _resolveMealBannerTitle(),
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                letterSpacing: -0.2,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black26,
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                        // Cheerful warm yellow smile curve stroke
-                        CustomPaint(
-                          size: const Size(180, 10),
-                          painter: _SmileCurvePainter(),
-                        ),
-                      ],
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 210),
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    left: constraints.maxWidth * 0.34,
+                    child: Image.asset(
+                      'assets/images/elder_meal_hero.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(1.0, -0.35),
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                     ),
                   ),
-
-                  // Right: Smiling Grandma giving Thumbs Up!
-                  _buildGrandmaThumbsUpAvatar(),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    left: constraints.maxWidth * 0.36,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            const Color(0xFFFAF9F5),
+                            const Color(0xFFFAF9F5).withValues(alpha: 0.78),
+                            Colors.transparent,
+                          ],
+                          stops: const [0.0, 0.24, 0.54],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 22,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.52,
+                      ),
+                      child: textContent,
+                    ),
+                  ),
+                  Positioned(top: 12, right: 12, child: closeButton),
                 ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -553,7 +884,10 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.20),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.40), width: 1.5),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.40),
+          width: 1.5,
+        ),
       ),
       alignment: Alignment.center,
       child: Stack(
@@ -620,7 +954,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   color: Colors.white,
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
                   ],
                 ),
                 child: const Text('👍', style: TextStyle(fontSize: 22)),
@@ -675,13 +1013,17 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
   Widget _buildMainExperienceCard() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFE9DDFB), width: 1.5),
+        gradient: const LinearGradient(
+          colors: [Colors.white, Color(0xFFFAF8FF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFDCD3F8), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
-            blurRadius: 24,
+            color: const Color(0xFF6D28D9).withValues(alpha: 0.06),
+            blurRadius: 20,
             offset: const Offset(0, 6),
           ),
         ],
@@ -766,34 +1108,42 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // Left Icon Squircle
-        _buildSectionIconSquircle(const Text('🍽️', style: TextStyle(fontSize: 24))),
+        _buildSectionIconSquircle(
+          const Text('🍽️', style: TextStyle(fontSize: 24)),
+        ),
         const SizedBox(width: 14),
 
         // Title and Subtitle
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Text(
-              'ඔබ අද කෑවේ මොනවාද?',
-              style: TextStyle(
-                fontSize: 17.5,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF1E1B4B),
-              ),
-            ),
-            SizedBox(height: 3),
-            Text(
-              'කෑ ආහාර වර්ග තෝරන්න\n'
-              '(කීපයක් එකවර තෝරන්න පුළුවන්)',
-              style: TextStyle(
-                fontSize: 12.0,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B),
-                height: 1.25,
-              ),
-            ),
-          ],
+        Builder(
+          builder: (context) {
+            final isSi = ref.watch(languageProvider).isSinhala;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isSi ? 'ඔබ අද කෑවේ මොනවාද?' : 'What did you eat today?',
+                  style: const TextStyle(
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF1E1B4B),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isSi
+                      ? 'කෑ ආහාර වර්ග තෝරන්න\n(කීපයක් එකවර තෝරන්න පුළුවන්)'
+                      : 'Select food items you ate\n(You can choose multiple)',
+                  style: const TextStyle(
+                    fontSize: 12.0,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(width: 16),
 
@@ -844,7 +1194,9 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
           color: isSelected ? const Color(0xFFF0FDF4) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: isSelected ? const Color(0xFF22C55E) : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? const Color(0xFF22C55E)
+                : const Color(0xFFE2E8F0),
             width: isSelected ? 2.0 : 1.3,
           ),
           boxShadow: [
@@ -884,11 +1236,13 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                 Text(iconText, style: const TextStyle(fontSize: 27)),
                 const SizedBox(height: 4),
                 Text(
-                  title,
+                  _displayLabel(title, ref.watch(languageProvider).isSinhala),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                    color: isSelected ? const Color(0xFF15803D) : const Color(0xFF1E1B4B),
+                    color: isSelected
+                        ? const Color(0xFF15803D)
+                        : const Color(0xFF1E1B4B),
                   ),
                 ),
               ],
@@ -913,12 +1267,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.add_rounded, size: 28, color: Color(0xFF7C3AED)),
-            SizedBox(height: 4),
+          children: [
+            const Icon(Icons.add_rounded, size: 28, color: Color(0xFF7C3AED)),
+            const SizedBox(height: 4),
             Text(
-              'වෙනත්',
-              style: TextStyle(
+              ref.watch(languageProvider).isSinhala ? 'වෙනත්' : 'Other',
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF6D28D9),
@@ -936,10 +1290,14 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
   Widget _buildTasteRatingSection() {
     return Row(
       children: [
-        _buildSectionIconSquircle(const Text('😋', style: TextStyle(fontSize: 22))),
+        _buildSectionIconSquircle(
+          const Text('😋', style: TextStyle(fontSize: 22)),
+        ),
         const SizedBox(width: 12),
-        const Text(
-          'ආහාරය රස වින්දාද?',
+        Text(
+          ref.watch(languageProvider).isSinhala
+              ? 'ආහාරය රස වින්දාද?'
+              : 'Did you enjoy the meal?',
           style: TextStyle(
             fontSize: 16.5,
             fontWeight: FontWeight.w900,
@@ -964,7 +1322,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   isSelected: _selectedTaste == 'delicious',
                   onTap: () {
                     setState(() => _selectedTaste = 'delicious');
-                    _speak('ආහාරය රසයි ලෙස සටහන් කළා.');
+                    final isSi = ref.read(languageProvider).isSinhala;
+                    _speak(
+                      isSi
+                          ? 'ආහාරය රසයි ලෙස සටහන් කළා.'
+                          : 'Marked meal as delicious.',
+                    );
                   },
                 ),
                 const SizedBox(width: 10),
@@ -978,7 +1341,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   isSelected: _selectedTaste == 'normal',
                   onTap: () {
                     setState(() => _selectedTaste = 'normal');
-                    _speak('ආහාරය සාමාන්‍යයි ලෙස සටහන් කළා.');
+                    final isSi = ref.read(languageProvider).isSinhala;
+                    _speak(
+                      isSi
+                          ? 'ආහාරය සාමාන්‍යයි ලෙස සටහන් කළා.'
+                          : 'Marked meal as okay.',
+                    );
                   },
                 ),
                 const SizedBox(width: 10),
@@ -992,7 +1360,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   isSelected: _selectedTaste == 'dislike',
                   onTap: () {
                     setState(() => _selectedTaste = 'dislike');
-                    _speak('ආහාරය රස නැහැ ලෙස සටහන් කළා. අපි සහායකයාට දැනුම් දෙන්නම්.');
+                    final isSi = ref.read(languageProvider).isSinhala;
+                    _speak(
+                      isSi
+                          ? 'ආහාරය රස නැහැ ලෙස සටහන් කළා. අපි සහායකයාට දැනුම් දෙන්නම්.'
+                          : 'Marked meal as not tasty. We will let your caregiver know.',
+                    );
                   },
                 ),
               ],
@@ -1028,7 +1401,9 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
           ),
           boxShadow: [
             BoxShadow(
-              color: isSelected ? activeBorderColor.withValues(alpha: 0.18) : Colors.black.withValues(alpha: 0.02),
+              color: isSelected
+                  ? activeBorderColor.withValues(alpha: 0.18)
+                  : Colors.black.withValues(alpha: 0.02),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -1040,7 +1415,7 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
             Text(emoji, style: const TextStyle(fontSize: 22)),
             const SizedBox(width: 8),
             Text(
-              title,
+              _displayLabel(title, ref.watch(languageProvider).isSinhala),
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
@@ -1049,7 +1424,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
             ),
             if (isSelected) ...[
               const SizedBox(width: 6),
-              Icon(Icons.check_circle_rounded, size: 16, color: activeBorderColor),
+              Icon(
+                Icons.check_circle_rounded,
+                size: 16,
+                color: activeBorderColor,
+              ),
             ],
           ],
         ),
@@ -1063,11 +1442,14 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
   Widget _buildCompanySection() {
     return Row(
       children: [
-        _buildSectionIconSquircle(const Text('👥', style: TextStyle(fontSize: 22))),
+        _buildSectionIconSquircle(
+          const Text('👥', style: TextStyle(fontSize: 22)),
+        ),
         const SizedBox(width: 12),
-        const Text(
-          'ආහාරය ගත්තේ\n'
-          'කවුරුද සමගද?',
+        Text(
+          ref.watch(languageProvider).isSinhala
+              ? 'ආහාරය ගත්තේ\nකවුරුද සමගද?'
+              : 'Who did you\neat with?',
           style: TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w900,
@@ -1097,7 +1479,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   isSelected: _selectedCompany == 'friends',
                   onTap: () {
                     setState(() => _selectedCompany = 'friends');
-                    _speak('යාලුවන් සමඟ ආහාර ගත් බව සටහන් කළා.');
+                    final isSi = ref.read(languageProvider).isSinhala;
+                    _speak(
+                      isSi
+                          ? 'යාලුවන් සමඟ ආහාර ගත් බව සටහන් කළා.'
+                          : 'Recorded eating with friends.',
+                    );
                   },
                 ),
                 const SizedBox(width: 12),
@@ -1106,11 +1493,19 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                 _buildCompanyPill(
                   id: 'alone',
                   title: 'තනිවම',
-                  illustration: const Text('👵', style: TextStyle(fontSize: 26)),
+                  illustration: const Text(
+                    '👵',
+                    style: TextStyle(fontSize: 26),
+                  ),
                   isSelected: _selectedCompany == 'alone',
                   onTap: () {
                     setState(() => _selectedCompany = 'alone');
-                    _speak('තනිවම ආහාර ගත් බව සටහන් කළා.');
+                    final isSi = ref.read(languageProvider).isSinhala;
+                    _speak(
+                      isSi
+                          ? 'තනිවම ආහාර ගත් බව සටහන් කළා.'
+                          : 'Recorded eating alone.',
+                    );
                   },
                 ),
               ],
@@ -1138,12 +1533,16 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
           color: isSelected ? const Color(0xFFF0FDF4) : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? const Color(0xFF22C55E) : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? const Color(0xFF22C55E)
+                : const Color(0xFFE2E8F0),
             width: isSelected ? 1.8 : 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: isSelected ? const Color(0xFF22C55E).withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.02),
+              color: isSelected
+                  ? const Color(0xFF22C55E).withValues(alpha: 0.16)
+                  : Colors.black.withValues(alpha: 0.02),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -1155,16 +1554,22 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
             illustration,
             const SizedBox(width: 10),
             Text(
-              title,
+              _displayLabel(title, ref.watch(languageProvider).isSinhala),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                color: isSelected ? const Color(0xFF15803D) : const Color(0xFF1E1B4B),
+                color: isSelected
+                    ? const Color(0xFF15803D)
+                    : const Color(0xFF1E1B4B),
               ),
             ),
             if (isSelected) ...[
               const SizedBox(width: 8),
-              const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF22C55E)),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: Color(0xFF22C55E),
+              ),
             ],
           ],
         ),
@@ -1185,11 +1590,14 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
 
     return Row(
       children: [
-        _buildSectionIconSquircle(const Text('🥤', style: TextStyle(fontSize: 22))),
+        _buildSectionIconSquircle(
+          const Text('🥤', style: TextStyle(fontSize: 22)),
+        ),
         const SizedBox(width: 12),
-        const Text(
-          'ආහාරයට අමතරව\n'
-          'මොනවා බිව්වාද?',
+        Text(
+          ref.watch(languageProvider).isSinhala
+              ? 'ආහාරයට අමතරව\nමොනවා බිව්වාද?'
+              : 'What did you\ndrink?',
           style: TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w900,
@@ -1244,12 +1652,16 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
           color: isSelected ? const Color(0xFFF0FDF4) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFF22C55E) : const Color(0xFFE2E8F0),
+            color: isSelected
+                ? const Color(0xFF22C55E)
+                : const Color(0xFFE2E8F0),
             width: isSelected ? 1.8 : 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: isSelected ? const Color(0xFF22C55E).withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.02),
+              color: isSelected
+                  ? const Color(0xFF22C55E).withValues(alpha: 0.16)
+                  : Colors.black.withValues(alpha: 0.02),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -1261,16 +1673,22 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
             Text(iconText, style: const TextStyle(fontSize: 22)),
             const SizedBox(width: 6),
             Text(
-              title,
+              _displayLabel(title, ref.watch(languageProvider).isSinhala),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                color: isSelected ? const Color(0xFF15803D) : const Color(0xFF1E1B4B),
+                color: isSelected
+                    ? const Color(0xFF15803D)
+                    : const Color(0xFF1E1B4B),
               ),
             ),
             if (isSelected) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF22C55E)),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 16,
+                color: Color(0xFF22C55E),
+              ),
             ],
           ],
         ),
@@ -1291,12 +1709,12 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
-            Icon(Icons.add_rounded, size: 18, color: Color(0xFF7C3AED)),
-            SizedBox(width: 4),
+          children: [
+            const Icon(Icons.add_rounded, size: 18, color: Color(0xFF7C3AED)),
+            const SizedBox(width: 4),
             Text(
-              'වෙනත්',
-              style: TextStyle(
+              ref.watch(languageProvider).isSinhala ? 'වෙනත්' : 'Other',
+              style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF6D28D9),
@@ -1332,12 +1750,18 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
         children: [
           // Header with pencil icon
           Row(
-            children: const [
-              Icon(Icons.edit_note_rounded, color: Color(0xFF7C3AED), size: 22),
-              SizedBox(width: 8),
+            children: [
+              const Icon(
+                Icons.edit_note_rounded,
+                color: Color(0xFF7C3AED),
+                size: 22,
+              ),
+              const SizedBox(width: 8),
               Text(
-                'වෙනත් විස්තර (අවශ්‍ය නම්)',
-                style: TextStyle(
+                ref.watch(languageProvider).isSinhala
+                    ? 'වෙනත් විස්තර (අවශ්‍ය නම්)'
+                    : 'Additional Notes (Optional)',
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF1E1B4B),
@@ -1358,10 +1782,15 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
               controller: _notesController,
               maxLines: 3,
               style: const TextStyle(fontSize: 14.5, color: Color(0xFF1E1B4B)),
-              decoration: const InputDecoration(
-                hintText: 'උදා: කැඳ, සුප්, කුරක්කන්...',
-                hintStyle: TextStyle(fontSize: 13.5, color: Color(0xFF94A3B8)),
-                contentPadding: EdgeInsets.all(12),
+              decoration: InputDecoration(
+                hintText: ref.watch(languageProvider).isSinhala
+                    ? 'උදා: කැඳ, සුප්, කුරක්කන්...'
+                    : 'e.g. Porridge, soup, herbal tea...',
+                hintStyle: const TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF94A3B8),
+                ),
+                contentPadding: const EdgeInsets.all(12),
                 border: InputBorder.none,
               ),
             ),
@@ -1376,7 +1805,10 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
               borderRadius: BorderRadius.circular(99),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: _isListening
@@ -1388,8 +1820,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                   borderRadius: BorderRadius.circular(99),
                   boxShadow: [
                     BoxShadow(
-                      color: (_isListening ? const Color(0xFFDC2626) : const Color(0xFF7C3AED))
-                          .withValues(alpha: 0.30),
+                      color:
+                          (_isListening
+                                  ? const Color(0xFFDC2626)
+                                  : const Color(0xFF7C3AED))
+                              .withValues(alpha: 0.30),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),
@@ -1405,7 +1840,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      _isListening ? 'අහගෙන ඉන්නවා...' : 'කටහඬින් කියන්න',
+                      ref.watch(languageProvider).isSinhala
+                          ? (_isListening
+                                ? 'අහගෙන ඉන්නවා...'
+                                : 'කටහඬින් කියන්න')
+                          : (_isListening ? 'Listening...' : 'Speak Now'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
@@ -1420,9 +1859,15 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                         return AnimatedBuilder(
                           animation: _waveController,
                           builder: (context, child) {
-                            final val = math.sin((_waveController.value * math.pi) + (i * 0.8)).abs();
+                            final val = math
+                                .sin(
+                                  (_waveController.value * math.pi) + (i * 0.8),
+                                )
+                                .abs();
                             return Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 1.5,
+                              ),
                               width: 3,
                               height: 6 + (val * (_isListening ? 14 : 7)),
                               decoration: BoxDecoration(
@@ -1435,7 +1880,11 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
                       }),
                     ),
                     const SizedBox(width: 6),
-                    const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 12),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: Colors.white,
+                      size: 12,
+                    ),
                   ],
                 ),
               ),
@@ -1476,12 +1925,14 @@ class _ElderMealExperiencePageState extends ConsumerState<ElderMealExperiencePag
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Icon(Icons.check_rounded, color: Colors.white, size: 22),
-                SizedBox(width: 10),
+              children: [
+                const Icon(Icons.check_rounded, color: Colors.white, size: 22),
+                const SizedBox(width: 10),
                 Text(
-                  'තොරතුරු සුරකින්න',
-                  style: TextStyle(
+                  ref.watch(languageProvider).isSinhala
+                      ? 'තොරතුරු සුරකින්න'
+                      : 'Save Meal Experience',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
@@ -1532,14 +1983,20 @@ class _SmileCurvePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFFBBF24) // Warm Yellow
+      ..color =
+          const Color(0xFFFBBF24) // Warm Yellow
       ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
     final path = Path();
     path.moveTo(4, 2);
-    path.quadraticBezierTo(size.width * 0.5, size.height + 4, size.width - 4, 3);
+    path.quadraticBezierTo(
+      size.width * 0.5,
+      size.height + 4,
+      size.width - 4,
+      3,
+    );
 
     canvas.drawPath(path, paint);
   }

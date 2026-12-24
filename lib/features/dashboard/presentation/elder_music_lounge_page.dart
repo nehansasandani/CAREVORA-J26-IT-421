@@ -807,10 +807,18 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
         if (!mounted || !_isPlaying || _isPaused || _isBuffering) return;
         final auth = ref.read(authProvider).state;
         if (auth.isElder) {
+          final isSi = ref.read(languageProvider).isSinhala;
+          final song = _currentSong;
+          final songDetail = song == null
+              ? null
+              : (isSi
+                    ? 'ගීතය: ${song.titleSi} (${song.artistSi})'
+                    : 'Song: ${song.titleEn} (${song.artistEn})');
           ElderActivityTelemetryService.recordEngagedSeconds(
             residentId: auth.residentId,
             residentName: auth.userName,
             activity: ElderActivityType.music,
+            details: songDetail,
             token: auth.token,
           );
         }

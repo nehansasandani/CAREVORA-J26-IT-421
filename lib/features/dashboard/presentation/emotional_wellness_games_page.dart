@@ -219,10 +219,18 @@ class _EmotionalWellnessGamesPageState
         if (!mounted || _activeGame == EmotionalGameType.none) return;
         final auth = ref.read(authProvider).state;
         if (auth.isElder) {
+          final isSi = ref.read(languageProvider).isSinhala;
+          final match = _gamesCatalog.where((g) => g.type == _activeGame);
+          final gameDetail = match.isNotEmpty
+              ? (isSi
+                    ? '${match.first.titleSi} (තනිව)'
+                    : '${match.first.titleEn} (Solo)')
+              : (isSi ? 'මානසික සුවතා ක්‍රීඩා' : 'Emotional Wellness Game');
           ElderActivityTelemetryService.recordEngagedSeconds(
             residentId: auth.residentId,
             residentName: auth.userName,
             activity: ElderActivityType.games,
+            details: gameDetail,
             token: auth.token,
           );
         }

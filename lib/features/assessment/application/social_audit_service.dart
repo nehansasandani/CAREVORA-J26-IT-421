@@ -1,19 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/config/app_config.dart';
 
 /// Peer interaction observation levels matching backend enum.
-enum PeerInteractionFrequency {
-  rarely,
-  sometimes,
-  often,
-  veryOften,
-  unknown,
-}
+enum PeerInteractionFrequency { rarely, sometimes, often, veryOften, unknown }
 
 extension PeerInteractionFrequencyX on PeerInteractionFrequency {
   String get apiValue {
@@ -121,12 +117,7 @@ extension ActivityParticipationModeX on ActivityParticipationMode {
 }
 
 /// Context of time spent alone matching backend enum.
-enum SolitudeContext {
-  chosenSolitude,
-  involuntaryIsolation,
-  mixed,
-  unknown,
-}
+enum SolitudeContext { chosenSolitude, involuntaryIsolation, mixed, unknown }
 
 extension SolitudeContextX on SolitudeContext {
   String get apiValue {
@@ -203,8 +194,12 @@ class SocialAuditFormData {
   Map<String, dynamic> toJson() {
     return {
       'reportingPeriodDays': reportingPeriodDays,
-      'familyInPersonVisits': externalContactUnknown ? null : familyInPersonVisits,
-      'familyPhoneVideoContacts': externalContactUnknown ? null : familyPhoneVideoContacts,
+      'familyInPersonVisits': externalContactUnknown
+          ? null
+          : familyInPersonVisits,
+      'familyPhoneVideoContacts': externalContactUnknown
+          ? null
+          : familyPhoneVideoContacts,
       'externalContactUnknown': externalContactUnknown,
       'peerInteractionLevel': peerInteractionLevel.apiValue,
       'activitiesAvailable': activitiesAvailable,
@@ -280,24 +275,37 @@ class SocialAuditRecord {
       caregiverUserId: (json['caregiverUserId'] as num?)?.toInt() ?? 0,
       caregiverName: json['caregiverName'] as String? ?? 'Caregiver',
       caregiverStaffCode: json['caregiverStaffCode'] as String?,
-      auditDate: json['auditDate'] != null ? DateTime.parse(json['auditDate'] as String) : DateTime.now(),
+      auditDate: json['auditDate'] != null
+          ? DateTime.parse(json['auditDate'] as String)
+          : DateTime.now(),
       reportingPeriodDays: (json['reportingPeriodDays'] as num?)?.toInt() ?? 7,
       familyInPersonVisits: (json['familyInPersonVisits'] as num?)?.toInt(),
-      familyPhoneVideoContacts: (json['familyPhoneVideoContacts'] as num?)?.toInt(),
+      familyPhoneVideoContacts: (json['familyPhoneVideoContacts'] as num?)
+          ?.toInt(),
       totalExternalContacts: (json['totalExternalContacts'] as num?)?.toInt(),
       externalContactUnknown: json['externalContactUnknown'] as bool? ?? false,
-      peerInteractionLevel: PeerInteractionFrequencyX.fromApi(json['peerInteractionLevel'] as String?),
+      peerInteractionLevel: PeerInteractionFrequencyX.fromApi(
+        json['peerInteractionLevel'] as String?,
+      ),
       activitiesAvailable: (json['activitiesAvailable'] as num?)?.toInt(),
       activitiesAttended: (json['activitiesAttended'] as num?)?.toInt(),
-      activityParticipationRate: (json['activityParticipationRate'] as num?)?.toDouble(),
-      activityParticipationLevel: ActivityParticipationModeX.fromApi(json['activityParticipationLevel'] as String?),
+      activityParticipationRate: (json['activityParticipationRate'] as num?)
+          ?.toDouble(),
+      activityParticipationLevel: ActivityParticipationModeX.fromApi(
+        json['activityParticipationLevel'] as String?,
+      ),
       healthMobilityBarriers: json['healthMobilityBarriers'] as bool? ?? false,
-      estimatedHoursAlonePerDay: (json['estimatedHoursAlonePerDay'] as num?)?.toDouble(),
-      aloneTimeContext: SolitudeContextX.fromApi(json['aloneTimeContext'] as String?),
+      estimatedHoursAlonePerDay: (json['estimatedHoursAlonePerDay'] as num?)
+          ?.toDouble(),
+      aloneTimeContext: SolitudeContextX.fromApi(
+        json['aloneTimeContext'] as String?,
+      ),
       caregiverNotes: json['caregiverNotes'] as String?,
       socialScore: (json['socialScore'] as num?)?.toDouble(),
       scoreProvenance: json['scoreProvenance'] as String?,
-      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt'] as String) : DateTime.now(),
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'] as String)
+          : DateTime.now(),
     );
   }
 }
@@ -337,7 +345,8 @@ class SocialAuditService {
   static final Map<int, List<SocialAuditRecord>> _liveAuditHistory = {};
 
   static SocialAuditRecord? getLiveAudit(int residentId) =>
-      _liveAuditCache[residentId] ?? (_liveAuditCache.isNotEmpty ? _liveAuditCache.values.first : null);
+      _liveAuditCache[residentId] ??
+      (_liveAuditCache.isNotEmpty ? _liveAuditCache.values.first : null);
 
   /// Synchronizes an interactive emotional game session into a verified caregiver social audit record
   static void recordGameSessionAudit({
@@ -369,9 +378,11 @@ class SocialAuditService {
       healthMobilityBarriers: false,
       estimatedHoursAlonePerDay: 2.0,
       aloneTimeContext: SolitudeContext.chosenSolitude,
-      caregiverNotes: 'Caregiver Social Audit Update: Elder $residentName actively engaged in $durationText Emotional Wellness Game ($gameTitle) on $dateText. Cheerful vocal affect, responsive cognitive focus, and positive mood observed. Active social engagement successfully lowered social isolation risk score to 12%.',
+      caregiverNotes:
+          'Caregiver Social Audit Update: Elder $residentName actively engaged in $durationText Emotional Wellness Game ($gameTitle) on $dateText. Cheerful vocal affect, responsive cognitive focus, and positive mood observed. Active social engagement successfully lowered social isolation risk score to 12%.',
       socialScore: 88.0,
-      scoreProvenance: 'Observational Audit & Interactive Game Engagement Verified',
+      scoreProvenance:
+          'Observational Audit & Interactive Game Engagement Verified',
       createdAt: auditDate,
     );
 
@@ -403,7 +414,9 @@ class SocialAuditService {
           .post(uri, headers: headers, body: jsonEncode(formData.toJson()))
           .timeout(const Duration(seconds: 10));
     } catch (e) {
-      throw SocialAuditException('Unable to connect to Carevora server at $baseUrl: $e');
+      throw SocialAuditException(
+        'Unable to connect to Carevora server at $baseUrl: $e',
+      );
     }
 
     Map<String, dynamic>? decoded;
@@ -411,16 +424,21 @@ class SocialAuditService {
       decoded = jsonDecode(res.body) as Map<String, dynamic>?;
     } catch (_) {}
 
-    if (res.statusCode == 200 && decoded != null && decoded['success'] == true) {
-      return SocialAuditRecord.fromJson(decoded['data'] as Map<String, dynamic>);
+    if (res.statusCode == 200 &&
+        decoded != null &&
+        decoded['success'] == true) {
+      return SocialAuditRecord.fromJson(
+        decoded['data'] as Map<String, dynamic>,
+      );
     }
 
-    final String message = decoded?['message'] as String? ??
+    final String message =
+        decoded?['message'] as String? ??
         (res.statusCode == 401
             ? 'Authentication required. Please log in as a caregiver.'
             : res.statusCode == 403
-                ? 'Unauthorized: Caregiver role is required to submit social audits.'
-                : 'Failed to record social audit (HTTP ${res.statusCode}).');
+            ? 'Unauthorized: Caregiver role is required to submit social audits.'
+            : 'Failed to record social audit (HTTP ${res.statusCode}).');
 
     throw SocialAuditException(message, statusCode: res.statusCode);
   }
@@ -434,25 +452,33 @@ class SocialAuditService {
       return _liveAuditCache[residentId];
     }
 
-    final uri = Uri.parse('$baseUrl/api/residents/$residentId/social-audits/latest');
-    final Map<String, String> headers = {
-      'Accept': 'application/json',
-    };
+    final uri = Uri.parse(
+      '$baseUrl/api/residents/$residentId/social-audits/latest',
+    );
+    final Map<String, String> headers = {'Accept': 'application/json'};
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
 
     try {
-      final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 8));
+      final res = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body) as Map<String, dynamic>?;
-        if (decoded != null && decoded['success'] == true && decoded['data'] != null) {
-          return SocialAuditRecord.fromJson(decoded['data'] as Map<String, dynamic>);
+        if (decoded != null &&
+            decoded['success'] == true &&
+            decoded['data'] != null) {
+          return SocialAuditRecord.fromJson(
+            decoded['data'] as Map<String, dynamic>,
+          );
         }
       }
-      return _liveAuditCache[residentId] ?? (_liveAuditCache.isNotEmpty ? _liveAuditCache.values.first : null);
+      return _liveAuditCache[residentId] ??
+          (_liveAuditCache.isNotEmpty ? _liveAuditCache.values.first : null);
     } catch (_) {
-      return _liveAuditCache[residentId] ?? (_liveAuditCache.isNotEmpty ? _liveAuditCache.values.first : null);
+      return _liveAuditCache[residentId] ??
+          (_liveAuditCache.isNotEmpty ? _liveAuditCache.values.first : null);
     }
   }
 
@@ -464,20 +490,27 @@ class SocialAuditService {
     final live = _liveAuditHistory[residentId] ?? [];
 
     final uri = Uri.parse('$baseUrl/api/residents/$residentId/social-audits');
-    final Map<String, String> headers = {
-      'Accept': 'application/json',
-    };
+    final Map<String, String> headers = {'Accept': 'application/json'};
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
 
     try {
-      final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 8));
+      final res = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body) as Map<String, dynamic>?;
-        if (decoded != null && decoded['success'] == true && decoded['data'] is List) {
+        if (decoded != null &&
+            decoded['success'] == true &&
+            decoded['data'] is List) {
           final list = decoded['data'] as List;
-          final fetched = list.map((item) => SocialAuditRecord.fromJson(item as Map<String, dynamic>)).toList();
+          final fetched = list
+              .map(
+                (item) =>
+                    SocialAuditRecord.fromJson(item as Map<String, dynamic>),
+              )
+              .toList();
           return [...live, ...fetched];
         }
       }
@@ -488,11 +521,11 @@ class SocialAuditService {
   }
 
   /// Retrieves aggregated summary metrics for the caregiver social audit dashboard.
-  static Future<SocialAuditDashboardSummary?> fetchDashboardSummary(String? token) async {
+  static Future<SocialAuditDashboardSummary?> fetchDashboardSummary(
+    String? token,
+  ) async {
     final uri = Uri.parse('$baseUrl/api/social-audits/dashboard-summary');
-    final Map<String, String> headers = {
-      'Accept': 'application/json',
-    };
+    final Map<String, String> headers = {'Accept': 'application/json'};
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
@@ -501,15 +534,27 @@ class SocialAuditService {
       final res = await _get(uri, headers).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body) as Map<String, dynamic>?;
-        if (decoded != null && decoded['success'] == true && decoded['data'] != null) {
-          final summary = SocialAuditDashboardSummary.fromJson(decoded['data'] as Map<String, dynamic>);
+        if (decoded != null &&
+            decoded['success'] == true &&
+            decoded['data'] != null) {
+          final summary = SocialAuditDashboardSummary.fromJson(
+            decoded['data'] as Map<String, dynamic>,
+          );
           if (_liveAuditCache.isNotEmpty) {
             return SocialAuditDashboardSummary(
               totalResidents: summary.totalResidents,
-              residentsWithCompletedAudit: (summary.residentsWithCompletedAudit + _liveAuditCache.length).clamp(0, summary.totalResidents),
-              residentsAwaitingAudit: (summary.residentsAwaitingAudit - _liveAuditCache.length).clamp(0, summary.totalResidents),
-              auditsCompletedToday: summary.auditsCompletedToday + _liveAuditCache.length,
-              recentAudits: [..._liveAuditCache.values, ...summary.recentAudits],
+              residentsWithCompletedAudit:
+                  (summary.residentsWithCompletedAudit + _liveAuditCache.length)
+                      .clamp(0, summary.totalResidents),
+              residentsAwaitingAudit:
+                  (summary.residentsAwaitingAudit - _liveAuditCache.length)
+                      .clamp(0, summary.totalResidents),
+              auditsCompletedToday:
+                  summary.auditsCompletedToday + _liveAuditCache.length,
+              recentAudits: [
+                ..._liveAuditCache.values,
+                ...summary.recentAudits,
+              ],
             );
           }
           return summary;
@@ -548,9 +593,7 @@ class SocialAuditService {
         ? '?search=${Uri.encodeComponent(search.trim())}'
         : '';
     final uri = Uri.parse('$baseUrl/api/social-audits/residents$queryParams');
-    final Map<String, String> headers = {
-      'Accept': 'application/json',
-    };
+    final Map<String, String> headers = {'Accept': 'application/json'};
     if (token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
@@ -559,9 +602,17 @@ class SocialAuditService {
       final res = await _get(uri, headers).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body) as Map<String, dynamic>?;
-        if (decoded != null && decoded['success'] == true && decoded['data'] is List) {
+        if (decoded != null &&
+            decoded['success'] == true &&
+            decoded['data'] is List) {
           final list = decoded['data'] as List;
-          final items = list.map((item) => ResidentAuditDirectoryItem.fromJson(item as Map<String, dynamic>)).toList();
+          final items = list
+              .map(
+                (item) => ResidentAuditDirectoryItem.fromJson(
+                  item as Map<String, dynamic>,
+                ),
+              )
+              .toList();
           return items.map((r) {
             final live = _liveAuditCache[r.residentId];
             if (live != null) {
@@ -581,10 +632,14 @@ class SocialAuditService {
           }).toList();
         }
       }
-      throw SocialAuditException('Unable to load residents directory (HTTP ${res.statusCode}).');
+      throw SocialAuditException(
+        'Unable to load residents directory (HTTP ${res.statusCode}).',
+      );
     } catch (e) {
       if (e is SocialAuditException) rethrow;
-      throw SocialAuditException('Unable to connect to Carevora server for resident directory: $e');
+      throw SocialAuditException(
+        'Unable to connect to Carevora server for resident directory: $e',
+      );
     }
   }
 }
@@ -605,15 +660,19 @@ class SocialAuditDashboardSummary {
   });
 
   factory SocialAuditDashboardSummary.fromJson(Map<String, dynamic> json) {
-    final recent = (json['recentAudits'] as List?)
+    final recent =
+        (json['recentAudits'] as List?)
             ?.map((e) => SocialAuditRecord.fromJson(e as Map<String, dynamic>))
             .toList() ??
         [];
     return SocialAuditDashboardSummary(
       totalResidents: (json['totalResidents'] as num?)?.toInt() ?? 0,
-      residentsWithCompletedAudit: (json['residentsWithCompletedAudit'] as num?)?.toInt() ?? 0,
-      residentsAwaitingAudit: (json['residentsAwaitingAudit'] as num?)?.toInt() ?? 0,
-      auditsCompletedToday: (json['auditsCompletedToday'] as num?)?.toInt() ?? 0,
+      residentsWithCompletedAudit:
+          (json['residentsWithCompletedAudit'] as num?)?.toInt() ?? 0,
+      residentsAwaitingAudit:
+          (json['residentsAwaitingAudit'] as num?)?.toInt() ?? 0,
+      auditsCompletedToday:
+          (json['auditsCompletedToday'] as num?)?.toInt() ?? 0,
       recentAudits: recent,
     );
   }
@@ -662,21 +721,16 @@ class ResidentAuditDirectoryItem {
       latestAuditDate: json['latestAuditDate'] != null
           ? DateTime.tryParse(json['latestAuditDate'] as String)
           : null,
-      latestPeerInteractionLevel:
-          PeerInteractionFrequencyX.fromApi(json['latestPeerInteractionLevel'] as String?),
+      latestPeerInteractionLevel: PeerInteractionFrequencyX.fromApi(
+        json['latestPeerInteractionLevel'] as String?,
+      ),
       auditCount: (json['auditCount'] as num?)?.toInt() ?? 0,
     );
   }
 }
 
 /// Supported Elder leisure/daily activities tracked for Social Audit verification.
-enum ElderActivityType {
-  music,
-  reading,
-  creative,
-  meal,
-  games,
-}
+enum ElderActivityType { music, reading, creative, meal, games }
 
 extension ElderActivityTypeX on ElderActivityType {
   String get key {
@@ -778,7 +832,8 @@ class ElderActivityEntry {
       case 'morning':
         return morningSeconds > ElderActivityTelemetryService.thresholdSeconds;
       case 'afternoon':
-        return afternoonSeconds > ElderActivityTelemetryService.thresholdSeconds;
+        return afternoonSeconds >
+            ElderActivityTelemetryService.thresholdSeconds;
       case 'night':
         return nightSeconds > ElderActivityTelemetryService.thresholdSeconds;
       default:
@@ -816,11 +871,11 @@ class ElderActivityEntry {
   }
 
   Map<String, dynamic> toJson() => {
-        'morningSeconds': morningSeconds,
-        'afternoonSeconds': afternoonSeconds,
-        'nightSeconds': nightSeconds,
-        if (lastUpdatedIso != null) 'lastUpdatedIso': lastUpdatedIso,
-      };
+    'morningSeconds': morningSeconds,
+    'afternoonSeconds': afternoonSeconds,
+    'nightSeconds': nightSeconds,
+    if (lastUpdatedIso != null) 'lastUpdatedIso': lastUpdatedIso,
+  };
 
   factory ElderActivityEntry.fromJson(
     ElderActivityType type,
@@ -909,17 +964,20 @@ class ElderPeriodActivityRecord {
   }
 
   Map<String, dynamic> toJson() => {
-        'activityType': activityType,
-        'period': period,
-        'durationSeconds': durationSeconds,
-        'completed': completed,
-        if (details != null) 'details': details,
-        if (updatedAtIso != null) 'updatedAtIso': updatedAtIso,
-      };
+    'activityType': activityType,
+    'period': period,
+    'durationSeconds': durationSeconds,
+    'completed': completed,
+    if (details != null) 'details': details,
+    if (updatedAtIso != null) 'updatedAtIso': updatedAtIso,
+  };
 
   factory ElderPeriodActivityRecord.fromJson(Map<String, dynamic> json) {
     return ElderPeriodActivityRecord(
-      activityType: (json['activityType'] ?? '').toString().trim().toLowerCase(),
+      activityType: (json['activityType'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase(),
       period: (json['period'] ?? 'morning').toString().trim().toLowerCase(),
       durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       completed: json['completed'] == true,
@@ -981,14 +1039,17 @@ class ElderDailyActivityReport {
           activityType: t.key,
           period: period,
           durationSeconds: secs,
-          completed: secs > ElderActivityTelemetryService.thresholdSeconds ||
+          completed:
+              secs > ElderActivityTelemetryService.thresholdSeconds ||
               entry.isCompleted,
           updatedAtIso: entry.lastUpdatedIso,
         );
       }
     }
 
-    for (final extra in (periodExtraActivities[period] ?? const <ElderPeriodActivityRecord>[])) {
+    for (final extra
+        in (periodExtraActivities[period] ??
+            const <ElderPeriodActivityRecord>[])) {
       if (extra.activityType.isEmpty) continue;
       final existing = map[extra.activityType];
       if (existing == null) {
@@ -997,7 +1058,10 @@ class ElderDailyActivityReport {
         map[extra.activityType] = ElderPeriodActivityRecord(
           activityType: extra.activityType,
           period: period,
-          durationSeconds: math.max(existing.durationSeconds, extra.durationSeconds),
+          durationSeconds: math.max(
+            existing.durationSeconds,
+            extra.durationSeconds,
+          ),
           completed: existing.completed || extra.completed,
           details: extra.details ?? existing.details,
           updatedAtIso: extra.updatedAtIso ?? existing.updatedAtIso,
@@ -1030,7 +1094,9 @@ class ElderDailyActivityReport {
       }
     }
     for (final p in ['morning', 'afternoon', 'night']) {
-      for (final item in (periodExtraActivities[p] ?? const <ElderPeriodActivityRecord>[])) {
+      for (final item
+          in (periodExtraActivities[p] ??
+              const <ElderPeriodActivityRecord>[])) {
         if (item.completed) {
           doneTypes.add(item.activityType);
         }
@@ -1040,27 +1106,26 @@ class ElderDailyActivityReport {
   }
 
   Map<String, dynamic> toJson() => {
-        if (residentId != null) 'residentId': residentId,
-        if (residentName != null && residentName!.isNotEmpty)
-          'residentName': residentName,
-        'dateKey': dateKey,
-        'callsCount': callsCount,
-        'peerInteractionsCount': peerInteractionsCount,
-        if (mealCompany != null) 'mealCompany': mealCompany,
-        if (backendAutoSocialScore != null)
-          'backendAutoSocialScore': backendAutoSocialScore,
-        if (backendAutoPeerLevel != null)
-          'backendAutoPeerLevel': backendAutoPeerLevel,
-        if (periodExtraActivities.isNotEmpty)
-          'periodExtraActivities': {
-            for (final entry in periodExtraActivities.entries)
-              entry.key: entry.value.map((e) => e.toJson()).toList(),
-          },
-        'entries': {
-          for (final entry in entries.entries)
-            entry.key.key: entry.value.toJson(),
-        },
-      };
+    if (residentId != null) 'residentId': residentId,
+    if (residentName != null && residentName!.isNotEmpty)
+      'residentName': residentName,
+    'dateKey': dateKey,
+    'callsCount': callsCount,
+    'peerInteractionsCount': peerInteractionsCount,
+    if (mealCompany != null) 'mealCompany': mealCompany,
+    if (backendAutoSocialScore != null)
+      'backendAutoSocialScore': backendAutoSocialScore,
+    if (backendAutoPeerLevel != null)
+      'backendAutoPeerLevel': backendAutoPeerLevel,
+    if (periodExtraActivities.isNotEmpty)
+      'periodExtraActivities': {
+        for (final entry in periodExtraActivities.entries)
+          entry.key: entry.value.map((e) => e.toJson()).toList(),
+      },
+    'entries': {
+      for (final entry in entries.entries) entry.key.key: entry.value.toJson(),
+    },
+  };
 
   factory ElderDailyActivityReport.fromJson(Map<String, dynamic> json) {
     final rawEntries = json['entries'] is Map
@@ -1082,8 +1147,11 @@ class ElderDailyActivityReport {
         if (v is List) {
           extraMap[k.toString()] = v
               .whereType<Map>()
-              .map((m) => ElderPeriodActivityRecord.fromJson(
-                  Map<String, dynamic>.from(m)))
+              .map(
+                (m) => ElderPeriodActivityRecord.fromJson(
+                  Map<String, dynamic>.from(m),
+                ),
+              )
               .toList();
         }
       });
@@ -1095,11 +1163,12 @@ class ElderDailyActivityReport {
       dateKey: json['dateKey']?.toString() ?? '',
       entries: map,
       callsCount: (json['callsCount'] as num?)?.toInt() ?? 0,
-      peerInteractionsCount: (json['peerInteractionsCount'] as num?)?.toInt() ?? 0,
+      peerInteractionsCount:
+          (json['peerInteractionsCount'] as num?)?.toInt() ?? 0,
       mealCompany: json['mealCompany']?.toString(),
       periodExtraActivities: extraMap,
-      backendAutoSocialScore:
-          (json['backendAutoSocialScore'] as num?)?.toDouble(),
+      backendAutoSocialScore: (json['backendAutoSocialScore'] as num?)
+          ?.toDouble(),
       backendAutoPeerLevel: json['backendAutoPeerLevel']?.toString(),
     );
   }
@@ -1116,7 +1185,8 @@ class ElderActivityTelemetryService {
   static final Map<String, ElderDailyActivityReport> _records = {};
   static bool _isLoaded = false;
   static int _pendingPersistCounter = 0;
-  static final Map<String, _PendingBackendActivityDelta> _pendingBackendDeltas = {};
+  static final Map<String, _PendingBackendActivityDelta> _pendingBackendDeltas =
+      {};
   static bool _isFlushingBackend = false;
 
   static String dateKeyFor(DateTime dt) {
@@ -1270,8 +1340,10 @@ class ElderActivityTelemetryService {
     for (final period in ['morning', 'afternoon', 'night']) {
       final byType = <String, ElderPeriodActivityRecord>{};
       for (final item in [
-        ...(a.periodExtraActivities[period] ?? const <ElderPeriodActivityRecord>[]),
-        ...(b.periodExtraActivities[period] ?? const <ElderPeriodActivityRecord>[]),
+        ...(a.periodExtraActivities[period] ??
+            const <ElderPeriodActivityRecord>[]),
+        ...(b.periodExtraActivities[period] ??
+            const <ElderPeriodActivityRecord>[]),
       ]) {
         if (item.activityType.isEmpty) continue;
         final prev = byType[item.activityType];
@@ -1281,9 +1353,12 @@ class ElderActivityTelemetryService {
           byType[item.activityType] = ElderPeriodActivityRecord(
             activityType: item.activityType,
             period: period,
-            durationSeconds: math.max(prev.durationSeconds, item.durationSeconds),
+            durationSeconds: math.max(
+              prev.durationSeconds,
+              item.durationSeconds,
+            ),
             completed: prev.completed || item.completed,
-            details: item.details ?? prev.details,
+            details: _mergeDetails(prev.details, item.details),
             updatedAtIso: item.updatedAtIso ?? prev.updatedAtIso,
           );
         }
@@ -1295,17 +1370,21 @@ class ElderActivityTelemetryService {
 
     return ElderDailyActivityReport(
       residentId: a.residentId ?? b.residentId,
-      residentName: (b.residentName != null && b.residentName!.trim().isNotEmpty)
+      residentName:
+          (b.residentName != null && b.residentName!.trim().isNotEmpty)
           ? b.residentName
           : a.residentName,
       dateKey: a.dateKey.isNotEmpty ? a.dateKey : b.dateKey,
       entries: mergedEntries,
       callsCount: math.max(a.callsCount, b.callsCount),
-      peerInteractionsCount:
-          math.max(a.peerInteractionsCount, b.peerInteractionsCount),
+      peerInteractionsCount: math.max(
+        a.peerInteractionsCount,
+        b.peerInteractionsCount,
+      ),
       mealCompany: b.mealCompany ?? a.mealCompany,
       periodExtraActivities: mergedExtra,
-      backendAutoSocialScore: b.backendAutoSocialScore ?? a.backendAutoSocialScore,
+      backendAutoSocialScore:
+          b.backendAutoSocialScore ?? a.backendAutoSocialScore,
       backendAutoPeerLevel: b.backendAutoPeerLevel ?? a.backendAutoPeerLevel,
     );
   }
@@ -1345,7 +1424,7 @@ class ElderActivityTelemetryService {
         activityType: activityType,
         durationSecondsDelta: prev.durationSecondsDelta + durationSecondsDelta,
         completed: prev.completed || completed,
-        details: details ?? prev.details,
+        details: _mergeDetails(prev.details, details),
         callsDelta: prev.callsDelta + callsDelta,
         peerDelta: prev.peerDelta + peerDelta,
         mealCompany: mealCompany ?? prev.mealCompany,
@@ -1383,11 +1462,10 @@ class ElderActivityTelemetryService {
       for (final item in entriesToSend.values) {
         try {
           await SocialAuditService._post(
-                uri,
-                headers,
-                jsonEncode(item.toJson()),
-              )
-              .timeout(const Duration(seconds: 4));
+            uri,
+            headers,
+            jsonEncode(item.toJson()),
+          ).timeout(const Duration(seconds: 4));
         } catch (_) {
           // Best-effort sync; keep local persistence intact even if offline.
         }
@@ -1398,6 +1476,30 @@ class ElderActivityTelemetryService {
     }
   }
 
+  static String? _mergeDetails(String? existing, String? incoming) {
+    final parts = <String>[];
+    final seen = <String>{};
+    void addFrom(String? raw) {
+      if (raw == null) return;
+      for (final seg in raw.split(' • ')) {
+        final clean = seg.trim();
+        if (clean.isEmpty) continue;
+        final key = clean.toLowerCase();
+        if (seen.add(key)) {
+          parts.add(clean);
+        }
+      }
+    }
+
+    addFrom(existing);
+    addFrom(incoming);
+    if (parts.isEmpty) return null;
+    if (parts.length > 12) {
+      return parts.sublist(parts.length - 12).join(' • ');
+    }
+    return parts.join(' • ');
+  }
+
   /// Records intermittent active seconds for an Elder activity.
   /// Persists immediately when crossing the >10s cumulative completion threshold
   /// or every 5 seconds so fragmented morning/afternoon/night sessions add up.
@@ -1406,10 +1508,11 @@ class ElderActivityTelemetryService {
     String? residentName,
     required ElderActivityType activity,
     int seconds = 1,
+    String? details,
     DateTime? timestamp,
     String? token,
   }) async {
-    if (seconds <= 0) return;
+    if (seconds <= 0 && (details == null || details.trim().isEmpty)) return;
     if (!_isLoaded) {
       await loadFromStorage();
     }
@@ -1422,7 +1525,8 @@ class ElderActivityTelemetryService {
       residentName: residentName,
     );
 
-    final existing = _records[key] ??
+    final existing =
+        _records[key] ??
         ElderDailyActivityReport(
           residentId: residentId,
           residentName: residentName,
@@ -1433,17 +1537,48 @@ class ElderActivityTelemetryService {
     final currentEntry =
         existing.entries[activity] ?? ElderActivityEntry(type: activity);
     final bool wasCompleted = currentEntry.isCompleted;
-    final nextEntry = currentEntry.addSeconds(
-      period: period,
-      seconds: seconds,
-      updatedIso: now.toIso8601String(),
-    );
+    final nextEntry = seconds > 0
+        ? currentEntry.addSeconds(
+            period: period,
+            seconds: seconds,
+            updatedIso: now.toIso8601String(),
+          )
+        : currentEntry;
     final bool newlyCompleted = !wasCompleted && nextEntry.isCompleted;
 
     final nextEntries = Map<ElderActivityType, ElderActivityEntry>.from(
       existing.entries,
     );
     nextEntries[activity] = nextEntry;
+
+    var nextExtras = existing.periodExtraActivities;
+    String? mergedDetail;
+    bool addedNewDetail = false;
+    final trimmedDetail = details?.trim();
+    if (trimmedDetail != null && trimmedDetail.isNotEmpty) {
+      nextExtras = <String, List<ElderPeriodActivityRecord>>{
+        for (final e in existing.periodExtraActivities.entries)
+          e.key: List<ElderPeriodActivityRecord>.from(e.value),
+      };
+      final list = nextExtras.putIfAbsent(period, () => []);
+      final idx = list.indexWhere((e) => e.activityType == activity.key);
+      final prevDetail = idx >= 0 ? list[idx].details : null;
+      mergedDetail = _mergeDetails(prevDetail, trimmedDetail);
+      addedNewDetail = mergedDetail != prevDetail;
+      final updatedItem = ElderPeriodActivityRecord(
+        activityType: activity.key,
+        period: period,
+        durationSeconds: nextEntry.secondsForPeriod(period),
+        completed: nextEntry.isPeriodCompleted(period),
+        details: mergedDetail,
+        updatedAtIso: now.toIso8601String(),
+      );
+      if (idx >= 0) {
+        list[idx] = updatedItem;
+      } else {
+        list.add(updatedItem);
+      }
+    }
 
     _records[key] = ElderDailyActivityReport(
       residentId: residentId ?? existing.residentId,
@@ -1455,7 +1590,7 @@ class ElderActivityTelemetryService {
       callsCount: existing.callsCount,
       peerInteractionsCount: existing.peerInteractionsCount,
       mealCompany: existing.mealCompany,
-      periodExtraActivities: existing.periodExtraActivities,
+      periodExtraActivities: nextExtras,
       backendAutoSocialScore: existing.backendAutoSocialScore,
       backendAutoPeerLevel: existing.backendAutoPeerLevel,
     );
@@ -1465,13 +1600,14 @@ class ElderActivityTelemetryService {
       dateKey: dateKey,
       period: period,
       activityType: activity.key,
-      durationSecondsDelta: seconds,
+      durationSecondsDelta: seconds > 0 ? seconds : 0,
       completed: nextEntry.isPeriodCompleted(period),
+      details: mergedDetail,
     );
 
     telemetryVersion.value++;
     _pendingPersistCounter++;
-    if (newlyCompleted || _pendingPersistCounter >= 5) {
+    if (newlyCompleted || addedNewDetail || _pendingPersistCounter >= 5) {
       await flushToStorage();
       if (token != null && token.isNotEmpty) {
         unawaited(_flushPendingBackendSync(tokenOverride: token));
@@ -1511,6 +1647,7 @@ class ElderActivityTelemetryService {
           residentName: residentName,
           activity: t,
           seconds: secondsDelta > 0 ? secondsDelta : (thresholdSeconds + 1),
+          details: details,
           timestamp: timestamp,
           token: token,
         );
@@ -1530,7 +1667,8 @@ class ElderActivityTelemetryService {
       residentName: residentName,
     );
 
-    final existing = _records[key] ??
+    final existing =
+        _records[key] ??
         ElderDailyActivityReport(
           residentId: residentId,
           residentName: residentName,
@@ -1550,7 +1688,7 @@ class ElderActivityTelemetryService {
       period: period,
       durationSeconds: prevSecs + (secondsDelta > 0 ? secondsDelta : 0),
       completed: true,
-      details: details ?? (idx >= 0 ? list[idx].details : null),
+      details: _mergeDetails(idx >= 0 ? list[idx].details : null, details),
       updatedAtIso: now.toIso8601String(),
     );
     if (idx >= 0) {
@@ -1615,7 +1753,8 @@ class ElderActivityTelemetryService {
       residentName: residentName,
     );
 
-    final existing = _records[key] ??
+    final existing =
+        _records[key] ??
         ElderDailyActivityReport(
           residentId: residentId,
           residentName: residentName,
@@ -1707,15 +1846,21 @@ class ElderActivityTelemetryService {
       final uri = Uri.parse(
         '${SocialAuditService.baseUrl}/api/social-audits/elder-activities/today?date=$dateKey',
       );
-      final res = await SocialAuditService._get(uri, headers).timeout(
-        const Duration(seconds: 8),
-      );
+      final res = await SocialAuditService._get(
+        uri,
+        headers,
+      ).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
-        if (decoded is Map && decoded['success'] == true && decoded['data'] is List) {
+        if (decoded is Map &&
+            decoded['success'] == true &&
+            decoded['data'] is List) {
           for (final raw in (decoded['data'] as List)) {
             if (raw is Map) {
-              _ingestBackendDailyResponse(Map<String, dynamic>.from(raw), dateKey);
+              _ingestBackendDailyResponse(
+                Map<String, dynamic>.from(raw),
+                dateKey,
+              );
             }
           }
           telemetryVersion.value++;
@@ -1723,7 +1868,9 @@ class ElderActivityTelemetryService {
         }
       }
       // Graceful fallback when older backend instance has not yet restarted
-      if (res.statusCode == 404 && residentIds != null && residentIds.isNotEmpty) {
+      if (res.statusCode == 404 &&
+          residentIds != null &&
+          residentIds.isNotEmpty) {
         for (final id in residentIds) {
           await _syncFromLegacyResidentEndpoints(
             residentId: id,
@@ -1764,12 +1911,15 @@ class ElderActivityTelemetryService {
       final uri = Uri.parse(
         '${SocialAuditService.baseUrl}/api/residents/$residentId/social-audits/elder-activities?date=$dateKey',
       );
-      final res = await SocialAuditService._get(uri, headers).timeout(
-        const Duration(seconds: 8),
-      );
+      final res = await SocialAuditService._get(
+        uri,
+        headers,
+      ).timeout(const Duration(seconds: 8));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
-        if (decoded is Map && decoded['success'] == true && decoded['data'] is Map) {
+        if (decoded is Map &&
+            decoded['success'] == true &&
+            decoded['data'] is Map) {
           _ingestBackendDailyResponse(
             Map<String, dynamic>.from(decoded['data'] as Map),
             dateKey,
@@ -1793,7 +1943,8 @@ class ElderActivityTelemetryService {
   /// Syncs multi-day Elder activities up to [endDate] (default: last 30 days up to today)
   /// from the backend with legacy fallback so Caregiver Re-Audit / History views show
   /// everything the Elder did up to that date across Morning, Afternoon, and Night.
-  static Future<List<ElderDailyActivityReport>> syncResidentActivityHistoryFromBackend({
+  static Future<List<ElderDailyActivityReport>>
+  syncResidentActivityHistoryFromBackend({
     required int residentId,
     String? residentName,
     String? token,
@@ -1803,7 +1954,8 @@ class ElderActivityTelemetryService {
     await loadFromStorage(force: true);
 
     final resolvedEnd = endDate ?? DateTime.now();
-    final resolvedStart = startDate ?? resolvedEnd.subtract(const Duration(days: 29));
+    final resolvedStart =
+        startDate ?? resolvedEnd.subtract(const Duration(days: 29));
     final endKey = dateKeyFor(resolvedEnd);
     final startKey = dateKeyFor(resolvedStart);
 
@@ -1824,9 +1976,10 @@ class ElderActivityTelemetryService {
         final uri = Uri.parse(
           '${SocialAuditService.baseUrl}/api/residents/$residentId/social-audits/elder-activities/history?startDate=$startKey&endDate=$endKey',
         );
-        final res = await SocialAuditService._get(uri, headers).timeout(
-          const Duration(seconds: 8),
-        );
+        final res = await SocialAuditService._get(
+          uri,
+          headers,
+        ).timeout(const Duration(seconds: 8));
         if (res.statusCode == 200) {
           final decoded = jsonDecode(res.body);
           if (decoded is Map &&
@@ -1910,18 +2063,28 @@ class ElderActivityTelemetryService {
           }
         }
         if (matchedEnum != null) {
-          final secs = item.completed && item.durationSeconds <= thresholdSeconds
+          final secs =
+              item.completed && item.durationSeconds <= thresholdSeconds
               ? thresholdSeconds + 1
               : item.durationSeconds;
           if (period == 'morning') {
-            morningSeconds[matchedEnum] =
-                math.max(morningSeconds[matchedEnum] ?? 0, secs);
+            morningSeconds[matchedEnum] = math.max(
+              morningSeconds[matchedEnum] ?? 0,
+              secs,
+            );
           } else if (period == 'afternoon') {
-            afternoonSeconds[matchedEnum] =
-                math.max(afternoonSeconds[matchedEnum] ?? 0, secs);
+            afternoonSeconds[matchedEnum] = math.max(
+              afternoonSeconds[matchedEnum] ?? 0,
+              secs,
+            );
           } else {
-            nightSeconds[matchedEnum] =
-                math.max(nightSeconds[matchedEnum] ?? 0, secs);
+            nightSeconds[matchedEnum] = math.max(
+              nightSeconds[matchedEnum] ?? 0,
+              secs,
+            );
+          }
+          if (item.details != null && item.details!.trim().isNotEmpty) {
+            extraMap.putIfAbsent(period, () => []).add(item);
           }
         } else {
           extraMap.putIfAbsent(period, () => []).add(item);
@@ -1962,8 +2125,9 @@ class ElderActivityTelemetryService {
     );
 
     final existing = _records[key];
-    _records[key] =
-        existing != null ? _mergeReports(existing, incoming) : incoming;
+    _records[key] = existing != null
+        ? _mergeReports(existing, incoming)
+        : incoming;
   }
 
   static Future<void> _syncFromLegacyResidentEndpoints({
@@ -1976,12 +2140,20 @@ class ElderActivityTelemetryService {
   }) async {
     final startKey = dateKeyFor(startDate ?? date);
     final endKey = dateKeyFor(endDate ?? date);
-    bool inRange(String dk) => dk.compareTo(startKey) >= 0 && dk.compareTo(endKey) <= 0;
+    bool inRange(String dk) =>
+        dk.compareTo(startKey) >= 0 && dk.compareTo(endKey) <= 0;
 
-    final extraByDate = <String, Map<String, List<ElderPeriodActivityRecord>>>{};
+    final extraByDate =
+        <String, Map<String, List<ElderPeriodActivityRecord>>>{};
     final gameByDate = <String, List<int>>{};
 
-    void addExtra(String dk, String period, String type, String details, String? ts) {
+    void addExtra(
+      String dk,
+      String period,
+      String type,
+      String details,
+      String? ts,
+    ) {
       final periodMap = extraByDate.putIfAbsent(dk, () => {});
       final list = periodMap.putIfAbsent(period, () => []);
       if (!list.any((e) => e.activityType == type)) {
@@ -1999,7 +2171,9 @@ class ElderActivityTelemetryService {
 
     try {
       final res = await SocialAuditService._get(
-        Uri.parse('${SocialAuditService.baseUrl}/api/assessments/resident/$residentId'),
+        Uri.parse(
+          '${SocialAuditService.baseUrl}/api/assessments/resident/$residentId',
+        ),
         headers,
       ).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
@@ -2007,11 +2181,18 @@ class ElderActivityTelemetryService {
         if (decoded is Map && decoded['data'] is List) {
           for (final raw in (decoded['data'] as List)) {
             if (raw is! Map) continue;
-            final dt = DateTime.tryParse(raw['timestamp']?.toString() ?? '')?.toLocal();
+            final dt = DateTime.tryParse(raw['timestamp']?.toString() ?? '')
+                ?.toLocal();
             if (dt != null) {
               final dk = dateKeyFor(dt);
               if (inRange(dk)) {
-                addExtra(dk, periodFor(dt), 'emotional', 'Emotional Check-in', dt.toIso8601String());
+                addExtra(
+                  dk,
+                  periodFor(dt),
+                  'emotional',
+                  'Emotional Check-in',
+                  dt.toIso8601String(),
+                );
               }
             }
           }
@@ -2021,7 +2202,9 @@ class ElderActivityTelemetryService {
 
     try {
       final res = await SocialAuditService._get(
-        Uri.parse('${SocialAuditService.baseUrl}/api/cognitive/assessments/resident/$residentId'),
+        Uri.parse(
+          '${SocialAuditService.baseUrl}/api/cognitive/assessments/resident/$residentId',
+        ),
         headers,
       ).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
@@ -2029,11 +2212,18 @@ class ElderActivityTelemetryService {
         if (decoded is Map && decoded['data'] is List) {
           for (final raw in (decoded['data'] as List)) {
             if (raw is! Map) continue;
-            final dt = DateTime.tryParse(raw['createdAt']?.toString() ?? '')?.toLocal();
+            final dt = DateTime.tryParse(raw['createdAt']?.toString() ?? '')
+                ?.toLocal();
             if (dt != null) {
               final dk = dateKeyFor(dt);
               if (inRange(dk)) {
-                addExtra(dk, periodFor(dt), 'cognitive', 'Memory Check', dt.toIso8601String());
+                addExtra(
+                  dk,
+                  periodFor(dt),
+                  'cognitive',
+                  'Memory Check',
+                  dt.toIso8601String(),
+                );
               }
             }
           }
@@ -2043,7 +2233,9 @@ class ElderActivityTelemetryService {
 
     try {
       final res = await SocialAuditService._get(
-        Uri.parse('${SocialAuditService.baseUrl}/api/memory-games/resident/$residentId'),
+        Uri.parse(
+          '${SocialAuditService.baseUrl}/api/memory-games/resident/$residentId',
+        ),
         headers,
       ).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
@@ -2051,7 +2243,8 @@ class ElderActivityTelemetryService {
         if (decoded is Map && decoded['data'] is List) {
           for (final raw in (decoded['data'] as List)) {
             if (raw is! Map) continue;
-            final dt = DateTime.tryParse(raw['completedAt']?.toString() ?? '')?.toLocal();
+            final dt = DateTime.tryParse(raw['completedAt']?.toString() ?? '')
+                ?.toLocal();
             if (dt != null) {
               final dk = dateKeyFor(dt);
               if (inRange(dk)) {
@@ -2094,8 +2287,9 @@ class ElderActivityTelemetryService {
         periodExtraActivities: extraMap,
       );
       final existing = _records[key];
-      _records[key] =
-          existing != null ? _mergeReports(existing, incoming) : incoming;
+      _records[key] = existing != null
+          ? _mergeReports(existing, incoming)
+          : incoming;
     }
   }
 
@@ -2195,11 +2389,8 @@ class ElderActivityTelemetryService {
   /// Computes auto-filled Caregiver Social Audit fields directly from Elder
   /// activity telemetry (>10s activities), calls, meal company, emotional
   /// check-in wellness/reasons, and any previously recorded audit.
-  static ({
-    SocialAuditFormData formData,
-    String summaryText,
-    bool hasTelemetry,
-  }) buildAutoFilledSocialAudit({
+  static ({SocialAuditFormData formData, String summaryText, bool hasTelemetry})
+  buildAutoFilledSocialAudit({
     required ElderDailyActivityReport report,
     Map<String, dynamic>? emotionalSummary,
     SocialAuditRecord? latestAudit,
@@ -2213,21 +2404,24 @@ class ElderActivityTelemetryService {
       latestAudit?.familyPhoneVideoContacts ?? 0,
     );
     final int visits = latestAudit?.familyInPersonVisits ?? 0;
-    final int peerSignals = report.peerInteractionsCount + (diningWithFriends ? 1 : 0);
+    final int peerSignals =
+        report.peerInteractionsCount + (diningWithFriends ? 1 : 0);
 
     final double? wellnessScore =
         (emotionalSummary?['wellnessScore'] as num?)?.toDouble() ??
-            (emotionalSummary?['questionnaireWellness'] as num?)?.toDouble();
+        (emotionalSummary?['questionnaireWellness'] as num?)?.toDouble();
     final rawReasons = emotionalSummary?['negativeReasons'] is Map
         ? Map<String, dynamic>.from(emotionalSummary!['negativeReasons'] as Map)
         : const <String, dynamic>{};
-    final combinedReasons =
-        rawReasons.values.map((v) => v.toString().toLowerCase()).join(' ');
+    final combinedReasons = rawReasons.values
+        .map((v) => v.toString().toLowerCase())
+        .join(' ');
     final bool hasHealthBarrier = RegExp(
       r'pain|sick|ill|tired|fatigue|mobility|walk|sleep|fever|dizzy|අසනීප|වේදනා|මහන්සි',
     ).hasMatch(combinedReasons);
 
-    final bool hasSignals = completedCount > 0 ||
+    final bool hasSignals =
+        completedCount > 0 ||
         inProgressCount > 0 ||
         calls > 0 ||
         visits > 0 ||
@@ -2276,7 +2470,8 @@ class ElderActivityTelemetryService {
     // 4. Domain 4: Estimated Time Alone & Solitude Context
     double hoursAlone;
     if (completedCount > 0 || diningWithFriends || peerSignals > 0) {
-      final raw = 12.0 -
+      final raw =
+          12.0 -
           (completedCount * 1.4) -
           (diningWithFriends ? 1.5 : 0.0) -
           (peerSignals * 0.8);
@@ -2290,7 +2485,8 @@ class ElderActivityTelemetryService {
     }
 
     final SolitudeContext solitudeContext;
-    if (completedCount >= 2 && (wellnessScore == null || wellnessScore >= 60.0)) {
+    if (completedCount >= 2 &&
+        (wellnessScore == null || wellnessScore >= 60.0)) {
       solitudeContext = SolitudeContext.chosenSolitude;
     } else if (completedCount == 1 ||
         (wellnessScore != null && wellnessScore >= 45.0)) {
@@ -2308,7 +2504,8 @@ class ElderActivityTelemetryService {
         '$completedCount/5 activities (>10s): ${report.completedActivities.map((e) => '${e.type.emoji} ${e.type.labelEn} (${formatDurationCompact(e.totalSeconds)})').join(', ')}',
       if (calls > 0) '$calls calls',
       if (report.mealCompany != null) 'meal: ${report.mealCompany}',
-      if (wellnessScore != null) 'emotional wellness: ${wellnessScore.toStringAsFixed(0)}%',
+      if (wellnessScore != null)
+        'emotional wellness: ${wellnessScore.toStringAsFixed(0)}%',
     ];
 
     return (
@@ -2324,9 +2521,7 @@ class ElderActivityTelemetryService {
         estimatedHoursAlonePerDay: hoursAlone,
         aloneTimeContext: solitudeContext,
       ),
-      summaryText: parts.isNotEmpty
-          ? parts.join(' • ')
-          : 'No Elder activities or calls recorded today yet (all fields editable).',
+      summaryText: parts.isNotEmpty ? parts.join(' • ') : 'No Elder activities or calls recorded today yet (all fields editable).',
       hasTelemetry: hasSignals,
     );
   }
@@ -2385,14 +2580,18 @@ class ElderActivityTelemetryService {
       if (startKey != null && report.dateKey.compareTo(startKey) < 0) continue;
 
       final idMatches =
-          residentId != null && residentId > 0 && report.residentId == residentId;
-      final nameMatches = normName.isNotEmpty &&
+          residentId != null &&
+          residentId > 0 &&
+          report.residentId == residentId;
+      final nameMatches =
+          normName.isNotEmpty &&
           (report.residentName ?? '').trim().toLowerCase() == normName;
       if (!idMatches && !nameMatches) continue;
 
       final existing = byDate[report.dateKey];
-      byDate[report.dateKey] =
-          existing != null ? _mergeReports(existing, report) : report;
+      byDate[report.dateKey] = existing != null
+          ? _mergeReports(existing, report)
+          : report;
     }
 
     final list = byDate.values.where((r) => r.hasAnyActivityToday).toList()
@@ -2427,15 +2626,15 @@ class _PendingBackendActivityDelta {
   });
 
   Map<String, dynamic> toJson() => {
-        if (residentId != null && residentId! > 0) 'residentId': residentId,
-        'activityDate': dateKey,
-        'period': period,
-        'activityType': activityType,
-        'durationSecondsDelta': durationSecondsDelta,
-        'completed': completed,
-        if (details != null) 'details': details,
-        'callsDelta': callsDelta,
-        'peerInteractionsDelta': peerDelta,
-        if (mealCompany != null) 'mealCompany': mealCompany,
-      };
+    if (residentId != null && residentId! > 0) 'residentId': residentId,
+    'activityDate': dateKey,
+    'period': period,
+    'activityType': activityType,
+    'durationSecondsDelta': durationSecondsDelta,
+    'completed': completed,
+    if (details != null) 'details': details,
+    'callsDelta': callsDelta,
+    'peerInteractionsDelta': peerDelta,
+    if (mealCompany != null) 'mealCompany': mealCompany,
+  };
 }

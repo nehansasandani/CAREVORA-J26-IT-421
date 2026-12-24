@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/localization/app_language.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -35,9 +37,9 @@ class _GardenPot {
   Map<String, dynamic> toJson() => {'flowerId': flowerId, 'stage': stage};
 
   factory _GardenPot.fromJson(Map<String, dynamic> json) => _GardenPot(
-        flowerId: (json['flowerId'] ?? 'lotus').toString(),
-        stage: (json['stage'] as num?)?.toInt() ?? 0,
-      );
+    flowerId: (json['flowerId'] ?? 'lotus').toString(),
+    stage: (json['stage'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class _SavedCardItem {
@@ -54,18 +56,18 @@ class _SavedCardItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        'message': message,
-        'sticker': sticker,
-        'themeIndex': themeIndex,
-      };
+    'title': title,
+    'message': message,
+    'sticker': sticker,
+    'themeIndex': themeIndex,
+  };
 
   factory _SavedCardItem.fromJson(Map<String, dynamic> json) => _SavedCardItem(
-        title: (json['title'] ?? '').toString(),
-        message: (json['message'] ?? '').toString(),
-        sticker: (json['sticker'] ?? '🌸').toString(),
-        themeIndex: (json['themeIndex'] as num?)?.toInt() ?? 0,
-      );
+    title: (json['title'] ?? '').toString(),
+    message: (json['message'] ?? '').toString(),
+    sticker: (json['sticker'] ?? '🌸').toString(),
+    themeIndex: (json['themeIndex'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class ElderCreativeStudioPage extends ConsumerStatefulWidget {
@@ -180,10 +182,27 @@ class _ElderCreativeStudioPageState
       if (!mounted) return;
       final auth = ref.read(authProvider).state;
       if (auth.isElder) {
+        final isSi = ref.read(languageProvider).isSinhala;
+        final String creativeDetail;
+        switch (_activeTab) {
+          case _CreativeTab.painting:
+            creativeDetail = isSi ? 'චිත්‍ර ඇඳීම' : 'Painting Canvas';
+            break;
+          case _CreativeTab.garden:
+            creativeDetail = isSi ? 'මල් වගාව' : 'Flower Garden';
+            break;
+          case _CreativeTab.lanternCraft:
+            creativeDetail = isSi ? 'වෙසක් කූඩු නිර්මාණය' : 'Lantern Craft';
+            break;
+          case _CreativeTab.greetingCard:
+            creativeDetail = isSi ? 'සුබපැතුම් කාඩ්පත්' : 'Greeting Card';
+            break;
+        }
         ElderActivityTelemetryService.recordEngagedSeconds(
           residentId: auth.residentId,
           residentName: auth.userName,
           activity: ElderActivityType.creative,
+          details: creativeDetail,
           token: auth.token,
         );
       }
@@ -278,11 +297,17 @@ class _ElderCreativeStudioPageState
     if (dist <= maxR * 0.22) {
       zoneIndex = 0; // Center lotus heart
     } else if (dist <= maxR * 0.48) {
-      final angle = math.atan2(localPos.dy - center.dy, localPos.dx - center.dx);
+      final angle = math.atan2(
+        localPos.dy - center.dy,
+        localPos.dx - center.dx,
+      );
       final sector = (((angle + math.pi) / (2 * math.pi)) * 8).floor();
       zoneIndex = sector.isEven ? 1 : 2;
     } else if (dist <= maxR * 0.78) {
-      final angle = math.atan2(localPos.dy - center.dy, localPos.dx - center.dx);
+      final angle = math.atan2(
+        localPos.dy - center.dy,
+        localPos.dx - center.dx,
+      );
       final sector = (((angle + math.pi) / (2 * math.pi)) * 12).floor();
       zoneIndex = sector.isEven ? 3 : 4;
     } else if (dist <= maxR * 1.05) {
@@ -309,7 +334,7 @@ class _ElderCreativeStudioPageState
     final isSinhala = ref.watch(languageProvider).isSinhala;
     final reduceMotion =
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
-            WidgetsBinding.instance.runtimeType.toString().contains('Test');
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
     return Scaffold(
       backgroundColor: _warmIvory,
@@ -338,10 +363,10 @@ class _ElderCreativeStudioPageState
                     child: _activeTab == _CreativeTab.painting
                         ? _buildPaintingStudio(isSinhala)
                         : _activeTab == _CreativeTab.garden
-                            ? _buildFlowerGardenStudio(isSinhala)
-                            : _activeTab == _CreativeTab.lanternCraft
-                                ? _buildLanternCraftStudio(isSinhala)
-                                : _buildGreetingCardStudio(isSinhala),
+                        ? _buildFlowerGardenStudio(isSinhala)
+                        : _activeTab == _CreativeTab.lanternCraft
+                        ? _buildLanternCraftStudio(isSinhala)
+                        : _buildGreetingCardStudio(isSinhala),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -529,16 +554,11 @@ class _ElderCreativeStudioPageState
                         child: Image.asset(
                           'assets/images/leisure_creative.jpg',
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const ColoredBox(
-                            color: _softCream,
-                          ),
+                          errorBuilder: (_, _, _) =>
+                              const ColoredBox(color: _softCream),
                         ),
                       ),
-                      Positioned(
-                        top: 14,
-                        left: 14,
-                        child: buildBackPill(),
-                      ),
+                      Positioned(top: 14, left: 14, child: buildBackPill()),
                       Positioned(
                         left: 0,
                         right: 0,
@@ -594,9 +614,8 @@ class _ElderCreativeStudioPageState
                             'assets/images/leisure_creative.jpg',
                             fit: BoxFit.cover,
                             alignment: Alignment.center,
-                            errorBuilder: (_, _, _) => const ColoredBox(
-                              color: _softCream,
-                            ),
+                            errorBuilder: (_, _, _) =>
+                                const ColoredBox(color: _softCream),
                           ),
                         ),
                       ],
@@ -708,7 +727,8 @@ class _ElderCreativeStudioPageState
               ? 4
               : (constraints.maxWidth >= 500 ? 2 : 1);
           const spacing = 6.0;
-          final itemWidth = (constraints.maxWidth - (cols - 1) * spacing) / cols;
+          final itemWidth =
+              (constraints.maxWidth - (cols - 1) * spacing) / cols;
 
           return Wrap(
             spacing: spacing,
@@ -744,8 +764,9 @@ class _ElderCreativeStudioPageState
                         boxShadow: active
                             ? [
                                 BoxShadow(
-                                  color: AppColors.primary
-                                      .withValues(alpha: 0.22),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.22,
+                                  ),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -768,8 +789,9 @@ class _ElderCreativeStudioPageState
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 13.8,
-                                fontWeight:
-                                    active ? FontWeight.w700 : FontWeight.w600,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
                                 color: active ? Colors.white : AppColors.navy,
                               ),
                             ),
@@ -873,11 +895,11 @@ class _ElderCreativeStudioPageState
                   Text(
                     _isFreehandMode
                         ? (isSinhala
-                            ? 'ඔබ කැමති පාටක් තෝරා සුදු පුවරුව මත නිදහසේ අඳින්න.'
-                            : 'Choose a bright color and paint freely on the canvas.')
+                              ? 'ඔබ කැමති පාටක් තෝරා සුදු පුවරුව මත නිදහසේ අඳින්න.'
+                              : 'Choose a bright color and paint freely on the canvas.')
                         : (isSinhala
-                            ? 'පාටක් තෝරා නෙළුම් මලේ පෙති මත ඔබන්න — එසැණින් වර්ණ ගැන්වේ!'
-                            : 'Pick a color below and tap any petal or ring to fill it with joy!'),
+                              ? 'පාටක් තෝරා නෙළුම් මලේ පෙති මත ඔබන්න — එසැණින් වර්ණ ගැන්වේ!'
+                              : 'Pick a color below and tap any petal or ring to fill it with joy!'),
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.body,
@@ -897,12 +919,16 @@ class _ElderCreativeStudioPageState
                   children: [
                     _buildModeChip(
                       active: !_isFreehandMode,
-                      label: isSinhala ? '🪷 පෙති වර්ණ ගැන්වීම' : '🪷 Color Mandala',
+                      label: isSinhala
+                          ? '🪷 පෙති වර්ණ ගැන්වීම'
+                          : '🪷 Color Mandala',
                       onTap: () => setState(() => _isFreehandMode = false),
                     ),
                     _buildModeChip(
                       active: _isFreehandMode,
-                      label: isSinhala ? '🖌️ නිදහස් චිත්‍ර' : '🖌️ Freehand Brush',
+                      label: isSinhala
+                          ? '🖌️ නිදහස් චිත්‍ර'
+                          : '🖌️ Freehand Brush',
                       onTap: () => setState(() => _isFreehandMode = true),
                     ),
                   ],
@@ -1182,9 +1208,7 @@ class _ElderCreativeStudioPageState
                       },
                       icon: const Icon(LucideIcons.sparkles, size: 18),
                       label: Text(
-                        isSinhala
-                            ? 'මගේ චිත්‍රය සුරකින්න'
-                            : 'Save My Artwork',
+                        isSinhala ? 'මගේ චිත්‍රය සුරකින්න' : 'Save My Artwork',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -1358,9 +1382,7 @@ class _ElderCreativeStudioPageState
                 },
                 icon: const Icon(LucideIcons.droplets, size: 18),
                 label: Text(
-                  isSinhala
-                      ? 'සියලු මල්වලට වතුර දමන්න'
-                      : 'Water Entire Garden',
+                  isSinhala ? 'සියලු මල්වලට වතුර දමන්න' : 'Water Entire Garden',
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
@@ -1436,7 +1458,9 @@ class _ElderCreativeStudioPageState
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w800,
-                                  color: selected ? Colors.white : AppColors.navy,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.navy,
                                 ),
                               ),
                             ],
@@ -1503,7 +1527,9 @@ class _ElderCreativeStudioPageState
                       stageLabel = isSinhala ? 'මල් පොහොට්ටුව' : 'Budding';
                     } else {
                       stageEmoji = flowerEmoji;
-                      stageLabel = isSinhala ? 'සම්පූර්ණ මල පිපුණා!' : 'Full Bloom!';
+                      stageLabel = isSinhala
+                          ? 'සම්පූර්ණ මල පිපුණා!'
+                          : 'Full Bloom!';
                     }
 
                     return SizedBox(
@@ -1536,7 +1562,9 @@ class _ElderCreativeStudioPageState
                               builder: (context, child) {
                                 final sway = pot.stage >= 3
                                     ? math.sin(
-                                            _ambientController.value * math.pi * 2 +
+                                            _ambientController.value *
+                                                    math.pi *
+                                                    2 +
                                                 idx,
                                           ) *
                                           0.07
@@ -1634,8 +1662,8 @@ class _ElderCreativeStudioPageState
                                       backgroundColor: pot.stage == 0
                                           ? const Color(0xFF059669)
                                           : (pot.stage < 4
-                                              ? const Color(0xFF0284C7)
-                                              : flowerColor),
+                                                ? const Color(0xFF0284C7)
+                                                : flowerColor),
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 9,
                                       ),
@@ -1645,14 +1673,16 @@ class _ElderCreativeStudioPageState
                                     ),
                                     child: Text(
                                       pot.stage == 0
-                                          ? (isSinhala ? '🌱 සිටුවන්න' : '🌱 Plant')
+                                          ? (isSinhala
+                                                ? '🌱 සිටුවන්න'
+                                                : '🌱 Plant')
                                           : (pot.stage < 4
-                                              ? (isSinhala
-                                                  ? '💧 වතුර දමන්න'
-                                                  : '💧 Water')
-                                              : (isSinhala
-                                                  ? '🔄 අලුත් මලක්'
-                                                  : '🔄 Replant')),
+                                                ? (isSinhala
+                                                      ? '💧 වතුර දමන්න'
+                                                      : '💧 Water')
+                                                : (isSinhala
+                                                      ? '🔄 අලුත් මලක්'
+                                                      : '🔄 Replant')),
                                       style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,
@@ -1812,31 +1842,35 @@ class _ElderCreativeStudioPageState
                     Wrap(
                       spacing: 9,
                       runSpacing: 9,
-                      children: const [
-                        Color(0xFFF43F5E),
-                        Color(0xFFEC4899),
-                        Color(0xFF8B5CF6),
-                        Color(0xFF0EA5E9),
-                        Color(0xFF10B981),
-                        Color(0xFFF59E0B),
-                      ].map((c) {
-                        final selected = _lanternBodyColor == c;
-                        return GestureDetector(
-                          onTap: () => setState(() => _lanternBodyColor = c),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: c,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected ? AppColors.navy : Colors.white,
-                                width: selected ? 3.5 : 2,
+                      children:
+                          const [
+                            Color(0xFFF43F5E),
+                            Color(0xFFEC4899),
+                            Color(0xFF8B5CF6),
+                            Color(0xFF0EA5E9),
+                            Color(0xFF10B981),
+                            Color(0xFFF59E0B),
+                          ].map((c) {
+                            final selected = _lanternBodyColor == c;
+                            return GestureDetector(
+                              onTap: () =>
+                                  setState(() => _lanternBodyColor = c),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: c,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? AppColors.navy
+                                        : Colors.white,
+                                    width: selected ? 3.5 : 2,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -1851,32 +1885,34 @@ class _ElderCreativeStudioPageState
                     Wrap(
                       spacing: 9,
                       runSpacing: 9,
-                      children: const [
-                        Color(0xFFF59E0B),
-                        Color(0xFFFFFFFF),
-                        Color(0xFF38BDF8),
-                        Color(0xFFF472B6),
-                        Color(0xFF34D399),
-                      ].map((c) {
-                        final selected = _lanternTrimColor == c;
-                        return GestureDetector(
-                          onTap: () => setState(() => _lanternTrimColor = c),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: c,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected
-                                    ? AppColors.navy
-                                    : const Color(0xFFCBD5E1),
-                                width: selected ? 3.5 : 1.5,
+                      children:
+                          const [
+                            Color(0xFFF59E0B),
+                            Color(0xFFFFFFFF),
+                            Color(0xFF38BDF8),
+                            Color(0xFFF472B6),
+                            Color(0xFF34D399),
+                          ].map((c) {
+                            final selected = _lanternTrimColor == c;
+                            return GestureDetector(
+                              onTap: () =>
+                                  setState(() => _lanternTrimColor = c),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: c,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? AppColors.navy
+                                        : const Color(0xFFCBD5E1),
+                                    width: selected ? 3.5 : 1.5,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -2115,8 +2151,8 @@ class _ElderCreativeStudioPageState
                     Text(
                       _cardMessageController.text.trim().isEmpty
                           ? (isSinhala
-                              ? 'සතුට හා සැනසීම පිරුණු සුබ දවසක් වේවා!'
-                              : 'Wishing you a calm, joyful day!')
+                                ? 'සතුට හා සැනසීම පිරුණු සුබ දවසක් වේවා!'
+                                : 'Wishing you a calm, joyful day!')
                           : _cardMessageController.text,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -2225,7 +2261,10 @@ class _ElderCreativeStudioPageState
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Text(s, style: const TextStyle(fontSize: 22)),
+                            child: Text(
+                              s,
+                              style: const TextStyle(fontSize: 22),
+                            ),
                           ),
                         ),
                       ),
@@ -2277,9 +2316,7 @@ class _ElderCreativeStudioPageState
                             );
                           },
                           icon: const Icon(LucideIcons.volume2, size: 18),
-                          label: Text(
-                            isSinhala ? 'හඬින් අසන්න' : 'Read Aloud',
-                          ),
+                          label: Text(isSinhala ? 'හඬින් අසන්න' : 'Read Aloud'),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 13),
                           ),
@@ -2295,7 +2332,10 @@ class _ElderCreativeStudioPageState
                               sticker: _cardSticker,
                               themeIndex: _cardThemeIndex,
                             );
-                            final updated = [item, ..._savedCards].take(6).toList();
+                            final updated = [
+                              item,
+                              ..._savedCards,
+                            ].take(6).toList();
                             setState(() => _savedCards = updated);
                             _saveCardsList(updated);
                             _showCheerfulToast(
@@ -2331,11 +2371,7 @@ class _ElderCreativeStudioPageState
                 );
               }
               return Column(
-                children: [
-                  preview,
-                  const SizedBox(height: 18),
-                  editor,
-                ],
+                children: [preview, const SizedBox(height: 18), editor],
               );
             },
           ),
@@ -2589,13 +2625,16 @@ class _LanternCraftPainter extends CustomPainter {
         Offset(cx, cy),
         glowR,
         Paint()
-          ..shader = RadialGradient(
-            colors: [
-              const Color(0xFFFEF08A).withValues(alpha: 0.65),
-              bodyColor.withValues(alpha: 0.28),
-              Colors.transparent,
-            ],
-          ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: glowR)),
+          ..shader =
+              RadialGradient(
+                colors: [
+                  const Color(0xFFFEF08A).withValues(alpha: 0.65),
+                  bodyColor.withValues(alpha: 0.28),
+                  Colors.transparent,
+                ],
+              ).createShader(
+                Rect.fromCircle(center: Offset(cx, cy), radius: glowR),
+              ),
       );
     }
 
@@ -2623,7 +2662,8 @@ class _LanternCraftPainter extends CustomPainter {
         ..close();
       canvas.drawPath(
         tailPath,
-        Paint()..color = (i == 0 ? trimColor : bodyColor).withValues(alpha: 0.9),
+        Paint()
+          ..color = (i == 0 ? trimColor : bodyColor).withValues(alpha: 0.9),
       );
     }
 
