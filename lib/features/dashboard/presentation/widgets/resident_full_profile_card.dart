@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/localization/sinhala_name_transliterator.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// Auto-filled Doctor Prescribing record displayed inside the Resident
@@ -219,6 +220,8 @@ class ResidentProfileDetails {
   final String? homeGuardianName;
   final String? homeGuardianRelationship;
   final String? homeGuardianPhone;
+  final String? homeGuardianAddress;
+  final bool? homeGuardianAbroad;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
   final String? medicalConditions;
@@ -244,6 +247,8 @@ class ResidentProfileDetails {
     this.homeGuardianName,
     this.homeGuardianRelationship,
     this.homeGuardianPhone,
+    this.homeGuardianAddress,
+    this.homeGuardianAbroad,
     this.emergencyContactName,
     this.emergencyContactPhone,
     this.medicalConditions,
@@ -298,6 +303,8 @@ class ResidentProfileUpdatePayload {
   final String? homeGuardianName;
   final String? homeGuardianRelationship;
   final String? homeGuardianPhone;
+  final String? homeGuardianAddress;
+  final bool? homeGuardianAbroad;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
   final String? medicalConditions;
@@ -316,6 +323,8 @@ class ResidentProfileUpdatePayload {
     this.homeGuardianName,
     this.homeGuardianRelationship,
     this.homeGuardianPhone,
+    this.homeGuardianAddress,
+    this.homeGuardianAbroad,
     this.emergencyContactName,
     this.emergencyContactPhone,
     this.medicalConditions,
@@ -335,6 +344,9 @@ class ResidentProfileUpdatePayload {
         'homeGuardianName': homeGuardianName ?? '',
         'homeGuardianRelationship': homeGuardianRelationship ?? '',
         'homeGuardianPhone': homeGuardianPhone ?? '',
+        'homeGuardianAddress': homeGuardianAddress ?? '',
+        if (homeGuardianAbroad != null)
+          'homeGuardianAbroad': homeGuardianAbroad,
         'emergencyContactName': emergencyContactName ?? '',
         'emergencyContactPhone': emergencyContactPhone ?? '',
         'medicalConditions': medicalConditions ?? '',
@@ -355,6 +367,10 @@ class ResidentProfileUpdatePayload {
       homeGuardianName: json['homeGuardianName'] as String?,
       homeGuardianRelationship: json['homeGuardianRelationship'] as String?,
       homeGuardianPhone: json['homeGuardianPhone'] as String?,
+      homeGuardianAddress: json['homeGuardianAddress'] as String?,
+      homeGuardianAbroad: json['homeGuardianAbroad'] is bool
+          ? json['homeGuardianAbroad'] as bool
+          : null,
       emergencyContactName: json['emergencyContactName'] as String?,
       emergencyContactPhone: json['emergencyContactPhone'] as String?,
       medicalConditions: json['medicalConditions'] as String?,
@@ -459,6 +475,207 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
   bool _hasText(String? v) => v != null && v.trim().isNotEmpty;
 
   String _emptyLabel(String si, String en) => isSinhala ? si : en;
+
+  String _localizePersonName(String raw) {
+    final trimmed = raw.trim();
+    if (!isSinhala || trimmed.isEmpty) return trimmed;
+    final lower = trimmed.toLowerCase();
+    String suffix = '';
+    if (lower.startsWith('mr.') || lower.startsWith('mr ')) {
+      suffix = ' මහතා';
+    } else if (lower.startsWith('mrs.') ||
+        lower.startsWith('mrs ') ||
+        lower.startsWith('ms.') ||
+        lower.startsWith('ms ')) {
+      suffix = ' මහත්මිය';
+    } else if (lower.startsWith('miss ')) {
+      suffix = ' මෙනෙවිය';
+    }
+    final transliterated =
+        SinhalaNameTransliterator.toSinhala(trimmed, fallback: trimmed).trim();
+    if (transliterated.isEmpty) return trimmed;
+    if (suffix.isNotEmpty &&
+        !transliterated.endsWith('මහතා') &&
+        !transliterated.endsWith('මහත්මිය') &&
+        !transliterated.endsWith('මෙනෙවිය')) {
+      return '$transliterated$suffix';
+    }
+    return transliterated;
+  }
+
+  String _localizeFacilityName(String raw) {
+    final trimmed = raw.trim();
+    if (!isSinhala || trimmed.isEmpty) return trimmed;
+    final lower = trimmed.toLowerCase();
+    if (lower == 'royal care home') return 'රෝයල් සත්කාර නිවස';
+    if (lower == 'serenity elder home') return 'සෙරිනිටි වැඩිහිටි නිවස';
+    if (lower == 'care facility') return 'සත්කාර මධ්‍යස්ථානය';
+    return SinhalaNameTransliterator.toSinhala(trimmed, fallback: trimmed);
+  }
+
+  String _localizeRelationship(String raw) {
+    final trimmed = raw.trim();
+    if (!isSinhala || trimmed.isEmpty) return trimmed;
+    const map = <String, String>{
+      'son': 'පුතා',
+      'daughter': 'දුව',
+      'wife': 'බිරිඳ',
+      'husband': 'සැමියා',
+      'spouse': 'කලත්‍රයා',
+      'brother': 'සහෝදරයා',
+      'sister': 'සහෝදරිය',
+      'father': 'පියා',
+      'mother': 'මව',
+      'nephew': 'බෑණා',
+      'niece': 'ලේලිය',
+      'son-in-law': 'බෑණා',
+      'daughter-in-law': 'ලේලිය',
+      'grandson': 'මුනුබුරා',
+      'granddaughter': 'මිනිබිරිය',
+      'uncle': 'මාමා',
+      'aunt': 'නැන්දා',
+      'cousin': 'ඥාති සහෝදර',
+      'friend': 'මිතුරා',
+      'relative': 'ඥාතියා',
+      'guardian': 'භාරකරු',
+      'caregiver': 'සත්කාරක',
+    };
+    final lower = trimmed.toLowerCase();
+    if (map.containsKey(lower)) return map[lower]!;
+    return trimmed;
+  }
+
+  String _localizeOccupation(String raw) {
+    final trimmed = raw.trim();
+    if (!isSinhala || trimmed.isEmpty) return trimmed;
+    const exactMap = <String, String>{
+      'school teacher': 'පාසල් ගුරු',
+      'retired school teacher': 'විශ්‍රාමික පාසල් ගුරු',
+      'retired teacher': 'විශ්‍රාමික ගුරු',
+      'teacher': 'ගුරු',
+      'principal': 'විදුහල්පති',
+      'retired principal': 'විශ්‍රාමික විදුහල්පති',
+      'engineer': 'ඉංජිනේරු',
+      'doctor': 'වෛද්‍ය',
+      'nurse': 'හෙද නිලධාරී',
+      'accountant': 'ගණකාධිකාරී',
+      'farmer': 'ගොවි',
+      'businessman': 'ව්‍යාපාරික',
+      'businesswoman': 'ව්‍යාපාරික',
+      'business': 'ව්‍යාපාරික',
+      'government officer': 'රාජ්‍ය සේවක',
+      'public servant': 'රාජ්‍ය සේවක',
+      'civil servant': 'රාජ්‍ය සේවක',
+      'banker': 'බැංකු නිලධාරී',
+      'bank officer': 'බැංකු නිලධාරී',
+      'clerk': 'ලිපිකරු',
+      'driver': 'රියදුරු',
+      'housewife': 'ගෘහණිය',
+      'homemaker': 'ගෘහණිය',
+      'lawyer': 'නීතිඥ',
+      'lecturer': 'කථිකාචාර්ය',
+      'professor': 'මහාචාර්ය',
+      'carpenter': 'වඩු කාර්මික',
+      'tailor': 'මැහුම් ශිල්පී',
+      'retired': 'විශ්‍රාමික',
+    };
+    final lower = trimmed.toLowerCase();
+    if (exactMap.containsKey(lower)) return exactMap[lower]!;
+    String result = trimmed;
+    for (final entry in exactMap.entries) {
+      final rx = RegExp(
+        r'\b' + RegExp.escape(entry.key) + r'\b',
+        caseSensitive: false,
+      );
+      result = result.replaceAll(rx, entry.value);
+    }
+    return result;
+  }
+
+  String _localizeAddress(String raw) {
+    final trimmed = raw.trim();
+    if (!isSinhala || trimmed.isEmpty) return trimmed;
+    const replacements = <String, String>{
+      'sri lanka': 'ශ්‍රී ලංකාව',
+      'mount lavinia': 'ගල්කිස්ස',
+      'united kingdom': 'එක්සත් රාජධානිය',
+      'united states': 'ඇමරිකාව',
+      'new zealand': 'නවසීලන්තය',
+      'colombo': 'කොළඹ',
+      'kandy': 'මහනුවර',
+      'galle': 'ගාල්ල',
+      'negombo': 'මීගමුව',
+      'matara': 'මාතර',
+      'kurunegala': 'කුරුණෑගල',
+      'gampaha': 'ගම්පහ',
+      'kalutara': 'කළුතර',
+      'jaffna': 'යාපනය',
+      'anuradhapura': 'අනුරාධපුරය',
+      'polonnaruwa': 'පොළොන්නරුව',
+      'ratnapura': 'රත්නපුර',
+      'badulla': 'බදුල්ල',
+      'nugegoda': 'නුගේගොඩ',
+      'maharagama': 'මහරගම',
+      'moratuwa': 'මොරටුව',
+      'dehiwala': 'දෙහිවල',
+      'panadura': 'පානදුර',
+      'kotte': 'කෝට්ටේ',
+      'battaramulla': 'බත්තරමුල්ල',
+      'malabe': 'මාලබේ',
+      'kaduwela': 'කඩුවෙල',
+      'homagama': 'හෝමාගම',
+      'australia': 'ඕස්ට්‍රේලියාව',
+      'melbourne': 'මෙල්බර්න්',
+      'sydney': 'සිඩ්නි',
+      'london': 'ලන්ඩන්',
+      'canada': 'කැනඩාව',
+      'uk': 'එක්සත් රාජධානිය',
+      'usa': 'ඇමරිකාව',
+      'road': 'පාර',
+      'rd': 'පාර',
+      'street': 'වීදිය',
+      'lane': 'පටුමග',
+    };
+    String result = trimmed;
+    for (final entry in replacements.entries) {
+      final rx = RegExp(
+        r'\b' + RegExp.escape(entry.key) + r'\b\.?',
+        caseSensitive: false,
+      );
+      result = result.replaceAll(rx, entry.value);
+    }
+    return result;
+  }
+
+  String _localizeCondition(String raw) {
+    final trimmed = raw.trim();
+    if (!isSinhala || trimmed.isEmpty) return trimmed;
+    const map = <String, String>{
+      'diabetes': 'දියවැඩියාව',
+      'hypertension': 'අධි රුධිර පීඩනය',
+      'high blood pressure': 'අධි රුධිර පීඩනය',
+      'high cholesterol': 'කොලෙස්ටරෝල්',
+      'cholesterol': 'කොලෙස්ටරෝල්',
+      'heart disease': 'හෘද රෝග',
+      'asthma': 'ඇදුම',
+      'arthritis': 'සන්ධි වේදනා',
+      'osteoarthritis': 'සන්ධි වේදනා',
+      'thyroid disorder': 'තයිරොයිඩ්',
+      'thyroid': 'තයිරොයිඩ්',
+      'vision impairment': 'පෙනීමේ දුර්වලතා',
+      'hearing impairment': 'ශ්‍රවණ දුර්වලතා',
+      'hearing loss': 'ශ්‍රවණ දුර්වලතා',
+      'memory impairment': 'අමතක වීමේ තත්ත්වය',
+      'memory loss': 'අමතක වීමේ තත්ත්වය',
+      'dementia': 'ඩිමෙන්ෂියා',
+      'depression': 'විෂාදය',
+      'anxiety': 'කාංසාව',
+      'kidney disease': 'වකුගඩු රෝග',
+    };
+    final lower = trimmed.toLowerCase();
+    if (map.containsKey(lower)) return map[lower]!;
+    return trimmed;
+  }
 
   String _initialsFromName(String name) {
     final parts = name
@@ -689,7 +906,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                             const SizedBox(height: 5),
                             Text(
                               isSinhala
-                                  ? 'පෞද්ගලික, ගෙදර භාරකරු, හදිසි ඇමතුම්, සියලු රෝග, භාර Caregiver සහ රැකියා පසුබිම'
+                                  ? 'පෞද්ගලික, ගෙදර භාරකරු, හදිසි ඇමතුම්, සියලු රෝග, භාර සත්කාරක සහ රැකියා පසුබිම'
                                   : 'Personal identity, family guardian, SOS contact, medical conditions, assigned caregiver & career',
                               style: const TextStyle(
                                 fontSize: 12,
@@ -1046,9 +1263,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                         color: const Color(0xFFDC2626),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: const Text(
-                                        'SOS',
-                                        style: TextStyle(
+                                      child: Text(
+                                        isSinhala ? 'හදිසි' : 'SOS',
+                                        style: const TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.w900,
                                           color: Colors.white,
@@ -1083,7 +1300,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                 else
                                   Text(
                                     hasEmergencyName
-                                        ? profile.emergencyContactName!.trim()
+                                        ? _localizePersonName(
+                                            profile.emergencyContactName!,
+                                          )
                                         : _emptyLabel(
                                             'භාරකරුගේ නම සඳහන් කර නැත',
                                             'Emergency guardian name not set',
@@ -1181,7 +1400,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                         child: Text(
                                           isCopied
                                               ? (isSinhala ? 'පිටපත් විය' : 'Copied')
-                                              : (isSinhala ? 'Copy' : 'Copy'),
+                                              : (isSinhala ? 'පිටපත්' : 'Copy'),
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w800,
@@ -1256,9 +1475,6 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
   }
 
   Widget _buildPersonalDetailsCard() {
-    final bool showOriginalSubName =
-        profile.localizedDisplayName.trim() != profile.fullName.trim();
-
     return _buildBentoCard(
       icon: Icons.person_outline_rounded,
       accentColor: AppColors.primary,
@@ -1283,7 +1499,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isSinhala ? 'සම්පූර්ණ නම (Full Name)' : 'Full Name',
+                  isSinhala ? 'සම්පූර්ණ නම' : 'Full Name',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -1292,9 +1508,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  showOriginalSubName
-                      ? '${profile.localizedDisplayName} (${profile.fullName})'
-                      : profile.fullName,
+                  isSinhala ? profile.localizedDisplayName : profile.fullName,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -1360,6 +1574,8 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
     final hasName = _hasText(profile.homeGuardianName);
     final hasRelation = _hasText(profile.homeGuardianRelationship);
     final hasPhone = _hasText(profile.homeGuardianPhone);
+    final hasAddress = _hasText(profile.homeGuardianAddress);
+    final bool? isAbroad = profile.homeGuardianAbroad;
     final isCopied = _copiedPhoneKey == 'home_guardian';
 
     return _buildBentoCard(
@@ -1413,7 +1629,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                     children: [
                       Text(
                         hasName
-                            ? profile.homeGuardianName!.trim()
+                            ? _localizePersonName(profile.homeGuardianName!)
                             : _emptyLabel(
                                 'ගෙදර භාරකරු ඇතුළත් කර නැත',
                                 'Home guardian not recorded',
@@ -1425,32 +1641,89 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                           color: hasName ? AppColors.navy : AppColors.muted,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.lavenderBg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE4DCF9)),
-                        ),
-                        child: Text(
-                          hasRelation
-                              ? (isSinhala
-                                  ? 'ඥාතිත්වය: ${profile.homeGuardianRelationship!.trim()}'
-                                  : profile.homeGuardianRelationship!.trim())
-                              : _emptyLabel(
-                                  'ඥාතිත්වය සඳහන් නැත',
-                                  'Relationship not specified',
-                                ),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 5,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.lavenderBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0xFFE4DCF9)),
+                            ),
+                            child: Text(
+                              hasRelation
+                                  ? (isSinhala
+                                      ? 'ඥාතිත්වය: ${_localizeRelationship(profile.homeGuardianRelationship!)}'
+                                      : profile.homeGuardianRelationship!
+                                          .trim())
+                                  : _emptyLabel(
+                                      'ඥාතිත්වය සඳහන් නැත',
+                                      'Relationship not specified',
+                                    ),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
                           ),
-                        ),
+                          if (isAbroad != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isAbroad
+                                    ? const Color(0xFFFAF5FF)
+                                    : const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isAbroad
+                                      ? const Color(0xFFDCD3F8)
+                                      : const Color(0xFFA7F3D0),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isAbroad
+                                        ? Icons.flight_takeoff_rounded
+                                        : Icons.home_outlined,
+                                    size: 12,
+                                    color: isAbroad
+                                        ? AppColors.primary
+                                        : const Color(0xFF059669),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isAbroad
+                                        ? (isSinhala
+                                            ? 'විදේශගතයි'
+                                            : 'Living Abroad')
+                                        : (isSinhala
+                                            ? 'ශ්‍රී ලංකාවේ'
+                                            : 'In Sri Lanka'),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: isAbroad
+                                          ? AppColors.primary
+                                          : const Color(0xFF047857),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -1518,6 +1791,43 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
               ),
             ),
           ],
+          if (hasAddress) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: const Color(0xFFE5E0F3)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1.5),
+                    child: Icon(
+                      Icons.location_on_outlined,
+                      size: 15,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      _localizeAddress(profile.homeGuardianAddress!),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.navy,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1534,7 +1844,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
       accentColor: AppColors.primary,
       softBg: const Color(0xFFFAF8FF),
       borderColor: const Color(0xFFE5E0F3),
-      title: isSinhala ? 'වැඩිහිටියා භාර Caregiver' : 'Assigned Caregiver',
+      title: isSinhala ? 'වැඩිහිටියා භාර සත්කාරක' : 'Assigned Caregiver',
       subtitle: isSinhala ? 'දෛනික රැකවරණය භාර නිලධාරියා' : 'Dedicated care specialist',
       minHeight: 162,
       child: Container(
@@ -1575,9 +1885,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                 children: [
                   Text(
                     hasCaregiver
-                        ? cgName
+                        ? _localizePersonName(cgName)
                         : _emptyLabel(
-                            'භාර Caregiver සඳහන් නැත',
+                            'භාර සත්කාරක සඳහන් නැත',
                             'Not specifically assigned',
                           ),
                     style: TextStyle(
@@ -1598,7 +1908,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(
-                          profile.elderHomeName,
+                          _localizeFacilityName(profile.elderHomeName),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -1646,7 +1956,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
         ),
         child: Text(
           hasOccupation
-              ? profile.pastOccupation!.trim()
+              ? _localizeOccupation(profile.pastOccupation!)
               : _emptyLabel(
                   'වැඩිහිටියා කළ රැකියා විස්තර තවම ඇතුළත් කර නැත.',
                   'No past occupation or career details recorded yet.',
@@ -1766,7 +2076,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          cond,
+                          _localizeCondition(cond),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1816,7 +2126,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                         children: [
                           TextSpan(
                             text: isSinhala
-                                ? 'අසාත්මිකතා (Allergies): '
+                                ? 'අසාත්මිකතා: '
                                 : 'Allergies: ',
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
@@ -2109,7 +2419,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                       ? 'පරීක්ෂා කළ වෛද්‍යවරයා'
                       : 'Attending Doctor',
                   value: uniqueDoctors.isNotEmpty
-                      ? uniqueDoctors.join(', ')
+                      ? uniqueDoctors.map(_localizePersonName).join(', ')
                       : (isSinhala ? 'වෛද්‍යවරයා' : 'Doctor'),
                 );
                 final lastCheckTile = _buildDoctorClinicalTile(
@@ -2331,7 +2641,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                       const SizedBox(height: 5),
                       Text(
                         isSinhala
-                            ? 'වෛද්‍ය: ${rx.doctorName} • පරීක්ෂා කළේ: ${rx.formattedCheckedDateTime(true)}'
+                            ? 'වෛද්‍ය: ${_localizePersonName(rx.doctorName)} • පරීක්ෂා කළේ: ${rx.formattedCheckedDateTime(true)}'
                             : 'Doctor: ${rx.doctorName} • Checked: ${rx.formattedCheckedDateTime(false)}',
                         style: const TextStyle(
                           fontSize: 11,
@@ -2369,7 +2679,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                       Expanded(
                         child: Text(
                           isSinhala
-                              ? 'වෛද්‍යවරයාගේ නිර්දේශ සහ උපදෙස් (Doctor Recommendations)'
+                              ? 'වෛද්‍යවරයාගේ නිර්දේශ සහ උපදෙස්'
                               : "Doctor's Recommendations & Instructions",
                           style: const TextStyle(
                             fontSize: 12,
@@ -2729,6 +3039,7 @@ class _ResidentProfileEditorDialogState
   late final TextEditingController _homeGuardianNameCtrl;
   late final TextEditingController _homeGuardianRelCtrl;
   late final TextEditingController _homeGuardianPhoneCtrl;
+  late final TextEditingController _homeGuardianAddressCtrl;
   late final TextEditingController _emergencyNameCtrl;
   late final TextEditingController _emergencyPhoneCtrl;
   late final TextEditingController _conditionsCtrl;
@@ -2739,6 +3050,7 @@ class _ResidentProfileEditorDialogState
 
   late String _selectedGender;
   late String _selectedBloodGroup;
+  bool? _homeGuardianAbroad;
   bool _isSaving = false;
 
   static const List<Map<String, String>> _commonIllnesses = [
@@ -2782,6 +3094,9 @@ class _ResidentProfileEditorDialogState
         TextEditingController(text: p.homeGuardianRelationship ?? '');
     _homeGuardianPhoneCtrl =
         TextEditingController(text: p.homeGuardianPhone ?? '');
+    _homeGuardianAddressCtrl =
+        TextEditingController(text: p.homeGuardianAddress ?? '');
+    _homeGuardianAbroad = p.homeGuardianAbroad;
     _emergencyNameCtrl =
         TextEditingController(text: p.emergencyContactName ?? '');
     _emergencyPhoneCtrl =
@@ -2821,6 +3136,7 @@ class _ResidentProfileEditorDialogState
     _homeGuardianNameCtrl.dispose();
     _homeGuardianRelCtrl.dispose();
     _homeGuardianPhoneCtrl.dispose();
+    _homeGuardianAddressCtrl.dispose();
     _emergencyNameCtrl.dispose();
     _emergencyPhoneCtrl.dispose();
     _conditionsCtrl.dispose();
@@ -2876,6 +3192,8 @@ class _ResidentProfileEditorDialogState
       homeGuardianName: _homeGuardianNameCtrl.text.trim(),
       homeGuardianRelationship: _homeGuardianRelCtrl.text.trim(),
       homeGuardianPhone: _homeGuardianPhoneCtrl.text.trim(),
+      homeGuardianAddress: _homeGuardianAddressCtrl.text.trim(),
+      homeGuardianAbroad: _homeGuardianAbroad,
       emergencyContactName: _emergencyNameCtrl.text.trim(),
       emergencyContactPhone: _emergencyPhoneCtrl.text.trim(),
       medicalConditions: _conditionsCtrl.text.trim(),
@@ -2917,20 +3235,26 @@ class _ResidentProfileEditorDialogState
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF312E81), Color(0xFF4F46E5), Color(0xFF0D9488)],
+                    colors: [Color(0xFFF6F2FF), Color(0xFFFAF8FF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFE5E0F3)),
                   ),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE4DCF9)),
                       ),
                       child: const Icon(
                         Icons.badge_outlined,
-                        color: Colors.white,
+                        color: AppColors.primary,
                         size: 20,
                       ),
                     ),
@@ -2946,15 +3270,16 @@ class _ResidentProfileEditorDialogState
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: AppColors.navy,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${widget.profile.localizedDisplayName} • #${widget.profile.residentId}',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.9),
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.body,
                             ),
                           ),
                         ],
@@ -2963,7 +3288,10 @@ class _ResidentProfileEditorDialogState
                     IconButton(
                       onPressed:
                           _isSaving ? null : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -2981,7 +3309,7 @@ class _ResidentProfileEditorDialogState
                         // 1. Personal Info
                         _sectionTitle(
                           Icons.person_outline_rounded,
-                          const Color(0xFF4F46E5),
+                          AppColors.primary,
                           isSi
                               ? '1. වැඩිහිටියාගේ පෞද්ගලික විස්තර'
                               : '1. Personal Information',
@@ -3120,9 +3448,9 @@ class _ResidentProfileEditorDialogState
                         // 2. Home / Family Guardian
                         _sectionTitle(
                           Icons.family_restroom_rounded,
-                          const Color(0xFF0D9488),
+                          AppColors.primary,
                           isSi
-                              ? '2. ගෙදර භාරකරුගේ විස්තර (Home Guardian)'
+                              ? '2. ගෙදර භාරකරුගේ විස්තර'
                               : '2. Home / Family Guardian Details',
                         ),
                         const SizedBox(height: 10),
@@ -3160,17 +3488,118 @@ class _ResidentProfileEditorDialogState
                             ),
                           ],
                         ),
+                        const SizedBox(height: 10),
+                        _textField(
+                          controller: _homeGuardianAddressCtrl,
+                          label: isSi
+                              ? 'ගෙදර භාරකරුගේ ලිපිනය'
+                              : 'Home Guardian Address',
+                          hint: isSi
+                              ? 'උදා: අංක 42, ගාලු පාර, කොළඹ 03 / Melbourne, Australia'
+                              : 'e.g. 42 Galle Rd, Colombo 03 / Melbourne, Australia',
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFAF8FF),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE5E0F3)),
+                          ),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                isSi
+                                    ? 'භාරකරු පදිංචි ස්ථානය:'
+                                    : 'Guardian Residence:',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              ChoiceChip(
+                                selected: _homeGuardianAbroad == false,
+                                avatar: Icon(
+                                  Icons.home_outlined,
+                                  size: 15,
+                                  color: _homeGuardianAbroad == false
+                                      ? AppColors.primary
+                                      : AppColors.muted,
+                                ),
+                                label: Text(
+                                  isSi ? 'ශ්‍රී ලංකාවේ' : 'In Sri Lanka',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _homeGuardianAbroad == false
+                                        ? AppColors.primary
+                                        : AppColors.navy,
+                                  ),
+                                ),
+                                selectedColor: AppColors.lavenderBg,
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: _homeGuardianAbroad == false
+                                      ? AppColors.primary
+                                      : const Color(0xFFE5E0F3),
+                                ),
+                                onSelected: (sel) => setState(
+                                  () => _homeGuardianAbroad = sel ? false : null,
+                                ),
+                              ),
+                              ChoiceChip(
+                                selected: _homeGuardianAbroad == true,
+                                avatar: Icon(
+                                  Icons.flight_takeoff_rounded,
+                                  size: 15,
+                                  color: _homeGuardianAbroad == true
+                                      ? AppColors.primary
+                                      : AppColors.muted,
+                                ),
+                                label: Text(
+                                  isSi ? 'විදේශගතයි' : 'Living Abroad',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _homeGuardianAbroad == true
+                                        ? AppColors.primary
+                                        : AppColors.navy,
+                                  ),
+                                ),
+                                selectedColor: AppColors.lavenderBg,
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: _homeGuardianAbroad == true
+                                      ? AppColors.primary
+                                      : const Color(0xFFE5E0F3),
+                                ),
+                                onSelected: (sel) => setState(
+                                  () => _homeGuardianAbroad = sel ? true : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
 
                         const SizedBox(height: 20),
 
-                        // 3. Emergency Contact (Red Highlight)
+                        // 3. Emergency Contact (Soft Semantic Rose)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: const Color(0xFFFFF8F8),
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                            border: Border.all(color: const Color(0xFFFECACA)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3186,7 +3615,7 @@ class _ResidentProfileEditorDialogState
                                   Expanded(
                                     child: Text(
                                       isSi
-                                          ? '3. හදිසියකදී ඇමතිය යුතු භාරකරු (Emergency Contact)'
+                                          ? '3. හදිසියකදී ඇමතිය යුතු භාරකරු'
                                           : '3. Emergency Contact Person & Phone',
                                       style: const TextStyle(
                                         fontSize: 13.5,
@@ -3254,7 +3683,7 @@ class _ResidentProfileEditorDialogState
                               _textField(
                                 controller: _emergencyPhoneCtrl,
                                 label: isSi
-                                    ? 'හදිසි දුරකථන අංකය (Telephone Number)'
+                                    ? 'හදිසි දුරකථන අංකය'
                                     : 'Emergency Telephone Number',
                                 hint: '+94 77 123 4567',
                                 keyboardType: TextInputType.phone,
@@ -3268,7 +3697,7 @@ class _ResidentProfileEditorDialogState
                         // 4. Medical Conditions / Illnesses
                         _sectionTitle(
                           Icons.medical_information_outlined,
-                          const Color(0xFFBE185D),
+                          AppColors.primary,
                           isSi
                               ? '4. වැඩිහිටියාට තිබෙන රෝග / ලෙඩරෝග ඔක්කොම'
                               : '4. All Medical Conditions / Illnesses',
@@ -3299,17 +3728,17 @@ class _ResidentProfileEditorDialogState
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                   color: selected
-                                      ? const Color(0xFF9D174D)
+                                      ? AppColors.primary
                                       : AppColors.navy,
                                 ),
                               ),
-                              selectedColor: const Color(0xFFFCE7F3),
-                              backgroundColor: const Color(0xFFF8FAFC),
-                              checkmarkColor: const Color(0xFFBE185D),
+                              selectedColor: AppColors.lavenderBg,
+                              backgroundColor: const Color(0xFFFAF8FF),
+                              checkmarkColor: AppColors.primary,
                               side: BorderSide(
                                 color: selected
-                                    ? const Color(0xFFF472B6)
-                                    : AppColors.border,
+                                    ? const Color(0xFFDCD3F8)
+                                    : const Color(0xFFE5E0F3),
                               ),
                               onSelected: (_) => _toggleIllnessChip(chipLabel),
                             );
@@ -3330,10 +3759,10 @@ class _ResidentProfileEditorDialogState
                         _textField(
                           controller: _allergiesCtrl,
                           label: isSi
-                              ? 'අසාත්මිකතා (Allergies - තිබේ නම්)'
+                              ? 'අසාත්මිකතා (තිබේ නම්)'
                               : 'Allergies (if any)',
                           hint: isSi
-                              ? 'උදා: Penicillin, දූවිලි, හෝ නොමැත'
+                              ? 'උදා: පෙනිසිලින්, දූවිලි, හෝ නොමැත'
                               : 'e.g. Penicillin, Dust, or None known',
                         ),
 
@@ -3342,16 +3771,16 @@ class _ResidentProfileEditorDialogState
                         // 5. Assigned Caregiver & Past Occupation
                         _sectionTitle(
                           Icons.volunteer_activism_outlined,
-                          const Color(0xFF7C3AED),
+                          AppColors.primary,
                           isSi
-                              ? '5. භාර Caregiver සහ පෙර රැකියා විස්තර'
+                              ? '5. භාර සත්කාරක සහ පෙර රැකියා විස්තර'
                               : '5. Assigned Caregiver & Past Occupation',
                         ),
                         const SizedBox(height: 10),
                         _textField(
                           controller: _caregiverCtrl,
                           label: isSi
-                              ? 'වැඩිහිටියා භාර Caregiver ගේ නම'
+                              ? 'වැඩිහිටියා භාර සත්කාරකගේ නම'
                               : 'Assigned Caregiver Name',
                           hint: isSi
                               ? 'උදා: කුමාරි / Eleanor Vance'
@@ -3366,7 +3795,7 @@ class _ResidentProfileEditorDialogState
                               avatar: const Icon(
                                 Icons.person_pin_circle_outlined,
                                 size: 15,
-                                color: Color(0xFF6D28D9),
+                                color: AppColors.primary,
                               ),
                               label: Text(
                                 isSi
@@ -3375,11 +3804,11 @@ class _ResidentProfileEditorDialogState
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF6D28D9),
+                                  color: AppColors.primary,
                                 ),
                               ),
-                              backgroundColor: const Color(0xFFF5F3FF),
-                              side: const BorderSide(color: Color(0xFFDDD6FE)),
+                              backgroundColor: AppColors.lavenderBg,
+                              side: const BorderSide(color: Color(0xFFDCD3F8)),
                               onPressed: () {
                                 setState(() {
                                   _caregiverCtrl.text =
@@ -3393,7 +3822,7 @@ class _ResidentProfileEditorDialogState
                         _textField(
                           controller: _occupationCtrl,
                           label: isSi
-                              ? 'වැඩිහිටියා රැකියාවක් කළා නම් ඒ විස්තර (Past Occupation)'
+                              ? 'වැඩිහිටියා පෙර කළ රැකියා විස්තර'
                               : 'Past Occupation / Career Background',
                           hint: isSi
                               ? 'උදා: විශ්‍රාමික පාසල් ගුරුතුමියක් (වසර 30 සේවය), රාජ්‍ය සේවක, ගොවි මහතා...'
@@ -3423,8 +3852,8 @@ class _ResidentProfileEditorDialogState
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 decoration: const BoxDecoration(
-                  color: Color(0xFFF8FAFC),
-                  border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                  color: Color(0xFFFAF8FF),
+                  border: Border(top: BorderSide(color: Color(0xFFE5E0F3))),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -3444,8 +3873,9 @@ class _ResidentProfileEditorDialogState
                     ElevatedButton.icon(
                       onPressed: _isSaving ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
+                        elevation: 0,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 20,
                           vertical: 12,
@@ -3504,21 +3934,26 @@ class _ResidentProfileEditorDialogState
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      labelStyle: const TextStyle(color: AppColors.muted),
+      floatingLabelStyle: const TextStyle(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w700,
+      ),
       filled: true,
       fillColor: Colors.white,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderSide: const BorderSide(color: Color(0xFFE5E0F3)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+        borderSide: const BorderSide(color: Color(0xFFE5E0F3)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }

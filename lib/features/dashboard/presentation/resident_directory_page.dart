@@ -206,6 +206,8 @@ class ResidentItem {
   final String? homeGuardianName;
   final String? homeGuardianRelationship;
   final String? homeGuardianPhone;
+  final String? homeGuardianAddress;
+  final bool? homeGuardianAbroad;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
   final String? medicalConditions;
@@ -236,6 +238,8 @@ class ResidentItem {
     this.homeGuardianName,
     this.homeGuardianRelationship,
     this.homeGuardianPhone,
+    this.homeGuardianAddress,
+    this.homeGuardianAbroad,
     this.emergencyContactName,
     this.emergencyContactPhone,
     this.medicalConditions,
@@ -256,6 +260,9 @@ class ResidentItem {
     String? homeGuardianName,
     String? homeGuardianRelationship,
     String? homeGuardianPhone,
+    String? homeGuardianAddress,
+    bool? homeGuardianAbroad,
+    bool clearHomeGuardianAbroad = false,
     String? emergencyContactName,
     String? emergencyContactPhone,
     String? medicalConditions,
@@ -287,6 +294,10 @@ class ResidentItem {
       homeGuardianRelationship:
           homeGuardianRelationship ?? this.homeGuardianRelationship,
       homeGuardianPhone: homeGuardianPhone ?? this.homeGuardianPhone,
+      homeGuardianAddress: homeGuardianAddress ?? this.homeGuardianAddress,
+      homeGuardianAbroad: clearHomeGuardianAbroad
+          ? null
+          : (homeGuardianAbroad ?? this.homeGuardianAbroad),
       emergencyContactName: emergencyContactName ?? this.emergencyContactName,
       emergencyContactPhone:
           emergencyContactPhone ?? this.emergencyContactPhone,
@@ -832,6 +843,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianRelationship:
           (e['homeGuardianRelationship'] as String?)?.trim(),
       homeGuardianPhone: (e['homeGuardianPhone'] as String?)?.trim(),
+      homeGuardianAddress: (e['homeGuardianAddress'] as String?)?.trim(),
+      homeGuardianAbroad: e['homeGuardianAbroad'] is bool
+          ? e['homeGuardianAbroad'] as bool
+          : null,
       emergencyContactName: (e['emergencyContactName'] as String?)?.trim(),
       emergencyContactPhone: rawEmergencyPhone,
       medicalConditions: (e['medicalConditions'] as String?)?.trim(),
@@ -876,6 +891,12 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianRelationship:
           pick(base.homeGuardianRelationship, 'homeGuardianRelationship'),
       homeGuardianPhone: pick(base.homeGuardianPhone, 'homeGuardianPhone'),
+      homeGuardianAddress:
+          pick(base.homeGuardianAddress, 'homeGuardianAddress'),
+      homeGuardianAbroad: base.homeGuardianAbroad ??
+          (cached['homeGuardianAbroad'] is bool
+              ? cached['homeGuardianAbroad'] as bool
+              : null),
       emergencyContactName:
           pick(base.emergencyContactName, 'emergencyContactName'),
       emergencyContactPhone:
@@ -953,7 +974,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         if (res.statusCode == 200) {
           final decoded = jsonDecode(res.body);
           final data = decoded['data'];
-          final updated = data is Map<String, dynamic>
+          final bool serverSupportsGuardianExt = data is Map<String, dynamic> &&
+              (data.containsKey('homeGuardianAddress') ||
+                  data.containsKey('homeGuardianAbroad'));
+          final baseUpdated = data is Map<String, dynamic>
               ? _residentItemFromJson(data)
               : current.copyWith(
                   name: payload.fullName,
@@ -965,6 +989,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   homeGuardianName: payload.homeGuardianName,
                   homeGuardianRelationship: payload.homeGuardianRelationship,
                   homeGuardianPhone: payload.homeGuardianPhone,
+                  homeGuardianAddress: payload.homeGuardianAddress,
+                  homeGuardianAbroad: payload.homeGuardianAbroad,
+                  clearHomeGuardianAbroad: payload.homeGuardianAbroad == null,
                   emergencyContactName: payload.emergencyContactName,
                   emergencyContactPhone: payload.emergencyContactPhone,
                   medicalConditions: payload.medicalConditions,
@@ -976,8 +1003,19 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   pastOccupation: payload.pastOccupation,
                   additionalNotes: payload.additionalNotes,
                 );
+          final updated = serverSupportsGuardianExt
+              ? baseUpdated
+              : baseUpdated.copyWith(
+                  homeGuardianAddress: payload.homeGuardianAddress,
+                  homeGuardianAbroad: payload.homeGuardianAbroad,
+                  clearHomeGuardianAbroad: payload.homeGuardianAbroad == null,
+                );
 
-          await ResidentProfileLocalCache.clear(current.id);
+          if (serverSupportsGuardianExt) {
+            await ResidentProfileLocalCache.clear(current.id);
+          } else {
+            await ResidentProfileLocalCache.save(current.id, payload);
+          }
           if (mounted) {
             setState(() {
               if (_selectedResident?.id == current.id) {
@@ -1015,6 +1053,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianName: payload.homeGuardianName,
       homeGuardianRelationship: payload.homeGuardianRelationship,
       homeGuardianPhone: payload.homeGuardianPhone,
+      homeGuardianAddress: payload.homeGuardianAddress,
+      homeGuardianAbroad: payload.homeGuardianAbroad,
+      clearHomeGuardianAbroad: payload.homeGuardianAbroad == null,
       emergencyContactName: payload.emergencyContactName,
       emergencyContactPhone: payload.emergencyContactPhone,
       medicalConditions: payload.medicalConditions,
@@ -1080,6 +1121,8 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianName: r.homeGuardianName,
       homeGuardianRelationship: r.homeGuardianRelationship,
       homeGuardianPhone: r.homeGuardianPhone,
+      homeGuardianAddress: r.homeGuardianAddress,
+      homeGuardianAbroad: r.homeGuardianAbroad,
       emergencyContactName: r.emergencyContactName,
       emergencyContactPhone: r.emergencyContactPhone,
       medicalConditions: r.medicalConditions,

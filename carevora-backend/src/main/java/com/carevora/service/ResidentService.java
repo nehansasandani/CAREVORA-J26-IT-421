@@ -225,6 +225,12 @@ public class ResidentService {
             if (req.getHomeGuardianPhone() != null) {
                 resident.setHomeGuardianPhone(normalizeOptional(req.getHomeGuardianPhone(), 40));
             }
+            if (req.getHomeGuardianAddress() != null) {
+                resident.setHomeGuardianAddress(normalizeOptional(req.getHomeGuardianAddress(), 300));
+            }
+            if (req.getHomeGuardianAbroad() != null) {
+                resident.setHomeGuardianAbroad(req.getHomeGuardianAbroad());
+            }
             if (req.getEmergencyContactName() != null) {
                 resident.setEmergencyContactName(normalizeOptional(req.getEmergencyContactName(), 120));
             }
@@ -381,6 +387,8 @@ public class ResidentService {
                 .homeGuardianName(r.getHomeGuardianName())
                 .homeGuardianRelationship(r.getHomeGuardianRelationship())
                 .homeGuardianPhone(r.getHomeGuardianPhone())
+                .homeGuardianAddress(r.getHomeGuardianAddress())
+                .homeGuardianAbroad(r.getHomeGuardianAbroad())
                 .emergencyContact(r.getEmergencyContact())
                 .emergencyContactName(r.getEmergencyContactName())
                 .emergencyContactPhone(resolveEmergencyPhone(r))

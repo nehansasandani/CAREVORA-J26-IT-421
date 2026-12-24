@@ -483,10 +483,14 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          Color(0xFF312E81),
-                          Color(0xFF4F46E5),
-                          Color(0xFF0D9488),
+                          Color(0xFFF6F2FF),
+                          Color(0xFFFAF8FF),
                         ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFFE5E0F3)),
                       ),
                     ),
                     child: Row(
@@ -495,8 +499,11 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: const Color(0xFFE4DCF9),
+                            ),
                           ),
                           child: const Center(
                             child: Text(
@@ -504,7 +511,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                               style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                                color: AppColors.primary,
                               ),
                             ),
                           ),
@@ -525,15 +532,16 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                                  color: AppColors.navy,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${_displayResidentName(resident, isSi)} • ${isSi ? 'කාමරය' : 'Room'} ${resident.roomNo} • ${prescriptions.length} ${isSi ? 'ඖෂධ' : 'Medicines'}',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.body,
                                 ),
                               ),
                             ],
@@ -543,7 +551,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                           onPressed: () => Navigator.of(ctx).pop(),
                           icon: const Icon(
                             Icons.close_rounded,
-                            color: Colors.white,
+                            color: AppColors.muted,
                           ),
                         ),
                       ],
@@ -559,17 +567,17 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDFA),
+                              color: AppColors.lavenderBg,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFF99F6E4),
+                                color: const Color(0xFFDCD3F8),
                               ),
                             ),
                             child: Row(
                               children: [
                                 const Icon(
                                   Icons.local_pharmacy_outlined,
-                                  color: Color(0xFF0F766E),
+                                  color: AppColors.primary,
                                   size: 19,
                                 ),
                                 const SizedBox(width: 9),
@@ -581,7 +589,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF115E59),
+                                      color: AppColors.navy,
                                     ),
                                   ),
                                 ),
@@ -600,10 +608,10 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                               margin: const EdgeInsets.only(bottom: 9),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFAF9FF),
+                                color: const Color(0xFFFAF8FF),
                                 borderRadius: BorderRadius.circular(13),
                                 border: Border.all(
-                                  color: const Color(0xFFDDD6FE),
+                                  color: const Color(0xFFE5E0F3),
                                 ),
                               ),
                               child: Row(
@@ -613,7 +621,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                                     width: 26,
                                     height: 26,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF4F46E5),
+                                      color: AppColors.primary,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     alignment: Alignment.center,
@@ -647,7 +655,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
-                                            color: Color(0xFF4338CA),
+                                            color: AppColors.primary,
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -669,7 +677,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                                             '${isSi ? 'උපදෙස්:' : 'Note:'} ${rx.instructions.trim()}',
                                             style: const TextStyle(
                                               fontSize: 11.5,
-                                              color: Color(0xFF6D28D9),
+                                              color: AppColors.primary,
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
@@ -689,8 +697,8 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF8FAFC),
-                      border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                      color: Color(0xFFFAF8FF),
+                      border: Border(top: BorderSide(color: Color(0xFFE5E0F3))),
                     ),
                     child: Wrap(
                       spacing: 10,
@@ -701,7 +709,10 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                           onPressed: () => Navigator.of(ctx).pop(),
                           child: Text(
                             isSi ? 'වසන්න' : 'Close',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.muted,
+                            ),
                           ),
                         ),
                         OutlinedButton.icon(
@@ -719,8 +730,9 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF4F46E5),
-                            side: const BorderSide(color: Color(0xFF818CF8)),
+                            foregroundColor: AppColors.primary,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFDCD3F8)),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 12,
@@ -746,7 +758,7 @@ class _DoctorDashboardPageState extends ConsumerState<DoctorDashboardPage> {
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D9488),
+                            backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(
