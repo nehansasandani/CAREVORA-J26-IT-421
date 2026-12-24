@@ -554,42 +554,39 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFF4F46E5).withValues(alpha: 0.16),
-          width: 1.25,
+          color: const Color(0xFFE5E0F3),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF312E81).withValues(alpha: 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: const Color(0xFF0D9488).withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(19),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Premium Brand Gradient Header Banner
+            // Carevora Soft Lavender Header Banner
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Color(0xFF312E81),
-                    Color(0xFF4F46E5),
-                    Color(0xFF0F766E),
+                    Color(0xFFF6F2FF),
+                    Color(0xFFFAF8FF),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
+                ),
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFE5E0F3)),
                 ),
               ),
               child: LayoutBuilder(
@@ -603,15 +600,15 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(15),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.30),
+                            color: const Color(0xFFE4DCF9),
                           ),
                         ),
                         child: const Icon(
                           Icons.badge_outlined,
-                          color: Colors.white,
+                          color: AppColors.primary,
                           size: 24,
                         ),
                       ),
@@ -632,7 +629,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                   style: const TextStyle(
                                     fontSize: 17.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Colors.white,
+                                    color: AppColors.navy,
                                     letterSpacing: -0.2,
                                   ),
                                 ),
@@ -643,13 +640,13 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isComplete
-                                        ? const Color(0xFF10B981).withValues(alpha: 0.24)
-                                        : Colors.white.withValues(alpha: 0.16),
+                                        ? const Color(0xFFECFDF5)
+                                        : Colors.white,
                                     borderRadius: BorderRadius.circular(20),
                                     border: Border.all(
                                       color: isComplete
-                                          ? const Color(0xFF6EE7B7)
-                                          : Colors.white.withValues(alpha: 0.32),
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFFDCD3F8),
                                     ),
                                   ),
                                   child: Row(
@@ -661,8 +658,8 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                             : Icons.donut_large_rounded,
                                         size: 13,
                                         color: isComplete
-                                            ? const Color(0xFFA7F3D0)
-                                            : Colors.white,
+                                            ? const Color(0xFF059669)
+                                            : AppColors.primary,
                                       ),
                                       const SizedBox(width: 5),
                                       Flexible(
@@ -675,10 +672,12 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                                   ? 'Profile Complete'
                                                   : '$completedCount / 7 Completed'),
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
-                                            color: Colors.white,
+                                            color: isComplete
+                                                ? const Color(0xFF047857)
+                                                : AppColors.primary,
                                           ),
                                         ),
                                       ),
@@ -692,9 +691,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                               isSinhala
                                   ? 'පෞද්ගලික, ගෙදර භාරකරු, හදිසි ඇමතුම්, සියලු රෝග, භාර Caregiver සහ රැකියා පසුබිම'
                                   : 'Personal identity, family guardian, SOS contact, medical conditions, assigned caregiver & career',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.white.withValues(alpha: 0.88),
+                                color: AppColors.body,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -707,13 +706,13 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                     borderRadius: BorderRadius.circular(10),
                                     child: LinearProgressIndicator(
                                       value: progress,
-                                      minHeight: 5,
+                                      minHeight: 5.5,
                                       backgroundColor:
-                                          Colors.white.withValues(alpha: 0.2),
+                                          const Color(0xFFE5E0F3),
                                       valueColor: AlwaysStoppedAnimation<Color>(
                                         isComplete
-                                            ? const Color(0xFF34D399)
-                                            : const Color(0xFFFDE68A),
+                                            ? const Color(0xFF059669)
+                                            : AppColors.primary,
                                       ),
                                     ),
                                   ),
@@ -722,9 +721,11 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                 Text(
                                   '${(progress * 100).round()}%',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Colors.white.withValues(alpha: 0.92),
+                                    color: isComplete
+                                        ? const Color(0xFF059669)
+                                        : AppColors.primary,
                                   ),
                                 ),
                               ],
@@ -737,25 +738,15 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
 
                   final editButton = canEdit && widget.onSaveProfile != null
                       ? Material(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(12),
                           child: InkWell(
                             onTap: () => _openEditor(context),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(12),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 15,
                                 vertical: 11,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.14),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -763,7 +754,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                   const Icon(
                                     Icons.edit_note_rounded,
                                     size: 18,
-                                    color: Color(0xFF4F46E5),
+                                    color: Colors.white,
                                   ),
                                   const SizedBox(width: 7),
                                   Flexible(
@@ -774,8 +765,8 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF1E1B4B),
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
@@ -818,9 +809,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               decoration: const BoxDecoration(
-                color: Color(0xFFF8F9FE),
+                color: Colors.white,
                 border: Border(
-                  bottom: BorderSide(color: Color(0xFFECEAF8)),
+                  bottom: BorderSide(color: Color(0xFFECE8F7)),
                 ),
               ),
               child: Wrap(
@@ -831,13 +822,13 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                     index: 0,
                     icon: Icons.dashboard_customize_outlined,
                     label: isSinhala ? 'සියලු විස්තර' : 'All Details',
-                    activeColor: const Color(0xFF4F46E5),
+                    activeColor: AppColors.primary,
                   ),
                   _buildFilterPill(
                     index: 1,
                     icon: Icons.phone_in_talk_rounded,
                     label: isSinhala ? 'හදිසි හා පවුලේ' : 'Emergency & Family',
-                    activeColor: const Color(0xFFDC2626),
+                    activeColor: AppColors.primary,
                   ),
                   _buildFilterPill(
                     index: 2,
@@ -845,13 +836,13 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                     label: isSinhala
                         ? 'රෝග සහ සෞඛ්‍ය (${profile.parsedConditions.length})'
                         : 'Medical (${profile.parsedConditions.length})',
-                    activeColor: const Color(0xFFBE185D),
+                    activeColor: AppColors.primary,
                   ),
                   _buildFilterPill(
                     index: 3,
                     icon: Icons.badge_outlined,
                     label: isSinhala ? 'පෞද්ගලික හා රැකියා' : 'Identity & Career',
-                    activeColor: const Color(0xFF0F766E),
+                    activeColor: AppColors.primary,
                   ),
                 ],
               ),
@@ -1002,35 +993,15 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFEF2F2), Color(0xFFFFF7F7), Color(0xFFFFF1F2)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFFCA5A5), width: 1.3),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFDC2626).withValues(alpha: 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        color: const Color(0xFFFFF8F8),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFECACA), width: 1.1),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(15),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 4,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFFDC2626), Color(0xFFF97316)],
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: LayoutBuilder(
@@ -1044,25 +1015,16 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: const Color(0xFFFECACA),
                               ),
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFFDC2626)
-                                      .withValues(alpha: 0.28),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
                             ),
                             child: const Icon(
                               Icons.phone_in_talk_rounded,
-                              color: Colors.white,
-                              size: 22,
+                              color: Color(0xFFDC2626),
+                              size: 21,
                             ),
                           ),
                           const SizedBox(width: 13),
@@ -1299,9 +1261,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
 
     return _buildBentoCard(
       icon: Icons.person_outline_rounded,
-      accentColor: const Color(0xFF4F46E5),
-      softBg: const Color(0xFFFAF9FF),
-      borderColor: const Color(0xFFE0E7FF),
+      accentColor: AppColors.primary,
+      softBg: const Color(0xFFFAF8FF),
+      borderColor: const Color(0xFFE5E0F3),
       title: isSinhala ? 'පෞද්ගලික තොරතුරු' : 'Personal Identity',
       subtitle: isSinhala ? 'වැඩිහිටියාගේ මූලික විස්තර' : 'Core resident details',
       minHeight: 205,
@@ -1315,7 +1277,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: const Color(0xFFE0E7FF)),
+              border: Border.all(color: const Color(0xFFE5E0F3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1350,22 +1312,22 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
             children: [
               _buildMiniStatTile(
                 icon: Icons.cake_outlined,
-                color: const Color(0xFF0F766E),
-                bg: const Color(0xFFF0FDFA),
+                color: AppColors.primary,
+                bg: AppColors.lavenderBg,
                 label: isSinhala ? 'වයස' : 'Age',
                 value: isSinhala ? 'වසර ${profile.age}' : '${profile.age} yrs',
               ),
               _buildMiniStatTile(
                 icon: Icons.wc_rounded,
-                color: const Color(0xFF4338CA),
-                bg: const Color(0xFFEEF2FF),
+                color: AppColors.primary,
+                bg: AppColors.lavenderBg,
                 label: isSinhala ? 'ස්ත්‍රී / පුරුෂ' : 'Gender',
                 value: profile.localizedGender,
               ),
               _buildMiniStatTile(
                 icon: Icons.meeting_room_outlined,
-                color: const Color(0xFF6D28D9),
-                bg: const Color(0xFFF5F3FF),
+                color: AppColors.primary,
+                bg: AppColors.lavenderBg,
                 label: isSinhala ? 'කාමරය' : 'Room',
                 value: profile.roomNo,
               ),
@@ -1380,8 +1342,8 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
               if (profile.educationYears != null)
                 _buildMiniStatTile(
                   icon: Icons.school_outlined,
-                  color: const Color(0xFFB45309),
-                  bg: const Color(0xFFFFFBEB),
+                  color: AppColors.primary,
+                  bg: AppColors.lavenderBg,
                   label: isSinhala ? 'අධ්‍යාපනය' : 'Education',
                   value: isSinhala
                       ? 'වසර ${profile.educationYears}'
@@ -1402,9 +1364,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
 
     return _buildBentoCard(
       icon: Icons.family_restroom_rounded,
-      accentColor: const Color(0xFF0D9488),
-      softBg: const Color(0xFFF0FDFA),
-      borderColor: const Color(0xFFCCFBF1),
+      accentColor: AppColors.primary,
+      softBg: const Color(0xFFFAF8FF),
+      borderColor: const Color(0xFFE5E0F3),
       title: isSinhala ? 'ගෙදර භාරකරු' : 'Home / Family Guardian',
       subtitle: isSinhala ? 'පවුලේ ප්‍රධාන භාරකරු' : 'Primary family representative',
       minHeight: 205,
@@ -1417,7 +1379,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFCCFBF1)),
+              border: Border.all(color: const Color(0xFFE5E0F3)),
             ),
             child: Row(
               children: [
@@ -1427,7 +1389,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: hasName
-                          ? const [Color(0xFF0D9488), Color(0xFF14B8A6)]
+                          ? const [AppColors.primary, AppColors.primaryDeep]
                           : const [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
                     ),
                     shape: BoxShape.circle,
@@ -1470,9 +1432,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                           vertical: 2.5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDFA),
+                          color: AppColors.lavenderBg,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF99F6E4)),
+                          border: Border.all(color: const Color(0xFFE4DCF9)),
                         ),
                         child: Text(
                           hasRelation
@@ -1486,7 +1448,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F766E),
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -1514,7 +1476,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                   border: Border.all(
                     color: isCopied
                         ? const Color(0xFF10B981)
-                        : const Color(0xFF5EEAD4),
+                        : const Color(0xFFDCD3F8),
                   ),
                 ),
                 child: Row(
@@ -1525,17 +1487,21 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                           ? Icons.check_circle_rounded
                           : Icons.phone_outlined,
                       size: 15,
-                      color: const Color(0xFF0F766E),
+                      color: isCopied
+                          ? const Color(0xFF059669)
+                          : AppColors.primary,
                     ),
                     const SizedBox(width: 7),
                     Flexible(
                       child: Text(
                         profile.homeGuardianPhone!.trim(),
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F766E),
+                          color: isCopied
+                              ? const Color(0xFF059669)
+                              : AppColors.primary,
                         ),
                       ),
                     ),
@@ -1543,7 +1509,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                     Icon(
                       isCopied ? Icons.done_all_rounded : Icons.copy_rounded,
                       size: 13.5,
-                      color: const Color(0xFF0F766E),
+                      color: isCopied
+                          ? const Color(0xFF059669)
+                          : AppColors.primary,
                     ),
                   ],
                 ),
@@ -1563,9 +1531,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
 
     return _buildBentoCard(
       icon: Icons.volunteer_activism_outlined,
-      accentColor: const Color(0xFF7C3AED),
-      softBg: const Color(0xFFF5F3FF),
-      borderColor: const Color(0xFFDDD6FE),
+      accentColor: AppColors.primary,
+      softBg: const Color(0xFFFAF8FF),
+      borderColor: const Color(0xFFE5E0F3),
       title: isSinhala ? 'වැඩිහිටියා භාර Caregiver' : 'Assigned Caregiver',
       subtitle: isSinhala ? 'දෛනික රැකවරණය භාර නිලධාරියා' : 'Dedicated care specialist',
       minHeight: 162,
@@ -1575,7 +1543,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFDDD6FE)),
+          border: Border.all(color: const Color(0xFFE5E0F3)),
         ),
         child: Row(
           children: [
@@ -1585,7 +1553,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: hasCaregiver
-                      ? const [Color(0xFF6D28D9), Color(0xFF4F46E5)]
+                      ? const [AppColors.primary, AppColors.primaryDeep]
                       : const [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
                 ),
                 shape: BoxShape.circle,
@@ -1625,7 +1593,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                       const Icon(
                         Icons.home_work_outlined,
                         size: 13,
-                        color: Color(0xFF7C3AED),
+                        color: AppColors.primary,
                       ),
                       const SizedBox(width: 5),
                       Expanded(
@@ -1634,7 +1602,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF6D28D9),
+                            color: AppColors.primary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1656,9 +1624,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
 
     return _buildBentoCard(
       icon: Icons.work_history_outlined,
-      accentColor: const Color(0xFFD97706),
-      softBg: const Color(0xFFFFFBEB),
-      borderColor: const Color(0xFFFDE68A),
+      accentColor: AppColors.primary,
+      softBg: const Color(0xFFFAF8FF),
+      borderColor: const Color(0xFFE5E0F3),
       title: isSinhala
           ? 'පෙර කළ රැකියාව සහ පසුබිම'
           : 'Past Occupation & Life Work',
@@ -1668,46 +1636,26 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
       minHeight: 162,
       child: Container(
         width: double.infinity,
+        padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: hasOccupation
-                ? const Color(0xFFFCD34D).withValues(alpha: 0.85)
-                : AppColors.border,
+            color: const Color(0xFFE5E0F3),
           ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(13),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 3.5,
-                width: double.infinity,
-                color: hasOccupation
-                    ? const Color(0xFFF59E0B)
-                    : const Color(0xFFCBD5E1),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(13),
-                child: Text(
-                  hasOccupation
-                      ? profile.pastOccupation!.trim()
-                      : _emptyLabel(
-                          'වැඩිහිටියා කළ රැකියා විස්තර තවම ඇතුළත් කර නැත.',
-                          'No past occupation or career details recorded yet.',
-                        ),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.5,
-                    fontWeight:
-                        hasOccupation ? FontWeight.w700 : FontWeight.w500,
-                    color: hasOccupation ? AppColors.navy : AppColors.muted,
-                  ),
+        child: Text(
+          hasOccupation
+              ? profile.pastOccupation!.trim()
+              : _emptyLabel(
+                  'වැඩිහිටියා කළ රැකියා විස්තර තවම ඇතුළත් කර නැත.',
+                  'No past occupation or career details recorded yet.',
                 ),
-              ),
-            ],
+          style: TextStyle(
+            fontSize: 13.5,
+            height: 1.5,
+            fontWeight: hasOccupation ? FontWeight.w700 : FontWeight.w500,
+            color: hasOccupation ? AppColors.navy : AppColors.muted,
           ),
         ),
       ),
@@ -1722,9 +1670,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
 
     return _buildBentoCard(
       icon: Icons.medical_information_outlined,
-      accentColor: const Color(0xFFBE185D),
-      softBg: const Color(0xFFFDF2F8),
-      borderColor: const Color(0xFFFBCFE8),
+      accentColor: AppColors.primary,
+      softBg: const Color(0xFFFAF8FF),
+      borderColor: const Color(0xFFE5E0F3),
       title: isSinhala
           ? 'වැඩිහිටියාට තිබෙන සියලුම රෝග / ලෙඩරෝග සහ සෞඛ්‍ය සටහන්'
           : 'Medical Conditions, Allergies & Health Dossier',
@@ -1734,9 +1682,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
       trailingBadge: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.lavenderBg,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFF472B6)),
+          border: Border.all(color: const Color(0xFFDCD3F8)),
         ),
         child: Text(
           isSinhala
@@ -1745,7 +1693,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
           style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
-            color: Color(0xFFBE185D),
+            color: AppColors.primary,
           ),
         ),
       ),
@@ -1759,14 +1707,14 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0xFFF9A8D4)),
+                border: Border.all(color: const Color(0xFFE5E0F3)),
               ),
               child: Row(
                 children: [
                   const Icon(
                     Icons.info_outline_rounded,
                     size: 18,
-                    color: Color(0xFFDB2777),
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 9),
                   Expanded(
@@ -1796,15 +1744,8 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFF472B6)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFBE185D).withValues(alpha: 0.07),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFDCD3F8)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1813,13 +1754,13 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                         width: 22,
                         height: 22,
                         decoration: const BoxDecoration(
-                          color: Color(0xFFFCE7F3),
+                          color: AppColors.lavenderBg,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.local_hospital_rounded,
                           size: 13,
-                          color: Color(0xFFDB2777),
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1829,7 +1770,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF831843),
+                            color: AppColors.navy,
                           ),
                         ),
                       ),
@@ -2054,16 +1995,9 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF0D9488).withValues(alpha: 0.28),
+          color: const Color(0xFFE5E0F3),
           width: 1.2,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F766E).withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2078,15 +2012,14 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0D9488), Color(0xFF4F46E5)],
-                  ),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE4DCF9)),
                 ),
                 child: const Icon(
                   Icons.medical_services_outlined,
                   size: 17,
-                  color: Colors.white,
+                  color: AppColors.primary,
                 ),
               ),
               Text(
@@ -2096,15 +2029,15 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F766E),
+                  color: AppColors.navy,
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDFA),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFF99F6E4)),
+                  border: Border.all(color: const Color(0xFFDCD3F8)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -2112,7 +2045,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                     const Icon(
                       Icons.sync_rounded,
                       size: 12,
-                      color: Color(0xFF0F766E),
+                      color: AppColors.primary,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
@@ -2124,7 +2057,7 @@ class _ResidentFullProfileCardState extends State<ResidentFullProfileCard> {
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F766E),
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
