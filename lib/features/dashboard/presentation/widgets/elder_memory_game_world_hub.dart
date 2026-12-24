@@ -197,27 +197,62 @@ class _ElderMemoryGameWorldHubState extends State<ElderMemoryGameWorldHub>
       child: Stack(
         alignment: Alignment.centerLeft,
         children: [
-          // Full-bleed sunlit garden patio hero photo (exact Settings banner style)
+          // Full-bleed edge-to-edge sunlit garden backdrop (fills left under veil & right behind badge)
           Positioned.fill(
-            child: Image.asset(
-              'assets/images/elder_games_hub_hero.jpg',
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.0, -0.35),
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/leisure_games.jpg',
+            child: IgnorePointer(
+              child: Image.asset(
+                'assets/images/elder_games_hub_hero.jpg',
                 fit: BoxFit.cover,
+                alignment: const Alignment(0.0, -1.0),
+                filterQuality: FilterQuality.high,
                 errorBuilder: (_, _, _) => Image.asset(
-                  'assets/images/elder_hero_banner_bg.jpg',
+                  'assets/images/leisure_games.jpg',
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const ColoredBox(
-                    color: AppColors.lavenderBg,
+                  errorBuilder: (_, _, _) => Image.asset(
+                    'assets/images/elder_hero_banner_bg.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const ColoredBox(
+                      color: AppColors.lavenderBg,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          // Exact Settings left-to-transparent white gradient veil (0.90 -> 0.78 -> 0.32 -> transparent)
+          // Sharp perfectly-framed subject showcase (both elders + wooden puzzle board + teacups) feathered seamlessly
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Align(
+                alignment: const Alignment(0.60, 0.0),
+                child: FractionallySizedBox(
+                  widthFactor: 0.48,
+                  heightFactor: 1.0,
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => const LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: [0.0, 0.12, 0.90, 1.0],
+                      colors: [
+                        Colors.transparent,
+                        Colors.white,
+                        Colors.white,
+                        Colors.transparent,
+                      ],
+                    ).createShader(rect),
+                    child: Image.asset(
+                      'assets/images/elder_games_hub_hero.jpg',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.0, 0.08),
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Overview-style soft translucent left readability veil (full-bleed garden stays crisp right to the edge)
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -225,12 +260,11 @@ class _ElderMemoryGameWorldHubState extends State<ElderMemoryGameWorldHub>
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    stops: const [0.0, 0.26, 0.38, 0.48, 1.0],
+                    stops: const [0.0, 0.34, 0.50, 1.0],
                     colors: [
                       Colors.white.withValues(alpha: 0.90),
-                      Colors.white.withValues(alpha: 0.78),
-                      Colors.white.withValues(alpha: 0.32),
-                      Colors.transparent,
+                      Colors.white.withValues(alpha: 0.72),
+                      Colors.white.withValues(alpha: 0.14),
                       Colors.transparent,
                     ],
                   ),
