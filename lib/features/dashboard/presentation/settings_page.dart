@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/config/app_config.dart';
@@ -32,6 +33,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   String? _realAvatarUrl;
   bool _profileLoaded = false;
   bool _isUpdatingFace = false;
+  bool? _isUpdatingAvatar;
+  bool? _avatarUpdatedLocally;
+  final ImagePicker _avatarPicker = ImagePicker();
 
   @override
   void initState() {
@@ -182,6 +186,294 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  Future<void> _handleUpdateProfilePhoto(bool isSi, bool hasCurrentPhoto) async {
+    if (_isUpdatingAvatar == true) return;
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE5E0F3)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(21),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 14, 16),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [Color(0xFFF6F2FF), Color(0xFFFAF9FF)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE4DCF9)),
+                          ),
+                          child: const Icon(
+                            LucideIcons.camera,
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isSi
+                                    ? 'පැතිකඩ ඡායාරූපය වෙනස් කරන්න'
+                                    : 'Update Profile Picture',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isSi
+                                    ? 'උපාංගයෙන් තෝරන්න හෝ කැමරාවෙන් ගන්න'
+                                    : 'Choose from device or capture a new photo',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.body,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(
+                            LucideIcons.x,
+                            size: 18,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: Color(0xFFEAE2FA)),
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildPhotoOptionTile(
+                          icon: LucideIcons.image,
+                          title: isSi
+                              ? 'උපාංගයෙන් ඡායාරූපයක් තෝරන්න'
+                              : 'Upload Photo from Device',
+                          subtitle: isSi
+                              ? 'JPG / PNG ඡායාරූපයක් තෝරන්න'
+                              : 'Pick an image from your gallery or files',
+                          onTap: () => Navigator.of(ctx).pop('gallery'),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildPhotoOptionTile(
+                          icon: LucideIcons.camera,
+                          title: isSi
+                              ? 'කැමරාවෙන් නව ඡායාරූපයක් ගන්න'
+                              : 'Take a New Photo',
+                          subtitle: isSi
+                              ? 'සජීවී කැමරාවෙන් පැතිකඩ ඡායාරූපය ගන්න'
+                              : 'Use your camera to capture a fresh photo',
+                          onTap: () => Navigator.of(ctx).pop('camera'),
+                        ),
+                        if (hasCurrentPhoto) ...[
+                          const SizedBox(height: 10),
+                          _buildPhotoOptionTile(
+                            icon: LucideIcons.trash2,
+                            title: isSi
+                                ? 'වත්මන් ඡායාරූපය ඉවත් කරන්න'
+                                : 'Remove Current Photo',
+                            subtitle: isSi
+                                ? 'මුල් අකුරු පැතිකඩ වෙත ආපසු යන්න'
+                                : 'Revert to initials avatar',
+                            isDanger: true,
+                            onTap: () => Navigator.of(ctx).pop('remove'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (action == null || !mounted) return;
+
+    String? newDataUrl;
+    if (action == 'gallery') {
+      try {
+        final XFile? picked = await _avatarPicker.pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 512,
+          maxHeight: 512,
+          imageQuality: 82,
+        );
+        if (picked == null || !mounted) return;
+        final bytes = await picked.readAsBytes();
+        if (bytes.isEmpty) return;
+        final lowerName = picked.name.toLowerCase();
+        final mime = lowerName.endsWith('.png') ? 'image/png' : 'image/jpeg';
+        newDataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
+      } catch (_) {
+        if (mounted) {
+          _showErrorToast(
+            isSi
+                ? 'ඡායාරූපය තේරීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.'
+                : 'Could not pick photo. Please try again.',
+          );
+        }
+        return;
+      }
+    } else if (action == 'camera') {
+      final captured = await FaceCaptureDialog.openForProfilePhoto(context);
+      if (captured == null || !mounted) return;
+      newDataUrl = captured.base64DataUrl;
+    } else if (action == 'remove') {
+      newDataUrl = null;
+    }
+
+    setState(() => _isUpdatingAvatar = true);
+    final res = await ref.read(authProvider).updateProfileAvatar(newDataUrl);
+    if (!mounted) return;
+    setState(() {
+      _isUpdatingAvatar = false;
+      if (res.success) {
+        _avatarUpdatedLocally = true;
+        _realAvatarUrl = newDataUrl;
+      }
+    });
+
+    if (res.success) {
+      _showSavedToast(
+        newDataUrl == null
+            ? (isSi
+                  ? 'පැතිකඩ ඡායාරූපය ඉවත් කරන ලදී!'
+                  : 'Profile picture removed!')
+            : (isSi
+                  ? 'පැතිකඩ ඡායාරූපය සාර්ථකව යාවත්කාලීන කළා!'
+                  : 'Profile picture updated successfully!'),
+      );
+    } else {
+      _showErrorToast(
+        res.message ??
+            (isSi
+                ? 'ඡායාරූපය යාවත්කාලීන කිරීමට නොහැකි විය.'
+                : 'Could not update profile picture.'),
+      );
+    }
+  }
+
+  Widget _buildPhotoOptionTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool isDanger = false,
+  }) {
+    final accent = isDanger ? const Color(0xFFDC2626) : AppColors.primary;
+    final tileBg = isDanger ? const Color(0xFFFEF2F2) : AppColors.lavenderBg;
+    final tileBorder = isDanger
+        ? const Color(0xFFFECACA)
+        : const Color(0xFFE4DCF9);
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isDanger
+                  ? const Color(0xFFFECACA)
+                  : const Color(0xFFE5E0F3),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tileBg,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: tileBorder),
+                ),
+                child: Icon(icon, size: 18, color: accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDanger ? accent : AppColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: isDanger ? accent : AppColors.muted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _confirmLogout(bool isSi) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -234,10 +526,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return ColoredBox(
       color: SettingsEditorialPalette.warmOffWhite,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        padding: isElder
+            ? const EdgeInsets.fromLTRB(16, 12, 16, 28)
+            : const EdgeInsets.fromLTRB(24, 22, 24, 36),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1520),
+            constraints: BoxConstraints(maxWidth: isElder ? 1520 : 1240),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1216,7 +1510,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ? _realFacilityName!
         : (auth.elderHomeName ?? '').trim();
     final email = (auth.email ?? '').trim();
-    final avatarUrl = _realAvatarUrl ?? auth.avatarUrl;
+    final avatarUrl = _avatarUpdatedLocally == true
+        ? auth.avatarUrl
+        : (_realAvatarUrl ?? auth.avatarUrl);
+    final hasPhoto = avatarUrl != null && avatarUrl.trim().isNotEmpty;
+    final updatingAvatar = _isUpdatingAvatar == true;
 
     String roleLabel() {
       if (auth.isElder) return isSi ? 'ජ්‍යෙෂ්ඨ සාමාජික' : 'SENIOR RESIDENT';
@@ -1248,28 +1546,70 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  border: Border.all(
-                    color: const Color(0xFFE9E1FF),
-                    width: 1.5,
+              Tooltip(
+                message: isSi
+                    ? 'පැතිකඩ ඡායාරූපය වෙනස් කරන්න'
+                    : 'Update profile picture',
+                child: InkWell(
+                  onTap: updatingAvatar
+                      ? null
+                      : () => _handleUpdateProfilePhoto(isSi, hasPhoto),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(
+                            color: const Color(0xFFE9E1FF),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: CarevoraAvatar(
+                          avatarUrl: avatarUrl,
+                          radius: 30,
+                          initials: rawName
+                              .split(RegExp(r'\s+'))
+                              .where((p) => p.isNotEmpty)
+                              .take(2)
+                              .map((p) => p[0])
+                              .join()
+                              .toUpperCase(),
+                          backgroundColor: AppColors.lavenderBg,
+                          foregroundColor: AppColors.primary,
+                        ),
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: updatingAvatar
+                              ? const Padding(
+                                  padding: EdgeInsets.all(4),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  LucideIcons.camera,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                child: CarevoraAvatar(
-                  avatarUrl: avatarUrl,
-                  radius: 30,
-                  initials: rawName
-                      .split(RegExp(r'\s+'))
-                      .where((p) => p.isNotEmpty)
-                      .take(2)
-                      .map((p) => p[0])
-                      .join()
-                      .toUpperCase(),
-                  backgroundColor: AppColors.lavenderBg,
-                  foregroundColor: AppColors.primary,
                 ),
               ),
               const SizedBox(width: 16),
@@ -1364,44 +1704,88 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-          if (isElder)
-            Material(
-              color: AppColors.lavenderBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(999),
-                side: const BorderSide(color: Color(0xFFE9E1FF), width: 1.2),
-              ),
-              child: InkWell(
-                onTap: () => context.go('/dashboard/station-help'),
-                borderRadius: BorderRadius.circular(999),
-                hoverColor: AppColors.primarySoft,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.support_agent_rounded,
-                        size: 18,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        isSi ? 'සහාය ඇමතුම්' : 'Station Help',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: updatingAvatar
+                    ? null
+                    : () => _handleUpdateProfilePhoto(isSi, hasPhoto),
+                icon: updatingAvatar
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
                           color: AppColors.primary,
                         ),
-                      ),
-                    ],
+                      )
+                    : const Icon(LucideIcons.camera, size: 15),
+                label: Text(
+                  isSi ? 'ඡායාරූපය වෙනස් කරන්න' : 'Update Photo',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  backgroundColor: AppColors.lavenderBg,
+                  side: const BorderSide(color: Color(0xFFE4DCF9)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 11,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
-            ),
+              if (isElder)
+                Material(
+                  color: AppColors.lavenderBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(
+                      color: Color(0xFFE4DCF9),
+                      width: 1.0,
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () => context.go('/dashboard/station-help'),
+                    borderRadius: BorderRadius.circular(12),
+                    hoverColor: AppColors.primarySoft,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 15,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.support_agent_rounded,
+                            size: 17,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            isSi ? 'සහාය ඇමතුම්' : 'Station Help',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

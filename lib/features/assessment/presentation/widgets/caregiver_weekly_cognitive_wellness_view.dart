@@ -661,12 +661,12 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: FractionallySizedBox(
-                      widthFactor: 0.68,
+                      widthFactor: 0.50,
                       heightFactor: 1.0,
                       child: Image.asset(
-                        'assets/images/care_station/care_support_hero.jpg',
+                        'assets/images/caregiver_cognitive_wellness_hero.jpg',
                         fit: BoxFit.cover,
-                        alignment: const Alignment(0.55, -0.18),
+                        alignment: const Alignment(0.45, 0.45),
                         filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
@@ -680,7 +680,7 @@ class _CaregiverWeeklyCognitiveWellnessViewState
                         gradient: LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          stops: const [0.0, 0.34, 0.46, 0.56, 1.0],
+                          stops: const [0.0, 0.50, 0.57, 0.64, 1.0],
                           colors: [
                             const Color(0xFFF6F2FF),
                             const Color(0xFFFAF8FF),

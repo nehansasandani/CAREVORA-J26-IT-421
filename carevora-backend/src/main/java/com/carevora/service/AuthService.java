@@ -7,6 +7,7 @@ import com.carevora.dto.auth.FacilityAccessRequest;
 import com.carevora.dto.auth.LoginRequest;
 import com.carevora.dto.auth.LoginResponse;
 import com.carevora.dto.auth.RegisterRequest;
+import com.carevora.dto.auth.UpdateAvatarRequest;
 import com.carevora.dto.elderhome.ElderHomeResponse;
 import com.carevora.entity.Caregiver;
 import com.carevora.entity.ElderHome;
@@ -275,6 +276,20 @@ public class AuthService {
     @Transactional
     public ApiResponse<ElderHomeResponse> requestFacilityAccess(FacilityAccessRequest request) {
         return elderHomeService.requestFacilityAccess(request);
+    }
+
+    @Transactional
+    public ApiResponse<LoginResponse> updateCurrentUserAvatar(UpdateAvatarRequest request) {
+        User user = SecurityUtils.getCurrentUser(userRepository)
+                .orElseThrow(() -> new BadRequestException("User session expired or not authenticated"));
+
+        String normalized = (request != null && request.getAvatarUrl() != null && !request.getAvatarUrl().isBlank())
+                ? request.getAvatarUrl().trim()
+                : null;
+        user.setAvatarUrl(normalized);
+        userRepository.save(user);
+
+        return getCurrentUserProfile();
     }
 
     @Transactional(readOnly = true)

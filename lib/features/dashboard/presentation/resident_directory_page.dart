@@ -1489,12 +1489,12 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: FractionallySizedBox(
-                  widthFactor: 0.68,
+                  widthFactor: 0.66,
                   heightFactor: 1.0,
                   child: Image.asset(
                     'assets/images/resident_directory_hero.jpg',
                     fit: BoxFit.cover,
-                    alignment: const Alignment(0.35, -0.22),
+                    alignment: const Alignment(0.35, 0.07),
                     filterQuality: FilterQuality.high,
                     errorBuilder: (_, _, _) => Image.asset(
                       'assets/images/elder_hero_banner_bg.jpg',
@@ -1513,7 +1513,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                     gradient: LinearGradient(
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
-                      stops: const [0.0, 0.34, 0.46, 0.56, 1.0],
+                      stops: const [0.0, 0.35, 0.45, 0.56, 1.0],
                       colors: [
                         const Color(0xFFF6F2FF),
                         const Color(0xFFFAF8FF),

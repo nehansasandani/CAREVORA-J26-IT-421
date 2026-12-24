@@ -149,9 +149,9 @@ class CareStationHeroBanner extends StatelessWidget {
                       widthFactor: 0.72,
                       heightFactor: 1.0,
                       child: Image.asset(
-                        CareStationPalette.nurseStationAsset,
+                        CareStationPalette.heroAsset,
                         fit: BoxFit.cover,
-                        alignment: const Alignment(0.25, -0.45),
+                        alignment: const Alignment(0.55, -0.18),
                         filterQuality: FilterQuality.high,
                         errorBuilder: (_, _, _) => const ColoredBox(
                           color: CareStationPalette.softLavender,
