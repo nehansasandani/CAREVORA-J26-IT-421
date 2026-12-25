@@ -190,6 +190,9 @@ class DashboardShell extends ConsumerWidget {
     if (location.startsWith('/dashboard/memory-games')) {
       return isSi ? 'මතක ක්‍රීඩා' : strings.memoryGames;
     }
+    if (location.startsWith('/dashboard/loneliness-assessment')) {
+      return isSi ? 'තනිකම පරීක්ෂාව (UCLA-3)' : 'Loneliness Check-in';
+    }
     if (location.startsWith('/dashboard/emotional')) {
       return isSi ? 'මානසික සුවතාවය' : strings.emotionalWellness;
     }
