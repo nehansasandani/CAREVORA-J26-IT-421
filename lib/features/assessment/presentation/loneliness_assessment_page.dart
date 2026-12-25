@@ -30,6 +30,21 @@ class LonelinessAssessmentPage extends ConsumerStatefulWidget {
       _LonelinessAssessmentPageState();
 }
 
+class _LonelinessPalette {
+  static const Color cream = Color(0xFFFAF9F6);
+  static const Color softLavender = Color(0xFFF4F0FC);
+  static const Color sageTint = Color(0xFFEFF5F0);
+  static const Color sageBorder = Color(0xFFD5E3D9);
+  static const Color sageDeep = Color(0xFF2F5D4A);
+  static const Color cardBorder = Color(0xFFE3DCF6);
+  static const Color completedBg = Color(0xFFEBF7F0);
+  static const Color completedBorder = Color(0xFFBBE3CB);
+  static const Color completedText = Color(0xFF195D3E);
+  static const Color pendingBg = Color(0xFFFEF7E7);
+  static const Color pendingBorder = Color(0xFFF2DAA8);
+  static const Color pendingText = Color(0xFF8C5311);
+}
+
 class _LonelinessAssessmentPageState
     extends ConsumerState<LonelinessAssessmentPage> {
   late int _selectedTab;
@@ -222,279 +237,224 @@ class _LonelinessAssessmentPageState
   @override
   Widget build(BuildContext context) {
     final bool isSi = ref.watch(languageProvider).isSinhala;
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
     final auth = ref.watch(authProvider).state;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(isSi: isSi, isElder: auth.isElder),
-                  const SizedBox(height: 18),
-                  _buildModeSwitcher(isSi),
-                  if (_statusMessage != null) ...[
-                    const SizedBox(height: 14),
-                    _buildStatusBanner(_statusMessage!, _statusIsError),
-                  ],
-                  const SizedBox(height: 18),
-                  if (_isLoading)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(40),
-                        child: CircularProgressIndicator(
-                          color: AppColors.primary,
-                        ),
+        child: LayoutBuilder(
+          builder: (context, viewport) {
+            final bool isCompact = viewport.maxWidth < 760;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1520),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Premium Editorial Welcome Hero Banner
+                      _WelcomeHeroBanner(
+                        isSi: isSi,
+                        isCompact: isCompact,
+                        reduceMotion: reduceMotion,
+                        onBack: () {
+                          if (auth.isElder) {
+                            context.go('/dashboard/elder-home');
+                          } else {
+                            context.go('/dashboard/emotional');
+                          }
+                        },
                       ),
-                    )
-                  else if (_selectedTab == 0)
-                    _buildDailyCheckInSection(isSi)
-                  else
-                    _buildFormalUcla3Section(isSi),
-                ],
+                      const SizedBox(height: 22),
+
+                      // 2. Premium Two-Card Assessment Mode Selector
+                      _buildModeSelector(isSi: isSi, isCompact: isCompact),
+
+                      if (_statusMessage != null) ...[
+                        const SizedBox(height: 16),
+                        _buildStatusBanner(_statusMessage!, _statusIsError),
+                      ],
+                      const SizedBox(height: 22),
+
+                      // 3. Smooth Animated Mode Body
+                      AnimatedSwitcher(
+                        duration: Duration(
+                          milliseconds: reduceMotion ? 0 : 280,
+                        ),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: _isLoading
+                            ? _buildLoadingState(isSi)
+                            : _selectedTab == 0
+                            ? KeyedSubtree(
+                                key: const ValueKey('tab_daily'),
+                                child: _buildDailyCheckInSection(
+                                  isSi,
+                                  isCompact: isCompact,
+                                  reduceMotion: reduceMotion,
+                                ),
+                              )
+                            : KeyedSubtree(
+                                key: const ValueKey('tab_ucla3'),
+                                child: _buildFormalUcla3Section(
+                                  isSi,
+                                  isCompact: isCompact,
+                                  reduceMotion: reduceMotion,
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildHeader({required bool isSi, required bool isElder}) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.white, Color(0xFFFAF8FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFDCD3F8), width: 1.3),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+  Widget _buildModeSelector({required bool isSi, required bool isCompact}) {
+    final card1 = _AssessmentModeCard(
+      selected: _selectedTab == 0,
+      icon: LucideIcons.sunMedium,
+      title: isSi ? 'දෛනික තනිකම පරීක්ෂාව' : 'Daily Loneliness Check-in',
+      description: isSi
+          ? 'දවස පුරා ඔබට දැනෙන හැඟීම් සරලව සටහන් කරන්න.'
+          : 'Check in with your feelings throughout the day.',
+      badges: isSi
+          ? const ['උදෑසන', 'දහවල්', 'රාත්‍රී']
+          : const ['Morning', 'Afternoon', 'Night'],
+      onTap: () => setState(() {
+        _selectedTab = 0;
+        _statusMessage = null;
+      }),
+    );
+
+    final card2 = _AssessmentModeCard(
+      selected: _selectedTab == 1,
+      icon: LucideIcons.clipboardCheck,
+      title: isSi ? 'UCLA-3 තනිකම ඇගයීම' : 'UCLA-3 Loneliness Assessment',
+      description: isSi
+          ? 'තනිකම නිවැරදිව තේරුම් ගැනීමට කෙටි විධිමත් ඇගයීමක්.'
+          : 'A short structured assessment to understand loneliness.',
+      badges: isSi
+          ? const ['ප්‍රශ්න 3යි', 'කාලාන්තර ඇගයීම']
+          : const ['3 questions', 'Periodic assessment'],
+      onTap: () => setState(() {
+        _selectedTab = 1;
+        _statusMessage = null;
+      }),
+    );
+
+    if (isCompact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [card1, const SizedBox(height: 12), card2],
+      );
+    }
+
+    return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: AppColors.lavenderBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFDCD3F8)),
-            ),
-            child: const Icon(
-              LucideIcons.heartHandshake,
-              color: AppColors.primary,
-              size: 26,
-            ),
-          ),
+          Expanded(child: card1),
           const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isSi
-                      ? 'තනිකම ඇගයීම් මධ්‍යස්ථානය'
-                      : 'Loneliness Check-in & UCLA-3',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  isSi
-                      ? 'ඔබට දැනෙන හැඟීම් පහසුවෙන් සටහන් කරන්න. මෙය Q1–Q10 මානසික සුවතා ප්‍රශ්නාවලියෙන් වෙන්ව ක්‍රියාත්මක වේ.'
-                      : 'A calm, separate space to check in on feelings of loneliness — kept distinct from the Q1–Q10 Emotional Wellness check and Social Audit.',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    color: AppColors.body,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          OutlinedButton.icon(
-            onPressed: () {
-              if (isElder) {
-                context.go('/dashboard/elder-home');
-              } else {
-                context.go('/dashboard/emotional');
-              }
-            },
-            icon: const Icon(LucideIcons.arrowLeft, size: 16),
-            label: Text(isSi ? 'ආපසු' : 'Back'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: Color(0xFFDCD3F8)),
-              minimumSize: const Size(0, 44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
+          Expanded(child: card2),
         ],
       ),
     );
   }
 
-  Widget _buildModeSwitcher(bool isSi) {
+  Widget _buildLoadingState(bool isSi) {
     return Container(
-      padding: const EdgeInsets.all(6),
+      key: const ValueKey('loading_state'),
+      padding: const EdgeInsets.symmetric(vertical: 54, horizontal: 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFDCD3F8)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _LonelinessPalette.cardBorder),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: _buildTabButton(
-              selected: _selectedTab == 0,
-              icon: LucideIcons.sunMedium,
-              title: isSi
-                  ? 'දෛනික තනිකම පරීක්ෂාව'
-                  : 'Daily Loneliness Check-in',
-              subtitle: isSi
-                  ? 'උදෑසන • දහවල් • රාත්‍රී'
-                  : 'Morning • Afternoon • Night',
-              onTap: () => setState(() {
-                _selectedTab = 0;
-                _statusMessage = null;
-              }),
+          const SizedBox(
+            width: 36,
+            height: 36,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              color: AppColors.primary,
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _buildTabButton(
-              selected: _selectedTab == 1,
-              icon: LucideIcons.clipboardCheck,
-              title: isSi
-                  ? 'UCLA-3 තනිකම ඇගයීම'
-                  : 'UCLA-3 Loneliness Assessment',
-              subtitle: isSi
-                  ? 'විධිමත් ප්‍රශ්න 3 (සතියකට වරක්)'
-                  : 'Formal 3-Item Scale (Periodic)',
-              onTap: () => setState(() {
-                _selectedTab = 1;
-                _statusMessage = null;
-              }),
+          const SizedBox(height: 16),
+          Text(
+            isSi
+                ? 'ඔබගේ සුවතා තොරතුරු සූදානම් කරමින්...'
+                : 'Preparing your wellness check-in...',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.muted,
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildTabButton({
-    required bool selected,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: selected ? AppColors.primary : Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: selected ? Colors.white : AppColors.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: selected ? Colors.white : AppColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: selected
-                            ? Colors.white.withValues(alpha: 0.9)
-                            : AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
 
   Widget _buildStatusBanner(String message, bool isError) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: isError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isError ? const Color(0xFFFECACA) : const Color(0xFFA7F3D0),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isError ? LucideIcons.alertCircle : LucideIcons.checkCircle2,
-            color: isError ? const Color(0xFFDC2626) : const Color(0xFF059669),
-            size: 20,
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        decoration: BoxDecoration(
+          color: isError
+              ? const Color(0xFFFEF2F2)
+              : _LonelinessPalette.completedBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isError
+                ? const Color(0xFFFECACA)
+                : _LonelinessPalette.completedBorder,
+            width: 1.3,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: isError
-                    ? const Color(0xFF991B1B)
-                    : const Color(0xFF065F46),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isError ? LucideIcons.alertCircle : LucideIcons.checkCircle2,
+              color: isError
+                  ? const Color(0xFFDC2626)
+                  : _LonelinessPalette.completedText,
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: isError
+                      ? const Color(0xFF991B1B)
+                      : _LonelinessPalette.completedText,
+                  height: 1.35,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildDailyCheckInSection(bool isSi) {
+  Widget _buildDailyCheckInSection(
+    bool isSi, {
+    required bool isCompact,
+    required bool reduceMotion,
+  }) {
     final slotQuestions = LonelinessAssessmentService.questionsForSlot(
       _selectedSlot,
     );
@@ -504,219 +464,324 @@ class _LonelinessAssessmentPageState
         .where((q) => _dailyAnswers[q.id] != null)
         .length;
 
+    final slotCards = [
+      _TimeSlotCard(
+        slot: LonelinessTimeSlot.morning,
+        imageAsset: 'assets/images/loneliness_morning.jpg',
+        title: isSi ? 'උදෑසන' : 'Morning',
+        subtitle: isSi ? 'ඔබේ දවස සතුටින් අරඹන්න' : 'Start your day',
+        isSelected: _selectedSlot == LonelinessTimeSlot.morning,
+        isCompleted:
+            _summary?.todayCheckIns[LonelinessTimeSlot.morning]?.isCompleted ??
+            false,
+        isSi: isSi,
+        onTap: () => setState(() {
+          _selectedSlot = LonelinessTimeSlot.morning;
+          _statusMessage = null;
+          _prefillSlotAnswersIfIncomplete();
+        }),
+      ),
+      _TimeSlotCard(
+        slot: LonelinessTimeSlot.afternoon,
+        imageAsset: 'assets/images/loneliness_afternoon.jpg',
+        title: isSi ? 'දහවල්' : 'Afternoon',
+        subtitle: isSi ? 'ඔබේ දවස කෙසේ ගෙවෙනවාද?' : 'How is your day going?',
+        isSelected: _selectedSlot == LonelinessTimeSlot.afternoon,
+        isCompleted:
+            _summary
+                ?.todayCheckIns[LonelinessTimeSlot.afternoon]
+                ?.isCompleted ??
+            false,
+        isSi: isSi,
+        onTap: () => setState(() {
+          _selectedSlot = LonelinessTimeSlot.afternoon;
+          _statusMessage = null;
+          _prefillSlotAnswersIfIncomplete();
+        }),
+      ),
+      _TimeSlotCard(
+        slot: LonelinessTimeSlot.night,
+        imageAsset: 'assets/images/loneliness_night.jpg',
+        title: isSi ? 'රාත්‍රී' : 'Night',
+        subtitle: isSi ? 'ඔබේ දවස ආපසු හැරී බලන්න' : 'Reflect on your day',
+        isSelected: _selectedSlot == LonelinessTimeSlot.night,
+        isCompleted:
+            _summary?.todayCheckIns[LonelinessTimeSlot.night]?.isCompleted ??
+            false,
+        isSi: isSi,
+        onTap: () => setState(() {
+          _selectedSlot = LonelinessTimeSlot.night;
+          _statusMessage = null;
+          _prefillSlotAnswersIfIncomplete();
+        }),
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Time Slot Selector (Morning / Afternoon / Night)
-        Row(
-          children: LonelinessTimeSlot.values.map((slot) {
-            final isSelected = slot == _selectedSlot;
-            final slotRec = _summary?.todayCheckIns[slot];
-            final done = slotRec != null && slotRec.isCompleted;
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: slot == LonelinessTimeSlot.night ? 0 : 10,
-                ),
-                child: Material(
-                  color: isSelected ? AppColors.lavenderBg : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => setState(() {
-                      _selectedSlot = slot;
-                      _statusMessage = null;
-                      _prefillSlotAnswersIfIncomplete();
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppColors.primary
-                              : const Color(0xFFDCD3F8),
-                          width: isSelected ? 2 : 1.2,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            slot.emoji,
-                            style: const TextStyle(fontSize: 22),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            slot.label(isSinhala: isSi),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.navy,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            done
-                                ? (isSi ? 'සම්පූර්ණයි ✓' : 'Completed ✓')
-                                : (isSi ? 'සූදානම්' : 'Pending'),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: done
-                                  ? const Color(0xFF059669)
-                                  : AppColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 16),
+        // Time Slot Selection Row / Stack
+        if (isCompact)
+          Column(
+            children: [
+              slotCards[0],
+              const SizedBox(height: 12),
+              slotCards[1],
+              const SizedBox(height: 12),
+              slotCards[2],
+            ],
+          )
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: slotCards[0]),
+                const SizedBox(width: 16),
+                Expanded(child: slotCards[1]),
+                const SizedBox(width: 16),
+                Expanded(child: slotCards[2]),
+              ],
+            ),
+          ),
+        const SizedBox(height: 20),
 
-        // Progress & Disclaimer Bar
+        // Modern Progress Card
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.all(isCompact ? 16 : 20),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFDCD3F8)),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _LonelinessPalette.cardBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    isSi
-                        ? '${_selectedSlot.emoji} ${_selectedSlot.label(isSinhala: true)} පරීක්ෂාව — පිළිතුරු $answeredCount / ${slotQuestions.length}'
-                        : '${_selectedSlot.emoji} ${_selectedSlot.label(isSinhala: false)} Check-in — Answered $answeredCount / ${slotQuestions.length}',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _selectedSlot.emoji,
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        isSi
+                            ? '${_selectedSlot.label(isSinhala: true)} පරීක්ෂාව'
+                            : '${_selectedSlot.label(isSinhala: false)} Check-in',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: alreadyDone
+                          ? _LonelinessPalette.completedBg
+                          : _LonelinessPalette.softLavender,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: alreadyDone
+                            ? _LonelinessPalette.completedBorder
+                            : _LonelinessPalette.cardBorder,
+                      ),
+                    ),
+                    child: Text(
+                      alreadyDone
+                          ? (isSi
+                                ? 'සම්පූර්ණයි (${slotQuestions.length}/${slotQuestions.length})'
+                                : 'Completed (${slotQuestions.length}/${slotQuestions.length})')
+                          : (isSi
+                                ? 'පිළිතුරු $answeredCount / ${slotQuestions.length}'
+                                : 'Answered $answeredCount of ${slotQuestions.length}'),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: alreadyDone
+                            ? _LonelinessPalette.completedText
+                            : AppColors.primary,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: alreadyDone
+              const SizedBox(height: 12),
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(
+                  end: alreadyDone
                       ? 1.0
-                      : answeredCount / slotQuestions.length,
-                  minHeight: 8,
-                  color: AppColors.primary,
-                  backgroundColor: AppColors.lavenderBg,
+                      : (answeredCount / slotQuestions.length),
                 ),
+                duration: Duration(milliseconds: reduceMotion ? 0 : 280),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) {
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: value,
+                      minHeight: 10,
+                      color: alreadyDone
+                          ? _LonelinessPalette.sageDeep
+                          : AppColors.primary,
+                      backgroundColor: _LonelinessPalette.softLavender,
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 isSi
                     ? 'සටහන: මෙය CAREVORA දෛනික තනිකම පරීක්ෂාවයි (විධිමත් UCLA-3 ඇගයීමෙන් වෙන්ව සටහන් වේ).'
-                    : 'Note: Proposed CAREVORA Daily Loneliness Check-in (tracked separately from the validated UCLA-3 scale).',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
+                    : 'Note: Proposed CAREVORA Daily Loneliness Check-in — tracked separately from the formal UCLA-3 scale.',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.muted,
+                  height: 1.4,
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
 
-        if (alreadyDone)
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFA7F3D0)),
-            ),
-            child: Column(
-              children: [
-                const Icon(
-                  LucideIcons.checkCircle2,
-                  size: 42,
-                  color: Color(0xFF059669),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  isSi
-                      ? 'අද ${_selectedSlot.label(isSinhala: true)} දෛනික තනිකම පරීක්ෂාව සම්පූර්ණයි!'
-                      : 'Today’s ${_selectedSlot.label(isSinhala: false)} Check-in is Complete!',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF065F46),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  isSi
-                      ? 'ලකුණු: ${todayRecord.totalScore} / 6 (අද දින මෙම වේලාව සඳහා නැවත ඉදිරිපත් කිරීම අවශ්‍ය නොවේ).'
-                      : 'Daily Check-in Score: ${todayRecord.totalScore} / 6 (duplicate submissions for this time slot are prevented).',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    color: Color(0xFF047857),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else ...[
-          for (int i = 0; i < slotQuestions.length; i++) ...[
-            _buildDailyQuestionCard(
-              index: i + 1,
-              question: slotQuestions[i],
-              isSi: isSi,
-            ),
-            const SizedBox(height: 14),
-          ],
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 58,
-            child: ElevatedButton.icon(
-              onPressed: _isSubmitting
-                  ? null
-                  : () => _submitDailyCheckIn(isSi: isSi),
-              icon: _isSubmitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
+        // Completed Success Panel OR Question Cards + Save CTA
+        AnimatedSwitcher(
+          duration: Duration(milliseconds: reduceMotion ? 0 : 260),
+          child: alreadyDone
+              ? _buildDailyCompletedPanel(
+                  record: todayRecord,
+                  isSi: isSi,
+                  reduceMotion: reduceMotion,
+                )
+              : Column(
+                  key: ValueKey('daily_form_${_selectedSlot.apiValue}'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (int i = 0; i < slotQuestions.length; i++) ...[
+                      _buildDailyQuestionCard(
+                        index: i + 1,
+                        question: slotQuestions[i],
+                        isSi: isSi,
+                        isCompact: isCompact,
                       ),
-                    )
-                  : const Icon(LucideIcons.check, size: 22),
-              label: Text(
-                isSi
-                    ? '${_selectedSlot.label(isSinhala: true)} පරීක්ෂාව සුරකින්න'
-                    : 'Save ${_selectedSlot.label(isSinhala: false)} Check-in',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                      const SizedBox(height: 16),
+                    ],
+                    const SizedBox(height: 4),
+                    _buildPrimarySubmitButton(
+                      isSubmitting: _isSubmitting,
+                      icon: LucideIcons.checkCircle2,
+                      label: isSi
+                          ? '${_selectedSlot.label(isSinhala: true)} පරීක්ෂාව සුරකින්න'
+                          : 'Save ${_selectedSlot.label(isSinhala: false)} Check-in',
+                      onPressed: () => _submitDailyCheckIn(isSi: isSi),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDailyCompletedPanel({
+    required DailyLonelinessCheckInRecord record,
+    required bool isSi,
+    required bool reduceMotion,
+  }) {
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('daily_done_${_selectedSlot.apiValue}'),
+      tween: Tween(begin: reduceMotion ? 1.0 : 0.94, end: 1.0),
+      duration: Duration(milliseconds: reduceMotion ? 0 : 300),
+      curve: Curves.easeOutCubic,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        decoration: BoxDecoration(
+          color: _LonelinessPalette.completedBg,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: _LonelinessPalette.completedBorder,
+            width: 1.5,
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: _LonelinessPalette.completedBorder,
+                  width: 2,
                 ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+              child: const Icon(
+                LucideIcons.checkCircle2,
+                size: 38,
+                color: _LonelinessPalette.completedText,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isSi
+                  ? 'අද ${_selectedSlot.label(isSinhala: true)} දෛනික තනිකම පරීක්ෂාව සම්පූර්ණයි!'
+                  : 'Today’s ${_selectedSlot.label(isSinhala: false)} Check-in is Complete!',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: _LonelinessPalette.completedText,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isSi
+                  ? 'ඔබගේ හැඟීම් බෙදා ගත්තාට ස්තුතියි. අද මෙම වේලාව සඳහා නැවත පිළිතුරු දීම අවශ්‍ය නොවේ.'
+                  : 'Thank you for sharing how you feel. Duplicate submissions for this time slot are prevented.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15.5,
+                color: AppColors.body,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _LonelinessPalette.completedBorder),
+              ),
+              child: Text(
+                isSi
+                    ? 'දෛනික පරීක්ෂා ලකුණු: ${record.totalScore} / 6'
+                    : 'Daily Check-in Score: ${record.totalScore} / 6',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _LonelinessPalette.completedText,
                 ),
               ),
             ),
-          ),
-        ],
-      ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -724,88 +789,110 @@ class _LonelinessAssessmentPageState
     required int index,
     required DailyLonelinessQuestion question,
     required bool isSi,
+    required bool isCompact,
   }) {
     final selected = _dailyAnswers[question.id];
-    return Container(
-      padding: const EdgeInsets.all(20),
+    final optionButtons = DailyLonelinessOption.values.map((opt) {
+      return _QuestionOptionButton(
+        label: opt.label(isSinhala: isSi),
+        selected: selected == opt,
+        onTap: () => setState(() => _dailyAnswers[question.id] = opt),
+      );
+    }).toList();
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: selected != null ? AppColors.primary : const Color(0xFFDCD3F8),
-          width: selected != null ? 1.6 : 1.2,
+          color: selected != null
+              ? AppColors.primary
+              : _LonelinessPalette.cardBorder,
+          width: selected != null ? 1.8 : 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: AppColors.primary.withValues(
+              alpha: selected != null ? 0.09 : 0.04,
+            ),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$index. ${question.text(isSinhala: isSi)}',
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 16),
           Row(
-            children: DailyLonelinessOption.values.map((opt) {
-              final isChosen = selected == opt;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: opt == DailyLonelinessOption.often ? 0 : 10,
-                  ),
-                  child: SizedBox(
-                    height: 56,
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          setState(() => _dailyAnswers[question.id] = opt),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: isChosen
-                            ? AppColors.primary
-                            : const Color(0xFFFAF8FF),
-                        foregroundColor: isChosen
-                            ? Colors.white
-                            : AppColors.navy,
-                        side: BorderSide(
-                          color: isChosen
-                              ? AppColors.primary
-                              : const Color(0xFFDCD3F8),
-                          width: isChosen ? 2 : 1.2,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(
-                        opt.label(isSinhala: isSi),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: selected != null
+                      ? AppColors.primary
+                      : _LonelinessPalette.softLavender,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '$index',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: selected != null ? Colors.white : AppColors.primary,
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  question.text(isSinhala: isSi),
+                  style: TextStyle(
+                    fontSize: isCompact ? 18.5 : 20.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 18),
+          if (isCompact)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                optionButtons[0],
+                const SizedBox(height: 10),
+                optionButtons[1],
+                const SizedBox(height: 10),
+                optionButtons[2],
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: optionButtons[0]),
+                const SizedBox(width: 12),
+                Expanded(child: optionButtons[1]),
+                const SizedBox(width: 12),
+                Expanded(child: optionButtons[2]),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildFormalUcla3Section(bool isSi) {
+  Widget _buildFormalUcla3Section(
+    bool isSi, {
+    required bool isCompact,
+    required bool reduceMotion,
+  }) {
     final latest = _summary?.latestFormalUcla3;
     final freq = _summary?.ucla3FrequencyDays ?? 7;
     final nextDate = _summary?.nextRecommendedUcla3Date;
@@ -815,35 +902,42 @@ class _LonelinessAssessmentPageState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Scale Header & Schedule Info
+        // Dedicated Formal Assessment Introduction Card
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: EdgeInsets.all(isCompact ? 18 : 24),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFDCD3F8)),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: _LonelinessPalette.cardBorder),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Wrap(
-                spacing: 8,
+                spacing: 10,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                      horizontal: 12,
+                      vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.lavenderBg,
-                      borderRadius: BorderRadius.circular(10),
+                      color: _LonelinessPalette.softLavender,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      isSi ? 'UCLA-3 තනිකම ඇගයීම (Hughes et al., 2004)' : 'UCLA-3 Loneliness Assessment (Hughes et al., 2004)',
+                      isSi ? 'UCLA-3 තනිකම ඇගයීම • Hughes et al. (2004)' : 'UCLA-3 Loneliness Assessment • Hughes et al. (2004)',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
                       ),
@@ -851,95 +945,96 @@ class _LonelinessAssessmentPageState
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                      horizontal: 12,
+                      vertical: 6,
                     ),
                     decoration: BoxDecoration(
                       color: isDue
-                          ? const Color(0xFFFEF3C7)
-                          : const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      isDue
-                          ? (isSi
-                                ? 'සෑම දින $freq කට වරක් • දැන් සම්පූර්ණ කළ හැකිය'
-                                : 'Every $freq days • Due now')
-                          : (isSi
-                                ? 'ඊළඟ නිර්දේශිත දිනය: $nextDate'
-                                : 'Next scheduled: $nextDate'),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                          ? _LonelinessPalette.pendingBg
+                          : _LonelinessPalette.completedBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
                         color: isDue
-                            ? const Color(0xFF92400E)
-                            : const Color(0xFF065F46),
+                            ? _LonelinessPalette.pendingBorder
+                            : _LonelinessPalette.completedBorder,
                       ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isDue ? LucideIcons.clock : LucideIcons.checkCircle2,
+                          size: 14,
+                          color: isDue
+                              ? _LonelinessPalette.pendingText
+                              : _LonelinessPalette.completedText,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isDue
+                              ? (isSi
+                                    ? 'සෑම දින $freq කට වරක් • දැන් සම්පූර්ණ කළ හැකිය'
+                                    : 'Every $freq days • Due now')
+                              : (isSi
+                                    ? 'නියමිත දිනය: $nextDate'
+                                    : 'Not due • Next scheduled: $nextDate'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isDue
+                                ? _LonelinessPalette.pendingText
+                                : _LonelinessPalette.completedText,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(
                 isSi
                     ? LonelinessAssessmentService.ucla3LeadInSi
                     : LonelinessAssessmentService.ucla3LeadInEn,
                 style: const TextStyle(
-                  fontSize: 15.5,
+                  fontSize: 16.5,
                   color: AppColors.navy,
                   fontWeight: FontWeight.w600,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isSi
+                    ? 'විද්‍යාත්මක සටහන: මෙය වෛද්‍ය රෝග විනිශ්චයක් නොවන ඇගයීම් දර්ශකයකි. සිංහල පරිවර්තනය සායනිකව තහවුරු කිරීමට පෙර නිල පරිවර්තන/පසු-පරිවර්තන පරීක්ෂණ අවශ්‍ය වේ.'
+                    : 'Scientific Note: This is an assessment indicator, not a medical diagnosis. Original English wording follows Hughes et al. (2004) (Hardly ever = 1, Some of the time = 2, Often = 3; Total 3–9). Sinhala text is a working translation pending formal validation.',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.muted,
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                isSi
-                    ? 'පර්යේෂණ සටහන: සිංහල පරිවර්තනය සායනිකව තහවුරු කිරීමට පෙර නිල පරිවර්තන/පසු-පරිවර්තන (back-translation) සහ වැඩිහිටි අවබෝධ පරීක්ෂණ අවශ්‍ය වේ.'
-                    : 'Research Note: Original English wording follows Hughes et al. (2004) (Hardly ever = 1, Some of the time = 2, Often = 3; Total 3–9). Sinhala text is a working translation pending formal back-translation validation.',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.muted,
-                  height: 1.35,
-                ),
-              ),
               if (latest != null && latest.isCompleted) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFAF8FF),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFDCD3F8)),
-                  ),
-                  child: Text(
-                    isSi
-                        ? 'අවසන් UCLA-3 වාර්තාව (${latest.assessedDate}): ලකුණු ${latest.rawScore}/9 (${latest.normalizedIndicator?.toStringAsFixed(1)}% රේඛීය දර්ශකය)'
-                        : 'Latest UCLA-3 (${latest.assessedDate}): Raw Score ${latest.rawScore}/9 (${latest.normalizedIndicator?.toStringAsFixed(1)}% linear indicator • ${latest.category == 'LONELY' ? 'Elevated (6–9)' : 'Low / Below Threshold (3–5)'})',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 16),
+                _Ucla3SummaryCard(latest: latest, isSi: isSi),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
 
-        // Progress Bar
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: answered / 3.0,
-            minHeight: 8,
-            color: AppColors.primary,
-            backgroundColor: AppColors.lavenderBg,
-          ),
+        // 3-Step Visual Progress Indicator
+        _StepProgressIndicator(
+          answeredCount: answered,
+          q1Done: _ucla3Answers['UCLA3_Q1'] != null,
+          q2Done: _ucla3Answers['UCLA3_Q2'] != null,
+          q3Done: _ucla3Answers['UCLA3_Q3'] != null,
+          isSi: isSi,
+          reduceMotion: reduceMotion,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
 
+        // 3 Formal UCLA-3 Question Cards
         for (
           int i = 0;
           i < LonelinessAssessmentService.ucla3Questions.length;
@@ -949,39 +1044,17 @@ class _LonelinessAssessmentPageState
             index: i + 1,
             question: LonelinessAssessmentService.ucla3Questions[i],
             isSi: isSi,
+            isCompact: isCompact,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
         ],
 
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 58,
-          child: ElevatedButton.icon(
-            onPressed: _isSubmitting
-                ? null
-                : () => _submitFormalUcla3(isSi: isSi),
-            icon: _isSubmitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(LucideIcons.clipboardCheck, size: 22),
-            label: Text(
-              isSi ? 'UCLA-3 ඇගයීම සුරකින්න' : 'Save UCLA-3 Assessment',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ),
+        const SizedBox(height: 4),
+        _buildPrimarySubmitButton(
+          isSubmitting: _isSubmitting,
+          icon: LucideIcons.clipboardCheck,
+          label: isSi ? 'UCLA-3 ඇගයීම සුරකින්න' : 'Save UCLA-3 Assessment',
+          onPressed: () => _submitFormalUcla3(isSi: isSi),
         ),
       ],
     );
@@ -991,6 +1064,7 @@ class _LonelinessAssessmentPageState
     required int index,
     required Ucla3Question question,
     required bool isSi,
+    required bool isCompact,
   }) {
     final selected = _ucla3Answers[question.id];
     final options = <(int, String, String)>[
@@ -999,72 +1073,1019 @@ class _LonelinessAssessmentPageState
       (3, 'Often', 'නිතරම'),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(20),
+    final optionButtons = options.map((entry) {
+      final val = entry.$1;
+      final label = isSi ? entry.$3 : entry.$2;
+      return _QuestionOptionButton(
+        label: '$label ($val)',
+        selected: selected == val,
+        onTap: () => setState(() => _ucla3Answers[question.id] = val),
+      );
+    }).toList();
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: selected != null ? AppColors.primary : const Color(0xFFDCD3F8),
-          width: selected != null ? 1.6 : 1.2,
+          color: selected != null
+              ? AppColors.primary
+              : _LonelinessPalette.cardBorder,
+          width: selected != null ? 1.8 : 1.2,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(
+              alpha: selected != null ? 0.09 : 0.04,
+            ),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '$index. ${question.text(isSinhala: isSi)}',
-            style: const TextStyle(
-              fontSize: 19,
+            style: TextStyle(
+              fontSize: isCompact ? 18.5 : 20.5,
               fontWeight: FontWeight.w800,
               color: AppColors.navy,
-              height: 1.35,
+              height: 1.4,
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: options.map((entry) {
-              final val = entry.$1;
-              final label = isSi ? entry.$3 : entry.$2;
-              final isChosen = selected == val;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: val == 3 ? 0 : 10),
-                  child: SizedBox(
-                    height: 58,
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          setState(() => _ucla3Answers[question.id] = val),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: isChosen
-                            ? AppColors.primary
-                            : const Color(0xFFFAF8FF),
-                        foregroundColor: isChosen
-                            ? Colors.white
-                            : AppColors.navy,
-                        side: BorderSide(
-                          color: isChosen
-                              ? AppColors.primary
-                              : const Color(0xFFDCD3F8),
-                          width: isChosen ? 2 : 1.2,
+          const SizedBox(height: 18),
+          if (isCompact)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                optionButtons[0],
+                const SizedBox(height: 10),
+                optionButtons[1],
+                const SizedBox(height: 10),
+                optionButtons[2],
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: optionButtons[0]),
+                const SizedBox(width: 12),
+                Expanded(child: optionButtons[1]),
+                const SizedBox(width: 12),
+                Expanded(child: optionButtons[2]),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrimarySubmitButton({
+    required bool isSubmitting,
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: SizedBox(
+        height: 60,
+        child: ElevatedButton.icon(
+          onPressed: isSubmitting ? null : onPressed,
+          icon: isSubmitting
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
+                )
+              : Icon(icon, size: 22),
+          label: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.2,
+            ),
+          ),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.55),
+            disabledForegroundColor: Colors.white,
+            elevation: 2,
+            shadowColor: AppColors.primary.withValues(alpha: 0.30),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WelcomeHeroBanner extends StatelessWidget {
+  final bool isSi;
+  final bool isCompact;
+  final bool reduceMotion;
+  final VoidCallback onBack;
+
+  const _WelcomeHeroBanner({
+    required this.isSi,
+    required this.isCompact,
+    required this.reduceMotion,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _LonelinessPalette.sageTint,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _LonelinessPalette.sageBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    LucideIcons.heartHandshake,
+                    size: 14,
+                    color: _LonelinessPalette.sageDeep,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isSi
+                        ? 'CAREVORA • මානසික සුවතාව'
+                        : 'CAREVORA • EMOTIONAL WELLNESS',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: _LonelinessPalette.sageDeep,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: isSi ? 'ආපසු යන්න' : 'Go back',
+              child: OutlinedButton.icon(
+                onPressed: onBack,
+                icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                label: Text(
+                  isSi ? 'ආපසු' : 'Back',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navy,
+                  backgroundColor: Colors.white.withValues(alpha: 0.92),
+                  side: const BorderSide(color: _LonelinessPalette.cardBorder),
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          isSi
+              ? 'ඔබේ සිතේ සුවතාව අපට වැදගත්'
+              : 'Your Emotional Wellbeing Matters',
+          style: TextStyle(
+            fontSize: isCompact ? 26 : 31,
+            fontWeight: FontWeight.w800,
+            color: AppColors.navy,
+            height: 1.18,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          isSi
+              ? 'ඔබ වෙනුවෙන් සන්සුන් මොහොතක් වෙන් කරගන්න. අද ඔබට දැනෙන සම්බන්ධතාව සහ සහයෝගය සරලව සටහන් කරන්න.'
+              : 'Take a gentle moment for yourself. Let’s understand how connected and supported you feel today.',
+          style: const TextStyle(
+            fontSize: 15.5,
+            color: AppColors.body,
+            height: 1.48,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              LucideIcons.sparkles,
+              size: 16,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                isSi
+                    ? 'ඔබේ සෑම හැඟීමක්ම වටිනවා. ඔබ කිසිදා තනි නැහැ.'
+                    : 'Every feeling matters. You are never alone.',
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final heroPhoto = Image.asset(
+      'assets/images/loneliness_hero_garden.jpg',
+      fit: BoxFit.cover,
+      alignment: const Alignment(0.25, -0.15),
+      errorBuilder: (_, _, _) => Image.asset(
+        'assets/images/social_audit_hero.jpg',
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) =>
+            const ColoredBox(color: _LonelinessPalette.softLavender),
+      ),
+    );
+
+    final banner = Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [_LonelinessPalette.cream, _LonelinessPalette.softLavender],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _LonelinessPalette.cardBorder, width: 1.3),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: isCompact
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                    child: textBlock,
+                  ),
+                  SizedBox(height: 200, child: heroPhoto),
+                ],
+              )
+            : ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 256),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          left: constraints.maxWidth * 0.40,
+                          child: heroPhoto,
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          left: constraints.maxWidth * 0.40,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: [
+                                  _LonelinessPalette.cream,
+                                  _LonelinessPalette.cream.withValues(
+                                    alpha: 0.82,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0.0, 0.22, 0.52],
+                              ),
+                            ),
+                          ),
                         ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 30,
+                            vertical: 26,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * 0.52,
+                            ),
+                            child: textBlock,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+      ),
+    );
+
+    if (reduceMotion) return banner;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - value) * 12),
+            child: child,
+          ),
+        );
+      },
+      child: banner,
+    );
+  }
+}
+
+class _AssessmentModeCard extends StatefulWidget {
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String description;
+  final List<String> badges;
+  final VoidCallback onTap;
+
+  const _AssessmentModeCard({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.badges,
+    required this.onTap,
+  });
+
+  @override
+  State<_AssessmentModeCard> createState() => _AssessmentModeCardState();
+}
+
+class _AssessmentModeCardState extends State<_AssessmentModeCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: widget.title,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: selected
+                      ? AppColors.primary
+                      : (_hovered
+                            ? AppColors.primary.withValues(alpha: 0.5)
+                            : _LonelinessPalette.cardBorder),
+                  width: selected ? 2 : 1.3,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(
+                      alpha: selected ? 0.22 : (_hovered ? 0.08 : 0.04),
+                    ),
+                    blurRadius: selected ? 20 : 12,
+                    offset: Offset(0, selected ? 7 : 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? Colors.white.withValues(alpha: 0.18)
+                          : _LonelinessPalette.softLavender,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      size: 24,
+                      color: selected ? Colors.white : AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.title,
+                                style: TextStyle(
+                                  fontSize: 17.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.navy,
+                                ),
+                              ),
+                            ),
+                            if (selected)
+                              const Icon(
+                                LucideIcons.checkCircle2,
+                                size: 20,
+                                color: Colors.white,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          widget.description,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: selected
+                                ? Colors.white.withValues(alpha: 0.92)
+                                : AppColors.body,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: widget.badges.map((b) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? Colors.white.withValues(alpha: 0.18)
+                                    : _LonelinessPalette.cream,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: selected
+                                      ? Colors.white.withValues(alpha: 0.28)
+                                      : _LonelinessPalette.cardBorder,
+                                ),
+                              ),
+                              child: Text(
+                                b,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.navy,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeSlotCard extends StatefulWidget {
+  final LonelinessTimeSlot slot;
+  final String imageAsset;
+  final String title;
+  final String subtitle;
+  final bool isSelected;
+  final bool isCompleted;
+  final bool isSi;
+  final VoidCallback onTap;
+
+  const _TimeSlotCard({
+    required this.slot,
+    required this.imageAsset,
+    required this.title,
+    required this.subtitle,
+    required this.isSelected,
+    required this.isCompleted,
+    required this.isSi,
+    required this.onTap,
+  });
+
+  @override
+  State<_TimeSlotCard> createState() => _TimeSlotCardState();
+}
+
+class _TimeSlotCardState extends State<_TimeSlotCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: widget.isSelected,
+      label: '${widget.title} ${widget.subtitle}',
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              decoration: BoxDecoration(
+                color: widget.isSelected
+                    ? _LonelinessPalette.softLavender
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: widget.isSelected
+                      ? AppColors.primary
+                      : (_hovered
+                            ? AppColors.primary.withValues(alpha: 0.45)
+                            : _LonelinessPalette.cardBorder),
+                  width: widget.isSelected ? 2.2 : 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(
+                      alpha: widget.isSelected
+                          ? 0.14
+                          : (_hovered ? 0.08 : 0.04),
+                    ),
+                    blurRadius: widget.isSelected ? 18 : 10,
+                    offset: Offset(0, widget.isSelected ? 6 : 3),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 112,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          AnimatedScale(
+                            scale: _hovered ? 1.04 : 1.0,
+                            duration: const Duration(milliseconds: 240),
+                            child: Image.asset(
+                              widget.imageAsset,
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(0.0, -0.2),
+                              errorBuilder: (_, _, _) => Container(
+                                color: _LonelinessPalette.sageTint,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  widget.slot.emoji,
+                                  style: const TextStyle(fontSize: 34),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 10,
+                            right: 10,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: widget.isCompleted
+                                    ? _LonelinessPalette.completedBg
+                                    : Colors.white.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: widget.isCompleted
+                                      ? _LonelinessPalette.completedBorder
+                                      : _LonelinessPalette.cardBorder,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    widget.isCompleted
+                                        ? LucideIcons.checkCircle2
+                                        : LucideIcons.clock,
+                                    size: 13,
+                                    color: widget.isCompleted
+                                        ? _LonelinessPalette.completedText
+                                        : AppColors.muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    widget.isCompleted
+                                        ? (widget.isSi
+                                              ? 'සම්පූර්ණයි'
+                                              : 'Completed')
+                                        : (widget.isSi ? 'සූදානම්' : 'Pending'),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: widget.isCompleted
+                                          ? _LonelinessPalette.completedText
+                                          : AppColors.navy,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        '$label ($val)',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                      child: Row(
+                        children: [
+                          Text(
+                            widget.slot.emoji,
+                            style: const TextStyle(fontSize: 22),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  style: const TextStyle(
+                                    fontSize: 17.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  widget.subtitle,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (widget.isSelected)
+                            const Icon(
+                              LucideIcons.checkCircle2,
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuestionOptionButton extends StatefulWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _QuestionOptionButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_QuestionOptionButton> createState() => _QuestionOptionButtonState();
+}
+
+class _QuestionOptionButtonState extends State<_QuestionOptionButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: widget.label,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              constraints: const BoxConstraints(minHeight: 60),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.primary
+                    : (_hovered
+                          ? _LonelinessPalette.softLavender
+                          : _LonelinessPalette.cream),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected
+                      ? AppColors.primary
+                      : (_hovered
+                            ? AppColors.primary.withValues(alpha: 0.5)
+                            : _LonelinessPalette.cardBorder),
+                  width: selected ? 2.2 : 1.3,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    selected ? LucideIcons.checkCircle2 : LucideIcons.circle,
+                    size: 19,
+                    color: selected ? Colors.white : AppColors.muted,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      widget.label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: selected ? Colors.white : AppColors.navy,
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepProgressIndicator extends StatelessWidget {
+  final int answeredCount;
+  final bool q1Done;
+  final bool q2Done;
+  final bool q3Done;
+  final bool isSi;
+  final bool reduceMotion;
+
+  const _StepProgressIndicator({
+    required this.answeredCount,
+    required this.q1Done,
+    required this.q2Done,
+    required this.q3Done,
+    required this.isSi,
+    required this.reduceMotion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      (isSi ? 'ප්‍රශ්නය 1 / 3' : 'Question 1 of 3', q1Done),
+      (isSi ? 'ප්‍රශ්නය 2 / 3' : 'Question 2 of 3', q2Done),
+      (isSi ? 'ප්‍රශ්නය 3 / 3' : 'Question 3 of 3', q3Done),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _LonelinessPalette.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (int i = 0; i < steps.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: Duration(milliseconds: reduceMotion ? 0 : 220),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: steps[i].$2
+                          ? _LonelinessPalette.completedBg
+                          : _LonelinessPalette.cream,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: steps[i].$2
+                            ? _LonelinessPalette.completedBorder
+                            : _LonelinessPalette.cardBorder,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          steps[i].$2
+                              ? LucideIcons.checkCircle2
+                              : LucideIcons.circleDot,
+                          size: 15,
+                          color: steps[i].$2
+                              ? _LonelinessPalette.completedText
+                              : AppColors.muted,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            steps[i].$1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: steps[i].$2
+                                  ? _LonelinessPalette.completedText
+                                  : AppColors.navy,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: answeredCount / 3.0),
+            duration: Duration(milliseconds: reduceMotion ? 0 : 260),
+            builder: (context, value, _) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: value,
+                  minHeight: 8,
+                  color: AppColors.primary,
+                  backgroundColor: _LonelinessPalette.softLavender,
                 ),
               );
-            }).toList(),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Ucla3SummaryCard extends StatelessWidget {
+  final FormalUcla3Record latest;
+  final bool isSi;
+
+  const _Ucla3SummaryCard({required this.latest, required this.isSi});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool elevated = latest.category == 'LONELY';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _LonelinessPalette.cream,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _LonelinessPalette.cardBorder),
+      ),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isSi
+                    ? 'පෙර UCLA-3 ඇගයීම් වාර්තාව (${latest.assessedDate})'
+                    : 'Previous UCLA-3 Assessment (${latest.assessedDate})',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isSi
+                    ? 'මූලික ලකුණු: ${latest.rawScore} / 9  •  රේඛීය දර්ශකය: ${latest.normalizedIndicator?.toStringAsFixed(1)}%'
+                    : 'Raw Score: ${latest.rawScore} / 9  •  Linear Indicator: ${latest.normalizedIndicator?.toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: elevated
+                  ? const Color(0xFFFEF2F2)
+                  : _LonelinessPalette.completedBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: elevated
+                    ? const Color(0xFFFECACA)
+                    : _LonelinessPalette.completedBorder,
+              ),
+            ),
+            child: Text(
+              elevated
+                  ? (isSi
+                        ? 'ඉහළ තනිකම් මට්ටම (6–9)'
+                        : 'Elevated / Lonely (6–9)')
+                  : (isSi ? 'අවම මට්ටම (3–5)' : 'Low / Below Threshold (3–5)'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: elevated
+                    ? const Color(0xFF991B1B)
+                    : _LonelinessPalette.completedText,
+              ),
+            ),
           ),
         ],
       ),
