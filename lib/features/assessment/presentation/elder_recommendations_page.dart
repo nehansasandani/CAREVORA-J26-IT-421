@@ -210,6 +210,71 @@ class _ElderRecommendationsPageState
     }
   }
 
+  /// Resolves the best local photography asset for a recommendation card.
+  /// Preserves the primary category mapping and maps generic `support` cards to
+  /// matching existing CAREVORA photography based on the activity route so
+  /// cards stay visually cohesive without external URLs or broken paths.
+  String? _resolveCardImageAsset(CaregiverReasonRecommendation rec) {
+    final direct = _imageAssetForKey(rec.iconKey);
+    if (direct != null) return direct;
+    if (rec.iconKey == 'support') {
+      switch (rec.elderActionRoute) {
+        case '/dashboard/elder-music':
+          return 'assets/images/recommendations/music.jpg';
+        case '/dashboard/elder-reading':
+          return 'assets/images/recommendations/peace.jpg';
+        case '/dashboard/elder-creative':
+          return 'assets/images/recommendations/garden.jpg';
+        default:
+          return 'assets/images/settings/care_support.jpg';
+      }
+    }
+    return null;
+  }
+
+  Alignment _imageAlignmentForAsset(String key, String? asset) {
+    if (asset == 'assets/images/settings/care_support.jpg') {
+      return const Alignment(0.0, -0.2);
+    }
+    if (asset == 'assets/images/recommendations/music.jpg') {
+      return const Alignment(0.65, -0.15);
+    }
+    if (asset == 'assets/images/recommendations/peace.jpg') {
+      return const Alignment(0.15, -0.2);
+    }
+    return _imageAlignmentForKey(key);
+  }
+
+  /// Presentation-only helper that keeps elder-facing instructions warm, clear,
+  /// and free of technical/AI/system-notification phrasing while preserving all
+  /// underlying recommendation data untouched.
+  String _friendlyElderInstruction(
+    CaregiverReasonRecommendation rec,
+    bool isSinhala,
+  ) {
+    final raw = (isSinhala ? rec.elderActionSi : rec.elderActionEn).trim();
+    final lower = raw.toLowerCase();
+    const technicalSignals = <String>[
+      'ai-generated',
+      'machine learning',
+      'prediction model',
+      'algorithm',
+      'risk classification',
+      'model confidence',
+      'notification',
+      'dr.',
+      'සෘජුව යොමු',
+      'කාමර අංක',
+    ];
+    final hasTechnicalTerms = technicalSignals.any(lower.contains);
+    if (hasTechnicalTerms) {
+      return isSinhala
+          ? 'ඔබට පහසු වේලාවක ඔබේ භාරකරු සමඟ සුහදව කතාබහ කර අවශ්‍ය සහය ලබා ගන්න.'
+          : 'Take a calm moment to talk warmly with your caregiver whenever you feel ready.';
+    }
+    return raw;
+  }
+
   Alignment _imageAlignmentForKey(String key) {
     switch (key) {
       case 'music':
@@ -1224,14 +1289,14 @@ class _ElderRecommendationsPageState
     );
     final bool hasRoute =
         rec.elderActionRoute != null && rec.elderActionRoute!.isNotEmpty;
-    final String? imageAsset = _imageAssetForKey(rec.iconKey);
-    final Alignment imageAlignment = _imageAlignmentForKey(rec.iconKey);
+    final String? imageAsset = _resolveCardImageAsset(rec);
+    final Alignment imageAlignment = _imageAlignmentForAsset(
+      rec.iconKey,
+      imageAsset,
+    );
     final IconData categoryIcon = _iconForKey(rec.iconKey);
-    final String categoryLabel = isSinhala ? rec.categorySi : rec.categoryEn;
     final String titleText = isSinhala ? rec.elderTitleSi : rec.elderTitleEn;
-    final String descriptionText = isSinhala
-        ? rec.elderActionSi
-        : rec.elderActionEn;
+    final String descriptionText = _friendlyElderInstruction(rec, isSinhala);
 
     final _ActivityVisualStatus visualStatus = isDone
         ? _ActivityVisualStatus.completed
@@ -1239,7 +1304,7 @@ class _ElderRecommendationsPageState
               ? _ActivityVisualStatus.inProgress
               : _ActivityVisualStatus.pending);
 
-    Widget buildStatusBadge() {
+    Widget buildStatusBadge({bool frosted = false}) {
       final IconData icon;
       final String label;
       final Color fg;
@@ -1251,27 +1316,33 @@ class _ElderRecommendationsPageState
           icon = LucideIcons.circleCheck;
           label = isSinhala ? 'සම්පූර්ණයි' : 'Completed';
           fg = _WellnessPalette.statusCompleted;
-          bg = _WellnessPalette.statusCompletedBg;
+          bg = frosted
+              ? _WellnessPalette.white.withValues(alpha: 0.94)
+              : _WellnessPalette.statusCompletedBg;
           border = _WellnessPalette.statusCompletedBorder;
         case _ActivityVisualStatus.inProgress:
           icon = LucideIcons.play;
           label = isSinhala ? 'සිදු කරමින් පවතී' : 'In Progress';
           fg = _WellnessPalette.statusInProgress;
-          bg = _WellnessPalette.statusInProgressBg;
+          bg = frosted
+              ? _WellnessPalette.white.withValues(alpha: 0.94)
+              : _WellnessPalette.statusInProgressBg;
           border = _WellnessPalette.statusInProgressBorder;
         case _ActivityVisualStatus.pending:
           icon = LucideIcons.circleDashed;
           label = isSinhala ? 'ආරම්භ කර නැත' : 'Not Started';
           fg = _WellnessPalette.statusPending;
-          bg = _WellnessPalette.statusPendingBg;
+          bg = frosted
+              ? _WellnessPalette.white.withValues(alpha: 0.94)
+              : _WellnessPalette.statusPendingBg;
           border = _WellnessPalette.statusPendingBorder;
       }
 
       return AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
+        duration: const Duration(milliseconds: 220),
         child: Container(
           key: ValueKey<String>(label),
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(999),
@@ -1280,14 +1351,17 @@ class _ElderRecommendationsPageState
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: fg),
+              Icon(icon, size: 14, color: fg),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: fg,
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -1296,113 +1370,160 @@ class _ElderRecommendationsPageState
       );
     }
 
-    Widget buildTimestampsBanner() {
-      if (startedAt == null && completedAt == null) {
-        return const SizedBox.shrink();
-      }
-      final String? durationText = (startedAt != null && completedAt != null)
-          ? ElderReasonRecommendationService.formatActivityDuration(
-              startedAt,
-              completedAt,
-              isSinhala,
-            )
-          : null;
-
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(
-          color: isDone
-              ? _WellnessPalette.statusCompletedBg
-              : _WellnessPalette.statusInProgressBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isDone
-                ? _WellnessPalette.statusCompletedBorder
-                : _WellnessPalette.statusInProgressBorder,
+    /// Compact, elder-friendly time guidance (when active) or concise inline
+    /// activity timestamp (when started/completed) — zero duplicate boxes.
+    Widget buildCompactMetaRow() {
+      if (isDone) {
+        final String? durationText = (startedAt != null && completedAt != null)
+            ? ElderReasonRecommendationService.formatActivityDuration(
+                startedAt,
+                completedAt,
+                isSinhala,
+              )
+            : null;
+        if (completedAt == null && durationText == null) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (completedAt != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      LucideIcons.circleCheck,
+                      size: 14,
+                      color: _WellnessPalette.statusCompleted,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        isSinhala
+                            ? 'අවසන් කළ වේලාව: ${ElderReasonRecommendationService.formatActivityTime(completedAt, true)}'
+                            : 'Completed: ${ElderReasonRecommendationService.formatActivityTime(completedAt, false)}',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: _WellnessPalette.statusCompleted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              if (durationText != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      LucideIcons.timer,
+                      size: 14,
+                      color: _WellnessPalette.mutedText,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        isSinhala
+                            ? 'කාලය: $durationText'
+                            : 'Duration: $durationText',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: _WellnessPalette.mutedText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
           ),
-        ),
+        );
+      }
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
         child: Wrap(
-          spacing: 16,
+          spacing: 10,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (startedAt != null)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: 5.5,
+              ),
+              decoration: BoxDecoration(
+                color: _WellnessPalette.warmCream,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: _WellnessPalette.cardBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    LucideIcons.clock,
+                    size: 14,
+                    color: _WellnessPalette.mutedPurple,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      gentleDeadline,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _WellnessPalette.deepNavy,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (isInProgress && startedAt != null)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
                     LucideIcons.play,
-                    size: 15,
+                    size: 14,
                     color: _WellnessPalette.statusInProgress,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    isSinhala
-                        ? 'ආරම්භ කළ වේලාව: ${ElderReasonRecommendationService.formatActivityTime(startedAt, true)}'
-                        : 'Started: ${ElderReasonRecommendationService.formatActivityTime(startedAt, false)}',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: _WellnessPalette.deepNavy,
-                    ),
-                  ),
-                ],
-              ),
-            if (completedAt != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.circleCheck,
-                    size: 15,
-                    color: _WellnessPalette.statusCompleted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    isSinhala
-                        ? 'අවසන් කළ වේලාව: ${ElderReasonRecommendationService.formatActivityTime(completedAt, true)}'
-                        : 'Completed: ${ElderReasonRecommendationService.formatActivityTime(completedAt, false)}',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: _WellnessPalette.statusCompleted,
-                    ),
-                  ),
-                ],
-              ),
-            if (durationText != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.timer,
-                    size: 15,
-                    color: _WellnessPalette.bodyText,
-                  ),
                   const SizedBox(width: 5),
-                  Text(
-                    isSinhala
-                        ? 'කාලය: $durationText'
-                        : 'Duration: $durationText',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: _WellnessPalette.bodyText,
+                  Flexible(
+                    child: Text(
+                      isSinhala
+                          ? 'ආරම්භ කළ වේලාව: ${ElderReasonRecommendationService.formatActivityTime(startedAt, true)}'
+                          : 'Started: ${ElderReasonRecommendationService.formatActivityTime(startedAt, false)}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _WellnessPalette.statusInProgress,
+                      ),
                     ),
                   ),
                 ],
+              )
+            else if (statusCue.isNotEmpty)
+              Text(
+                statusCue,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: _WellnessPalette.mutedText,
+                ),
               ),
           ],
         ),
       );
     }
 
-    Widget buildActionButtons({required bool fullWidth}) {
-      Widget primaryButton;
+    Widget buildPrimaryButton({required bool fullWidth}) {
       if (!isDone && !isInProgress) {
-        primaryButton = _TactilePressButton(
+        return _TactilePressButton(
           key: const ValueKey<String>('btn_start'),
           fullWidth: fullWidth,
           onPressed: onStart,
@@ -1411,8 +1532,9 @@ class _ElderRecommendationsPageState
           icon: LucideIcons.play,
           label: isSinhala ? 'ආරම්භ කරන්න' : 'Start Activity',
         );
-      } else if (isInProgress) {
-        primaryButton = _TactilePressButton(
+      }
+      if (isInProgress) {
+        return _TactilePressButton(
           key: const ValueKey<String>('btn_finish'),
           fullWidth: fullWidth,
           onPressed: onFinish,
@@ -1421,38 +1543,41 @@ class _ElderRecommendationsPageState
           icon: LucideIcons.check,
           label: isSinhala ? 'අවසන් කළා ✓' : 'Finish Activity',
         );
-      } else {
-        primaryButton = _TactilePressButton(
-          key: const ValueKey<String>('btn_done'),
-          fullWidth: fullWidth,
-          onPressed: onToggleDone,
-          backgroundColor: _WellnessPalette.statusCompleted,
-          foregroundColor: _WellnessPalette.white,
-          icon: LucideIcons.circleCheck,
-          label: isSinhala ? 'සම්පූර්ණයි ✓' : 'Completed ✓',
-        );
       }
+      return _TactilePressButton(
+        key: const ValueKey<String>('btn_done'),
+        fullWidth: fullWidth,
+        onPressed: onToggleDone,
+        backgroundColor: _WellnessPalette.statusCompleted,
+        foregroundColor: _WellnessPalette.white,
+        icon: LucideIcons.circleCheck,
+        label: isSinhala ? 'සම්පූර්ණයි ✓' : 'Completed ✓',
+      );
+    }
 
-      final Widget? secondaryButton = hasRoute
-          ? _TactilePressButton(
-              fullWidth: fullWidth,
-              isOutlined: true,
-              onPressed: () {
-                if (!isInProgress && !isDone) {
-                  onStart();
-                }
-                context.go(rec.elderActionRoute!);
-              },
-              backgroundColor: _WellnessPalette.white,
-              foregroundColor: _WellnessPalette.deepNavy,
-              borderColor: _WellnessPalette.cardBorder,
-              icon: LucideIcons.arrowRight,
-              label: isSinhala
-                  ? (rec.elderActionLabelSi ?? 'පිවිසෙන්න')
-                  : (rec.elderActionLabelEn ?? 'Open Now'),
-            )
-          : null;
+    Widget? buildSecondaryButton({required bool fullWidth}) {
+      if (!hasRoute) return null;
+      return _TactilePressButton(
+        fullWidth: fullWidth,
+        isOutlined: true,
+        onPressed: () {
+          if (!isInProgress && !isDone) {
+            onStart();
+          }
+          context.go(rec.elderActionRoute!);
+        },
+        backgroundColor: _WellnessPalette.white,
+        foregroundColor: _WellnessPalette.deepNavy,
+        borderColor: _WellnessPalette.cardBorder,
+        icon: LucideIcons.arrowRight,
+        label: isSinhala
+            ? (rec.elderActionLabelSi ?? 'පිවිසෙන්න')
+            : (rec.elderActionLabelEn ?? 'Open Now'),
+      );
+    }
 
+    Widget buildActionStack({required bool fullWidth}) {
+      final secondary = buildSecondaryButton(fullWidth: fullWidth);
       return Column(
         crossAxisAlignment: fullWidth
             ? CrossAxisAlignment.stretch
@@ -1460,123 +1585,42 @@ class _ElderRecommendationsPageState
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            child: primaryButton,
+            duration: const Duration(milliseconds: 220),
+            child: buildPrimaryButton(fullWidth: fullWidth),
           ),
-          if (secondaryButton != null) ...[
-            const SizedBox(height: 10),
-            secondaryButton,
-          ],
+          if (secondary != null) ...[const SizedBox(height: 8), secondary],
         ],
       );
     }
 
-    Widget buildTimeGuidanceRow() {
-      return Wrap(
-        spacing: 10,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDone
-                  ? _WellnessPalette.statusCompletedBg
-                  : _WellnessPalette.warmCream,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: isDone
-                    ? _WellnessPalette.statusCompletedBorder
-                    : _WellnessPalette.cardBorder,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isDone ? LucideIcons.circleCheck : LucideIcons.clock,
-                  size: 15,
-                  color: isDone
-                      ? _WellnessPalette.statusCompleted
-                      : _WellnessPalette.mutedPurple,
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  isDone
-                      ? (isSinhala ? 'සම්පූර්ණයි ✓' : 'Completed for today')
-                      : gentleDeadline,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: isDone
-                        ? _WellnessPalette.statusCompleted
-                        : _WellnessPalette.deepNavy,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (!isDone && statusCue.isNotEmpty)
-            Text(
-              statusCue,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: _WellnessPalette.mutedText,
-              ),
-            ),
-        ],
-      );
-    }
-
-    Widget buildCenterDetails() {
+    Widget buildCenterDetails({required bool isCompact}) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Category label & gentle time guidance
-          Row(
-            children: [
-              Icon(categoryIcon, size: 15, color: _WellnessPalette.mutedPurple),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  categoryLabel,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _WellnessPalette.mutedPurple,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           Text(
             titleText,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: isCompact ? 18.5 : 20,
               fontWeight: FontWeight.w800,
               color: _WellnessPalette.deepNavy,
               height: 1.28,
-              letterSpacing: -0.2,
-              decoration: isDone ? TextDecoration.lineThrough : null,
-              decorationColor: _WellnessPalette.statusCompleted,
+              letterSpacing: -0.25,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             descriptionText,
-            style: const TextStyle(
-              fontSize: 15.5,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: isCompact ? 15 : 15.5,
               fontWeight: FontWeight.w500,
               color: _WellnessPalette.bodyText,
-              height: 1.55,
+              height: 1.48,
             ),
           ),
-          const SizedBox(height: 12),
-          buildTimeGuidanceRow(),
-          buildTimestampsBanner(),
+          buildCompactMetaRow(),
         ],
       );
     }
@@ -1591,31 +1635,32 @@ class _ElderRecommendationsPageState
             builder: (context, cardConstraints) {
               final bool isDesktopCard = cardConstraints.maxWidth >= 760;
               final bool isTabletCard =
-                  cardConstraints.maxWidth >= 560 && !isDesktopCard;
+                  cardConstraints.maxWidth >= 540 && !isDesktopCard;
 
               if (isDesktopCard) {
                 return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     _ActivityMediaThumbnail(
                       imageAsset: imageAsset,
                       alignment: imageAlignment,
                       fallbackIcon: categoryIcon,
                       isHovered: isHovered,
-                      width: 176,
-                      height: 154,
+                      width: 164,
+                      height: 128,
                     ),
                     const SizedBox(width: 22),
-                    Expanded(child: buildCenterDetails()),
+                    Expanded(child: buildCenterDetails(isCompact: false)),
                     const SizedBox(width: 22),
                     SizedBox(
-                      width: 224,
+                      width: 214,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           buildStatusBadge(),
-                          const SizedBox(height: 16),
-                          buildActionButtons(fullWidth: true),
+                          const SizedBox(height: 12),
+                          buildActionStack(fullWidth: true),
                         ],
                       ),
                     ),
@@ -1624,6 +1669,7 @@ class _ElderRecommendationsPageState
               }
 
               if (isTabletCard) {
+                final secondary = buildSecondaryButton(fullWidth: false);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1635,8 +1681,8 @@ class _ElderRecommendationsPageState
                           alignment: imageAlignment,
                           fallbackIcon: categoryIcon,
                           isHovered: isHovered,
-                          width: 148,
-                          height: 132,
+                          width: 140,
+                          height: 118,
                         ),
                         const SizedBox(width: 18),
                         Expanded(
@@ -1644,73 +1690,30 @@ class _ElderRecommendationsPageState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               buildStatusBadge(),
-                              const SizedBox(height: 10),
-                              buildCenterDetails(),
+                              const SizedBox(height: 8),
+                              buildCenterDetails(isCompact: false),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
-                    const Divider(
-                      height: 1,
-                      color: _WellnessPalette.cardBorder,
-                    ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Wrap(
-                      spacing: 12,
+                      spacing: 10,
                       runSpacing: 10,
                       children: [
-                        if (!isDone && !isInProgress)
-                          _TactilePressButton(
-                            onPressed: onStart,
-                            backgroundColor: _WellnessPalette.mutedPurple,
-                            foregroundColor: _WellnessPalette.white,
-                            icon: LucideIcons.play,
-                            label: isSinhala ? 'ආරම්භ කරන්න' : 'Start Activity',
-                          )
-                        else if (isInProgress)
-                          _TactilePressButton(
-                            onPressed: onFinish,
-                            backgroundColor: _WellnessPalette.statusInProgress,
-                            foregroundColor: _WellnessPalette.white,
-                            icon: LucideIcons.check,
-                            label: isSinhala
-                                ? 'අවසන් කළා ✓'
-                                : 'Finish Activity',
-                          )
-                        else
-                          _TactilePressButton(
-                            onPressed: onToggleDone,
-                            backgroundColor: _WellnessPalette.statusCompleted,
-                            foregroundColor: _WellnessPalette.white,
-                            icon: LucideIcons.circleCheck,
-                            label: isSinhala ? 'සම්පූර්ණයි ✓' : 'Completed ✓',
-                          ),
-                        if (hasRoute)
-                          _TactilePressButton(
-                            isOutlined: true,
-                            onPressed: () {
-                              if (!isInProgress && !isDone) {
-                                onStart();
-                              }
-                              context.go(rec.elderActionRoute!);
-                            },
-                            backgroundColor: _WellnessPalette.white,
-                            foregroundColor: _WellnessPalette.deepNavy,
-                            borderColor: _WellnessPalette.cardBorder,
-                            icon: LucideIcons.arrowRight,
-                            label: isSinhala
-                                ? (rec.elderActionLabelSi ?? 'පිවිසෙන්න')
-                                : (rec.elderActionLabelEn ?? 'Open Now'),
-                          ),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          child: buildPrimaryButton(fullWidth: false),
+                        ),
+                        ?secondary,
                       ],
                     ),
                   ],
                 );
               }
 
-              // Mobile single-column layout — generous touch targets, zero overflow
+              // Mobile single-column layout — clean, scannable, safe at 375px
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1722,15 +1725,19 @@ class _ElderRecommendationsPageState
                         fallbackIcon: categoryIcon,
                         isHovered: isHovered,
                         width: double.infinity,
-                        height: 176,
+                        height: 156,
                       ),
-                      Positioned(top: 12, right: 12, child: buildStatusBadge()),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: buildStatusBadge(frosted: true),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  buildCenterDetails(isCompact: true),
                   const SizedBox(height: 16),
-                  buildCenterDetails(),
-                  const SizedBox(height: 18),
-                  buildActionButtons(fullWidth: true),
+                  buildActionStack(fullWidth: true),
                 ],
               );
             },
@@ -2144,31 +2151,44 @@ class _ActivityMediaThumbnail extends StatelessWidget {
         ),
         alignment: Alignment.center,
         child: Container(
-          width: 58,
-          height: 58,
+          width: 72,
+          height: 72,
           decoration: BoxDecoration(
-            color: _WellnessPalette.white.withValues(alpha: 0.9),
             shape: BoxShape.circle,
+            color: _WellnessPalette.white.withValues(alpha: 0.45),
           ),
-          child: Icon(
-            fallbackIcon,
-            size: 28,
-            color: _WellnessPalette.mutedPurple,
+          alignment: Alignment.center,
+          child: Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: _WellnessPalette.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: _WellnessPalette.mutedPurple.withValues(alpha: 0.14),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Icon(
+              fallbackIcon,
+              size: 26,
+              color: _WellnessPalette.mutedPurple,
+            ),
           ),
         ),
       );
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: SizedBox(
         width: width,
         height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (imageAsset != null)
-              AnimatedScale(
+        child: imageAsset != null
+            ? AnimatedScale(
                 scale: (!disableAnim && isHovered) ? 1.04 : 1.0,
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
@@ -2181,52 +2201,7 @@ class _ActivityMediaThumbnail extends StatelessWidget {
                   errorBuilder: (_, _, _) => fallbackSurface(),
                 ),
               )
-            else
-              fallbackSurface(),
-            // Subtle bottom gradient for category icon legibility
-            if (imageAsset != null)
-              IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.55, 1.0],
-                      colors: [
-                        Colors.transparent,
-                        _WellnessPalette.deepNavy.withValues(alpha: 0.28),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            // Crisp category icon badge
-            Positioned(
-              left: 10,
-              bottom: 10,
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: _WellnessPalette.white.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.10),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  fallbackIcon,
-                  size: 18,
-                  color: _WellnessPalette.mutedPurple,
-                ),
-              ),
-            ),
-          ],
-        ),
+            : fallbackSurface(),
       ),
     );
   }
@@ -2292,11 +2267,11 @@ class _TactilePressButtonState extends State<_TactilePressButton> {
             style: OutlinedButton.styleFrom(
               foregroundColor: widget.foregroundColor,
               backgroundColor: widget.backgroundColor,
-              minimumSize: Size(widget.fullWidth ? double.infinity : 48, 50),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              minimumSize: Size(widget.fullWidth ? double.infinity : 48, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
               side: BorderSide(
                 color: widget.borderColor ?? _WellnessPalette.cardBorder,
-                width: 1.3,
+                width: 1.2,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -2309,8 +2284,8 @@ class _TactilePressButtonState extends State<_TactilePressButton> {
             style: ElevatedButton.styleFrom(
               backgroundColor: widget.backgroundColor,
               foregroundColor: widget.foregroundColor,
-              minimumSize: Size(widget.fullWidth ? double.infinity : 48, 52),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              minimumSize: Size(widget.fullWidth ? double.infinity : 48, 50),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -2435,8 +2410,8 @@ class _RecHoverCardState extends State<_RecHoverCard> {
             : const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 18),
-        padding: const EdgeInsets.all(22),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(20),
         transform: Matrix4.translationValues(
           0,
           (!disableAnim && _hovered) ? -2 : 0,
@@ -2444,7 +2419,7 @@ class _RecHoverCardState extends State<_RecHoverCard> {
         ),
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: _hovered ? hoverBorder : baseBorder,
             width: _hovered ? 1.5 : 1.2,

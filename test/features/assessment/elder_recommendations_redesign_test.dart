@@ -207,4 +207,56 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'ElderRecommendationsPage renders simplified cards cleanly on 375px mobile without technical wording or duplicate completion badges',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      EmotionalAssessmentService.liveElderSummariesNotifier.value = [
+        {
+          'summaryKey': 'elder_1_mobile375',
+          'residentId': 1,
+          'residentName': 'Kumara Perera',
+          'wellnessScore': 48.0,
+          'lonelinessRisk': 52.0,
+          'timestamp': DateTime.now().toIso8601String(),
+          'negativeReasons': {
+            '1': 'Hesitant to join',
+            '2': 'AI-generated Notification sent to Dr. Nimal Fernando for Room 101',
+          },
+        },
+      ];
+
+      await tester.pumpWidget(_buildRecsApp(language: AppLanguage.english));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // No technical/AI wording exposed on elder-facing cards
+      expect(find.textContaining('AI-generated'), findsNothing);
+      expect(find.textContaining('Notification'), findsNothing);
+      expect(find.text('Start Activity'), findsNWidgets(2));
+      expect(find.text('Not Started'), findsNWidgets(2));
+
+      // Start & Finish first card -> deadline guidance hidden once completed
+      await tester.ensureVisible(find.text('Start Activity').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start Activity').first);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Finish Activity'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Finish Activity'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Completed for today'), findsNothing);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.textContaining('Duration:'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
