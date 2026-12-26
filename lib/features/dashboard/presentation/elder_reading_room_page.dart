@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/localization/app_language.dart';
 import '../../../core/services/tts_service.dart';
 import '../../assessment/application/social_audit_service.dart';
@@ -20,12 +22,7 @@ import 'widgets/reading_room/reading_sanctuary_riddle.dart';
 
 enum _ReadingLoungeTab { books, newspaper, riddles }
 
-enum _BookGenre {
-  religious,
-  literature,
-  politicsHistory,
-  wellnessNature,
-}
+enum _BookGenre { religious, literature, politicsHistory, wellnessNature }
 
 class _ElderBook {
   final String id;
@@ -161,10 +158,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Classic Jataka Collection',
       readTimeSi: 'පිටු 6 • විනාඩි 6',
       readTimeEn: '6 pages • 6 min read',
-      summarySi:
-          'ඉවසීම, වීර්යය සහ ධෛර්යය තුළින් ජීවිතයේ අභියෝග ජයගන්නා ආකාරය කියාදෙන සම්පූර්ණ ජාතක කතා වස්තුව.',
-      summaryEn:
-          'A complete multi-chapter Jataka tale of courage, steady perseverance, and teamwork across the desert.',
+      summarySi: 'ඉවසීම, වීර්යය සහ ධෛර්යය තුළින් ජීවිතයේ අභියෝග ජයගන්නා ආකාරය කියාදෙන සම්පූර්ණ ජාතක කතා වස්තුව.',
+      summaryEn: 'A complete multi-chapter Jataka tale of courage, steady perseverance, and teamwork across the desert.',
       emoji: '🪷',
       coverGradient: [Color(0xFFB45309), Color(0xFFD97706)],
       pagesSi: [
@@ -195,10 +190,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Ven. Dharmasena Thera (Adapted)',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'මෛත්‍රිය, දානය හා කරුණාව පිළිබඳ හදවත නිවන සිංහල සම්භාව්‍ය බෞද්ධ කතා මාලාව.',
-      summaryEn:
-          'Classical Sinhala Buddhist stories highlighting kindness, generosity, and peaceful awareness.',
+      summarySi: 'මෛත්‍රිය, දානය හා කරුණාව පිළිබඳ හදවත නිවන සිංහල සම්භාව්‍ය බෞද්ධ කතා මාලාව.',
+      summaryEn: 'Classical Sinhala Buddhist stories highlighting kindness, generosity, and peaceful awareness.',
       emoji: '🙏',
       coverGradient: [Color(0xFF9333EA), Color(0xFF7C3AED)],
       pagesSi: [
@@ -229,10 +222,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Mindful Dharma Reader',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'මනෝ පුබ්බංගමා ධම්මා ඇතුළු සිත සන්සුන් කරන ධම්මපද උපදෙස් 6ක් සරල අර්ථ සහිතව.',
-      summaryEn:
-          'Six soothing chapters exploring classic Dhammapada teachings for calm, forgiving daily living.',
+      summarySi: 'මනෝ පුබ්බංගමා ධම්මා ඇතුළු සිත සන්සුන් කරන ධම්මපද උපදෙස් 6ක් සරල අර්ථ සහිතව.',
+      summaryEn: 'Six soothing chapters exploring classic Dhammapada teachings for calm, forgiving daily living.',
       emoji: '🕯️',
       coverGradient: [Color(0xFF7E22CE), Color(0xFF4F46E5)],
       pagesSi: [
@@ -267,10 +258,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Kumaratunga Munidasa (Classic Retelling)',
       readTimeSi: 'පිටු 7 • විනාඩි 6',
       readTimeEn: '7 pages • 6 min read',
-      summarySi:
-          'කුමාරතුංග මුනිදාස ශූරීන්ගේ රසවත්ම ගද්‍ය නිර්මාණය වන කිරිහාමිගේ හාස්‍ය හා උපදේශනාත්මක කතා පුවත.',
-      summaryEn:
-          'Kumaratunga Munidasa\'s beloved Sri Lankan classic following Kirihami\'s hilarious adventures and wisdom.',
+      summarySi: 'කුමාරතුංග මුනිදාස ශූරීන්ගේ රසවත්ම ගද්‍ය නිර්මාණය වන කිරිහාමිගේ හාස්‍ය හා උපදේශනාත්මක කතා පුවත.',
+      summaryEn: 'Kumaratunga Munidasa\'s beloved Sri Lankan classic following Kirihami\'s hilarious adventures and wisdom.',
       emoji: '📚',
       coverGradient: [Color(0xFF6D28D9), Color(0xFF9333EA)],
       pagesSi: [
@@ -303,10 +292,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Kumaratunga Munidasa',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'කුමාරතුංග මුනිදාසයන්ගේ අතිශය ජනප්‍රිය "මඟුල් කෑම" පොතේ රසවත් සිදුවීම් සහ භාෂා අලංකාරය.',
-      summaryEn:
-          'Humorous episodes and classic Sri Lankan village charm from Kumaratunga Munidasa\'s Magul Kema.',
+      summarySi: 'කුමාරතුංග මුනිදාසයන්ගේ අතිශය ජනප්‍රිය "මඟුල් කෑම" පොතේ රසවත් සිදුවීම් සහ භාෂා අලංකාරය.',
+      summaryEn: 'Humorous episodes and classic Sri Lankan village charm from Kumaratunga Munidasa\'s Magul Kema.',
       emoji: '🎊',
       coverGradient: [Color(0xFF7C3AED), Color(0xFFDB2777)],
       pagesSi: [
@@ -337,10 +324,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Classic Sinhala Anthology',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'කුමාරතුංග මුනිදාසයන්ගේ හීන් සැරය සහ සුන්දර ශ්‍රී ලාංකික ජන සාහිත්‍ය කතා සරලව එක් කළ කෘතියකි.',
-      summaryEn:
-          'Gentle stories from Heen Seraya and traditional Sinhala folk storytelling full of wit and heart.',
+      summarySi: 'කුමාරතුංග මුනිදාසයන්ගේ හීන් සැරය සහ සුන්දර ශ්‍රී ලාංකික ජන සාහිත්‍ය කතා සරලව එක් කළ කෘතියකි.',
+      summaryEn: 'Gentle stories from Heen Seraya and traditional Sinhala folk storytelling full of wit and heart.',
       emoji: '📖',
       coverGradient: [Color(0xFF4338CA), Color(0xFF6D28D9)],
       pagesSi: [
@@ -375,10 +360,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Civic & Political Reader',
       readTimeSi: 'පිටු 6 • විනාඩි 6',
       readTimeEn: '6 pages • 6 min read',
-      summarySi:
-          'රාජ්‍ය පාලනය, සර්වජන ඡන්ද බලය, සමාජ සාධාරණත්වය සහ යහපාලන මූලධර්ම පැහැදිලි කරන සම්පූර්ණ දේශපාලන ග්‍රන්ථය.',
-      summaryEn:
-          'A clear, balanced guide to democratic institutions, universal suffrage, civic rights, and fair governance.',
+      summarySi: 'රාජ්‍ය පාලනය, සර්වජන ඡන්ද බලය, සමාජ සාධාරණත්වය සහ යහපාලන මූලධර්ම පැහැදිලි කරන සම්පූර්ණ දේශපාලන ග්‍රන්ථය.',
+      summaryEn: 'A clear, balanced guide to democratic institutions, universal suffrage, civic rights, and fair governance.',
       emoji: '🏛️',
       coverGradient: [Color(0xFF1D4ED8), Color(0xFF1E3A8A)],
       pagesSi: [
@@ -409,10 +392,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Modern History Series',
       readTimeSi: 'පිටු 6 • විනාඩි 6',
       readTimeEn: '6 pages • 6 min read',
-      summarySi:
-          'විදේශ පාලනයෙන් නිදහස ලැබීම, 1948 නිදහස් උළෙල සහ ජාතික නායකයන්ගේ දේශපාලන දැක්ම.',
-      summaryEn:
-          'Tracing constitutional reforms, the peaceful movement to 1948 independence, and national unity.',
+      summarySi: 'විදේශ පාලනයෙන් නිදහස ලැබීම, 1948 නිදහස් උළෙල සහ ජාතික නායකයන්ගේ දේශපාලන දැක්ම.',
+      summaryEn: 'Tracing constitutional reforms, the peaceful movement to 1948 independence, and national unity.',
       emoji: '🇱🇰',
       coverGradient: [Color(0xFF0F172A), Color(0xFF334155)],
       pagesSi: [
@@ -443,10 +424,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Ancient Sri Lanka History',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'පැරණි රජවරුන්ගේ රාජ්‍ය පාලන ඥානය, මහා වැව් තැනීම සහ දාගැබ් නිර්මාණයේ ආශ්චර්යය.',
-      summaryEn:
-          'Royal statecraft, colossal reservoirs, and the timeless engineering brilliance of ancient Anuradhapura.',
+      summarySi: 'පැරණි රජවරුන්ගේ රාජ්‍ය පාලන ඥානය, මහා වැව් තැනීම සහ දාගැබ් නිර්මාණයේ ආශ්චර්යය.',
+      summaryEn: 'Royal statecraft, colossal reservoirs, and the timeless engineering brilliance of ancient Anuradhapura.',
       emoji: '🌊',
       coverGradient: [Color(0xFF0369A1), Color(0xFF0F766E)],
       pagesSi: [
@@ -481,10 +460,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Serene Nature Notes',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'උදෑසන පින්නෙන් නැහැවුණු මල් පෙති, කුරුළු හඬ සහ සොබාදහම සමඟ සිත සන්සුන් කරගන්නා ආකාරය.',
-      summaryEn:
-          'Peaceful chapters celebrating morning flowers, gentle garden care, songbirds, and restorative calm.',
+      summarySi: 'උදෑසන පින්නෙන් නැහැවුණු මල් පෙති, කුරුළු හඬ සහ සොබාදහම සමඟ සිත සන්සුන් කරගන්නා ආකාරය.',
+      summaryEn: 'Peaceful chapters celebrating morning flowers, gentle garden care, songbirds, and restorative calm.',
       emoji: '🌸',
       coverGradient: [Color(0xFF059669), Color(0xFF0D9488)],
       pagesSi: [
@@ -515,10 +492,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Carevora Wellness Desk',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'වැඩිහිටි සෞඛ්‍යය, ජල පානය, සමබර ආහාර, සැහැල්ලු ව්‍යායාම සහ සුව නින්ද සඳහා සම්පූර්ණ මාර්ගෝපදේශය.',
-      summaryEn:
-          'Six practical, comforting chapters covering hydration, gentle movement, nutrition, and restful sleep.',
+      summarySi: 'වැඩිහිටි සෞඛ්‍යය, ජල පානය, සමබර ආහාර, සැහැල්ලු ව්‍යායාම සහ සුව නින්ද සඳහා සම්පූර්ණ මාර්ගෝපදේශය.',
+      summaryEn: 'Six practical, comforting chapters covering hydration, gentle movement, nutrition, and restful sleep.',
       emoji: '🌿',
       coverGradient: [Color(0xFF0284C7), Color(0xFF0D9488)],
       pagesSi: [
@@ -549,10 +524,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       authorEn: 'Travel & Gratitude Series',
       readTimeSi: 'පිටු 6 • විනාඩි 5',
       readTimeEn: '6 pages • 5 min read',
-      summarySi:
-          'මීදුම අතරින් සමනල අඩවියේ හිරු උදාව නැරඹූ සුන්දර මතකයන් සහ සිත සතුටු කරන කෘතඥතා පුරුදු.',
-      summaryEn:
-          'Nostalgic highland sunrise reflections paired with calming daily gratitude practices.',
+      summarySi: 'මීදුම අතරින් සමනල අඩවියේ හිරු උදාව නැරඹූ සුන්දර මතකයන් සහ සිත සතුටු කරන කෘතඥතා පුරුදු.',
+      summaryEn: 'Nostalgic highland sunrise reflections paired with calming daily gratitude practices.',
       emoji: '🌄',
       coverGradient: [Color(0xFF0F766E), Color(0xFF16A34A)],
       pagesSi: [
@@ -581,10 +554,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       sectionEn: 'POSITIVE COMMUNITY',
       headlineSi: 'වැඩිහිටි ප්‍රජා උද්‍යාන හා සුහද හමු ව්‍යාප්ත වෙයි',
       headlineEn: 'Senior Garden Clubs & Morning Tea Gatherings Flourish',
-      bodySi:
-          'ප්‍රදේශ කිහිපයකම වැඩිහිටි සුහද සමාජ මගින් උදෑසන මල් වගා හා කතාබහ වැඩසටහන් සාර්ථකව පවත්වා ඇත. එමගින් මානසික සතුට හා මිත්‍රශීලී බව ඉහළ ගොස් ඇති බව වාර්තා වේ.',
-      bodyEn:
-          'Neighborhood senior clubs report wonderful smiles and stronger friendships thanks to morning garden walks and storytelling tea circles.',
+      bodySi: 'ප්‍රදේශ කිහිපයකම වැඩිහිටි සුහද සමාජ මගින් උදෑසන මල් වගා හා කතාබහ වැඩසටහන් සාර්ථකව පවත්වා ඇත. එමගින් මානසික සතුට හා මිත්‍රශීලී බව ඉහළ ගොස් ඇති බව වාර්තා වේ.',
+      bodyEn: 'Neighborhood senior clubs report wonderful smiles and stronger friendships thanks to morning garden walks and storytelling tea circles.',
       icon: LucideIcons.sprout,
       accent: Color(0xFF059669),
       bgTint: Color(0xFFECFDF5),
@@ -595,10 +566,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       sectionEn: 'HEALTH & NUTRITION',
       headlineSi: 'උදෑසන කොළ කැඳ සහ සමබර ජල පානයේ ගුණ',
       headlineEn: 'Herbal Porridge & Steady Hydration Boost Morning Energy',
-      bodySi:
-          'කරපිංචා, හාතාවාරිය හෝ ගොටුකොළ කැඳ කෝප්පයක් උදෑසන ආහාරයට එක් කරගැනීම ප්‍රතිශක්තිය හා ජීර්ණ සුවය සඳහා ඉතා හිතකර බව පෝෂණවේදීන් පෙන්වා දෙයි.',
-      bodyEn:
-          'Nutritionists highlight that traditional leafy herbal porridge and regular glasses of water support steady digestion and alertness.',
+      bodySi: 'කරපිංචා, හාතාවාරිය හෝ ගොටුකොළ කැඳ කෝප්පයක් උදෑසන ආහාරයට එක් කරගැනීම ප්‍රතිශක්තිය හා ජීර්ණ සුවය සඳහා ඉතා හිතකර බව පෝෂණවේදීන් පෙන්වා දෙයි.',
+      bodyEn: 'Nutritionists highlight that traditional leafy herbal porridge and regular glasses of water support steady digestion and alertness.',
       icon: LucideIcons.heartPulse,
       accent: Color(0xFF0284C7),
       bgTint: Color(0xFFF0F9FF),
@@ -609,10 +578,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       sectionEn: 'NATURE WATCH',
       headlineSi: 'සෞම්‍ය හිරු එළිය හා ප්‍රසන්න සුළං ප්‍රවාහයක්',
       headlineEn: 'Mild Morning Sunshine & Gentle Breezes Expected',
-      bodySi:
-          'අද දිනය පුරා ප්‍රසන්න උදෑසන කාලගුණයක් පවතින අතර උදේ වරුවේ මද වේලාවක් එළිමහනේ සිටීම විටමින් D ලබා ගැනීමට ඉතා සුදුසු බව සඳහන් වේ.',
-      bodyEn:
-          'Calm morning sunshine makes today ideal for a few peaceful minutes near a window or garden bench.',
+      bodySi: 'අද දිනය පුරා ප්‍රසන්න උදෑසන කාලගුණයක් පවතින අතර උදේ වරුවේ මද වේලාවක් එළිමහනේ සිටීම විටමින් D ලබා ගැනීමට ඉතා සුදුසු බව සඳහන් වේ.',
+      bodyEn: 'Calm morning sunshine makes today ideal for a few peaceful minutes near a window or garden bench.',
       icon: LucideIcons.sun,
       accent: Color(0xFFD97706),
       bgTint: Color(0xFFFFFBEB),
@@ -628,10 +595,24 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       if (!mounted) return;
       final auth = ref.read(authProvider).state;
       if (auth.isElder) {
+        final isSi = ref.read(languageProvider).isSinhala;
+        final String? readingDetail;
+        if (_openBook != null) {
+          readingDetail = isSi
+              ? 'පොත: ${_openBook!.titleSi}'
+              : 'Book: ${_openBook!.titleEn}';
+        } else if (_activeTab == _ReadingLoungeTab.newspaper) {
+          readingDetail = isSi ? 'දිනපතා පුවත්පත' : 'Daily Newspaper';
+        } else if (_activeTab == _ReadingLoungeTab.riddles) {
+          readingDetail = isSi ? 'ප්‍රහේලිකා ක්‍රීඩා' : 'Riddles & Trivia';
+        } else {
+          readingDetail = null;
+        }
         ElderActivityTelemetryService.recordEngagedSeconds(
           residentId: auth.residentId,
           residentName: auth.userName,
           activity: ElderActivityType.reading,
+          details: readingDetail,
           token: auth.token,
         );
       }
@@ -658,9 +639,9 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   }
 
   List<_ElderBook> get _allAvailableBooks => [
-        ..._safeDiscoveredBooks,
-        ..._libraryBooks,
-      ];
+    ..._safeDiscoveredBooks,
+    ..._libraryBooks,
+  ];
 
   _BookGenre _genreFromName(String name) {
     for (final g in _BookGenre.values) {
@@ -702,15 +683,17 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       if (extraSiRaw != null && extraSiRaw.isNotEmpty) {
         final map = jsonDecode(extraSiRaw) as Map<String, dynamic>;
         map.forEach((k, v) {
-          loadedExtraSi[k] =
-              (v as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+          loadedExtraSi[k] = (v as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
         });
       }
       if (extraEnRaw != null && extraEnRaw.isNotEmpty) {
         final map = jsonDecode(extraEnRaw) as Map<String, dynamic>;
         map.forEach((k, v) {
-          loadedExtraEn[k] =
-              (v as List<dynamic>? ?? []).map((e) => e.toString()).toList();
+          loadedExtraEn[k] = (v as List<dynamic>? ?? [])
+              .map((e) => e.toString())
+              .toList();
         });
       }
       if (mounted) {
@@ -728,22 +711,22 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
   }
 
   Map<String, dynamic> _bookToJson(_ElderBook book) => {
-        'id': book.id,
-        'genre': book.genre.name,
-        'categorySi': book.categorySi,
-        'categoryEn': book.categoryEn,
-        'titleSi': book.titleSi,
-        'titleEn': book.titleEn,
-        'authorSi': book.authorSi,
-        'authorEn': book.authorEn,
-        'readTimeSi': book.readTimeSi,
-        'readTimeEn': book.readTimeEn,
-        'summarySi': book.summarySi,
-        'summaryEn': book.summaryEn,
-        'emoji': book.emoji,
-        'pagesSi': book.pagesSi,
-        'pagesEn': book.pagesEn,
-      };
+    'id': book.id,
+    'genre': book.genre.name,
+    'categorySi': book.categorySi,
+    'categoryEn': book.categoryEn,
+    'titleSi': book.titleSi,
+    'titleEn': book.titleEn,
+    'authorSi': book.authorSi,
+    'authorEn': book.authorEn,
+    'readTimeSi': book.readTimeSi,
+    'readTimeEn': book.readTimeEn,
+    'summarySi': book.summarySi,
+    'summaryEn': book.summaryEn,
+    'emoji': book.emoji,
+    'pagesSi': book.pagesSi,
+    'pagesEn': book.pagesEn,
+  };
 
   _ElderBook _bookFromJson(Map<String, dynamic> m) {
     final g = _genreFromName((m['genre'] ?? '').toString());
@@ -780,13 +763,9 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
             ? 'සිංහල සාහිත්‍යය (කුමාරතුංග මුනිදාස ආදී)'
             : 'Literature & Classics';
       case _BookGenre.politicsHistory:
-        return isSinhala
-            ? 'දේශපාලන හා ඉතිහාස පොත්'
-            : 'Politics & History';
+        return isSinhala ? 'දේශපාලන හා ඉතිහාස පොත්' : 'Politics & History';
       case _BookGenre.wellnessNature:
-        return isSinhala
-            ? 'සුවබර දිවිය හා සොබාදහම'
-            : 'Wellness & Nature';
+        return isSinhala ? 'සුවබර දිවිය හා සොබාදහම' : 'Wellness & Nature';
     }
   }
 
@@ -833,10 +812,7 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     setState(() => _completedBookIds = updated);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(
-        'carevora_completed_books',
-        updated.toList(),
-      );
+      await prefs.setStringList('carevora_completed_books', updated.toList());
     } catch (_) {}
   }
 
@@ -889,7 +865,9 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
         '&gsrlimit=4&prop=extracts&explaintext=1&exchars=7500'
         '&format=json&origin=*',
       );
-      final res = await http.get(searchUri).timeout(const Duration(seconds: 12));
+      final res = await http
+          .get(searchUri)
+          .timeout(const Duration(seconds: 12));
       if (res.statusCode == 200) {
         final jsonMap = jsonDecode(res.body) as Map<String, dynamic>;
         final pagesMap =
@@ -1018,8 +996,9 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
                 headlineSi: year.isNotEmpty
                     ? '$year වසරේ අද වැනි දිනක'
                     : 'Today in History',
-                headlineEn:
-                    year.isNotEmpty ? 'In $year On This Day' : 'On This Day',
+                headlineEn: year.isNotEmpty
+                    ? 'In $year On This Day'
+                    : 'On This Day',
                 bodySi: eventText,
                 bodyEn: eventText,
                 icon: LucideIcons.landmark,
@@ -1252,16 +1231,14 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
                                       child: _buildBooksLibraryView(isSinhala),
                                     )
                                   : _activeTab == _ReadingLoungeTab.newspaper
-                                      ? KeyedSubtree(
-                                          key: const ValueKey('tab_newspaper'),
-                                          child: _buildNewspaperView(isSinhala),
-                                        )
-                                      : KeyedSubtree(
-                                          key: const ValueKey('tab_riddles'),
-                                          child: _buildRiddleCornerView(
-                                            isSinhala,
-                                          ),
-                                        ),
+                                  ? KeyedSubtree(
+                                      key: const ValueKey('tab_newspaper'),
+                                      child: _buildNewspaperView(isSinhala),
+                                    )
+                                  : KeyedSubtree(
+                                      key: const ValueKey('tab_riddles'),
+                                      child: _buildRiddleCornerView(isSinhala),
+                                    ),
                             ),
                           ],
                         ),
@@ -1437,9 +1414,7 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
                 .map(
                   (b) => Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        right: b == books.last ? 0 : 14,
-                      ),
+                      padding: EdgeInsets.only(right: b == books.last ? 0 : 14),
                       child: _buildCompactBookTile(
                         b,
                         isSinhala,
@@ -1554,7 +1529,11 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
           ],
         ),
         const SizedBox(height: 12),
-        const Divider(height: 1, thickness: 1, color: ReadingRoomPalette.hairline),
+        const Divider(
+          height: 1,
+          thickness: 1,
+          color: ReadingRoomPalette.hairline,
+        ),
         const SizedBox(height: 16),
         _buildSingleBookGrid(
           books,
@@ -1825,10 +1804,10 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
                 onTap: _safeLoadingBooks
                     ? null
                     : () => _fetchFreshBooks(
-                          query: item.$2,
-                          isSinhala: isSinhala,
-                          genre: item.$1,
-                        ),
+                        query: item.$2,
+                        isSinhala: isSinhala,
+                        genre: item.$1,
+                      ),
               );
             }).toList(),
           ),
@@ -1905,6 +1884,17 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     });
     _recordBookOpened(book.id, startPage);
     final title = isSinhala ? book.titleSi : book.titleEn;
+    final auth = ref.read(authProvider).state;
+    if (auth.isElder) {
+      ElderActivityTelemetryService.recordEngagedSeconds(
+        residentId: auth.residentId,
+        residentName: auth.userName,
+        activity: ElderActivityType.reading,
+        seconds: 1,
+        details: isSinhala ? 'පොත: ${book.titleSi}' : 'Book: ${book.titleEn}',
+        token: auth.token,
+      );
+    }
     _speak(
       isSinhala ? '$title පොත විවෘත කළා.' : 'Opened $title.',
       isSinhala: isSinhala,
@@ -2191,7 +2181,6 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     }
   }
 
-
   // =========================================================================
   // DISTRACTION-FREE FULL BOOK READER
   // =========================================================================
@@ -2325,11 +2314,8 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
       showAnswer: _showRiddleAnswer,
       isReadingRiddle: _readingArticleId == 'riddle',
       onToggleAnswer: () => _toggleRiddle(isSinhala),
-      onListenRiddle: () => _speak(
-        riddleSpeech,
-        isSinhala: isSinhala,
-        articleId: 'riddle',
-      ),
+      onListenRiddle: () =>
+          _speak(riddleSpeech, isSinhala: isSinhala, articleId: 'riddle'),
       onStopVoice: _stopVoice,
     );
   }

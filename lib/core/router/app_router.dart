@@ -18,6 +18,7 @@ import '../../features/medicine/presentation/pages/live_medicine_board_page.dart
 import '../../features/medicine/presentation/pages/medicine_history_page.dart';
 import '../../features/assessment/presentation/assessment_session_page.dart';
 import '../../features/assessment/presentation/emotional_wellness_page.dart';
+import '../../features/assessment/presentation/loneliness_assessment_page.dart';
 import '../../features/assessment/presentation/behaviour_patterns_page.dart';
 import '../../features/assessment/presentation/ai_behaviour_analysis_page.dart';
 import '../../features/assessment/presentation/caregiver_social_audit_dashboard_page.dart';
@@ -71,6 +72,13 @@ class AppRouter {
       }
       if (state.uri.toString().contains('dana-bookings')) {
         return const DashboardShell(child: DanaManagementPage());
+      }
+      if (state.uri.toString().contains('loneliness-assessment')) {
+        final resId = int.tryParse(state.uri.queryParameters['residentId'] ?? '');
+        final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+        return DashboardShell(
+          child: LonelinessAssessmentPage(residentId: resId, initialTab: tab),
+        );
       }
       if (state.uri.toString().contains('elder-recommendations')) {
         return const DashboardShell(child: ElderRecommendationsPage());
@@ -255,6 +263,20 @@ class AppRouter {
           GoRoute(
             path: '/dashboard/emotional-ralpa-trajectory',
             builder: (context, state) => const EmotionalRalpaTrajectoryPage(),
+          ),
+          GoRoute(
+            path: '/dashboard/loneliness-assessment',
+            builder: (context, state) {
+              final resId = int.tryParse(
+                state.uri.queryParameters['residentId'] ?? '',
+              );
+              final tab =
+                  int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
+              return LonelinessAssessmentPage(
+                residentId: resId,
+                initialTab: tab,
+              );
+            },
           ),
           GoRoute(
             path: '/dashboard/memory-games',

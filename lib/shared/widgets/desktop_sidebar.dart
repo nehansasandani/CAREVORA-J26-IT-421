@@ -244,6 +244,12 @@ class DesktopSidebar extends ConsumerWidget {
       ),
       _navItem(
         context,
+        icon: LucideIcons.heartHandshake,
+        label: isSi ? 'තනිකම පරීක්ෂාව' : 'Loneliness Check-in',
+        route: '/dashboard/loneliness-assessment',
+      ),
+      _navItem(
+        context,
         icon: LucideIcons.clipboardList,
         label: isSi ? 'නිර්දේශ' : 'Recommendations',
         route: '/dashboard/elder-recommendations',
@@ -323,6 +329,12 @@ class DesktopSidebar extends ConsumerWidget {
         icon: LucideIcons.heart,
         label: isSi ? 'මානසික සුවතාවය' : strings.emotionalWellness,
         route: '/dashboard/emotional',
+      ),
+      _navItem(
+        context,
+        icon: LucideIcons.heartHandshake,
+        label: isSi ? 'තනිකම පරීක්ෂාව' : 'Loneliness Check-in',
+        route: '/dashboard/loneliness-assessment',
       ),
       if (authState.isCaregiver)
         _navItem(

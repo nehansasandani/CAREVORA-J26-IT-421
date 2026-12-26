@@ -12,6 +12,7 @@ import '../../application/emotional_assessment_service.dart';
 import '../../application/social_audit_service.dart';
 import 'caregiver_social_audit_dialog.dart';
 import 'consent_clinical_governance_dialog.dart';
+import 'resident_loneliness_indicator_card.dart';
 
 /// Unique, data-driven Caregiver Weekly Emotional Wellness view
 /// presenting a 7-day trend chart, interactive daily overview strip,
@@ -4158,6 +4159,19 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                         ),
                       ),
                       const SizedBox(height: 22),
+                      if ((int.tryParse(residentIdStr) ?? 0) > 0) ...[
+                        ResidentLonelinessIndicatorCard(
+                          residentId: int.tryParse(residentIdStr) ?? 0,
+                          residentName: residentName,
+                          authToken: widget.authToken,
+                          isSinhala: isSinhala,
+                          overallWellnessScore: all4ModalitiesDone
+                              ? wellnessScore
+                              : null,
+                          socialScore: hasSocialAudit ? socialScore : null,
+                        ),
+                        const SizedBox(height: 22),
+                      ],
                       const Divider(height: 1, color: Color(0xFFE9E1FF)),
                       const SizedBox(height: 22),
 
