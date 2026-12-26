@@ -65,6 +65,12 @@ public class Resident {
     @Column(name = "home_guardian_phone", length = 40)
     private String homeGuardianPhone;
 
+    @Column(name = "home_guardian_address", length = 300)
+    private String homeGuardianAddress;
+
+    @Column(name = "home_guardian_abroad")
+    private Boolean homeGuardianAbroad;
+
     @Column(name = "emergency_contact_name", length = 120)
     private String emergencyContactName;
 

@@ -19,6 +19,8 @@ public class ResidentProfileUpdateRequest {
     private String homeGuardianName;
     private String homeGuardianRelationship;
     private String homeGuardianPhone;
+    private String homeGuardianAddress;
+    private Boolean homeGuardianAbroad;
     private String emergencyContactName;
     private String emergencyContactPhone;
     private String medicalConditions;

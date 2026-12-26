@@ -40,6 +40,8 @@ public class ResidentResponse {
     private String homeGuardianName;
     private String homeGuardianRelationship;
     private String homeGuardianPhone;
+    private String homeGuardianAddress;
+    private Boolean homeGuardianAbroad;
     private String emergencyContact;
     private String emergencyContactName;
     private String emergencyContactPhone;
