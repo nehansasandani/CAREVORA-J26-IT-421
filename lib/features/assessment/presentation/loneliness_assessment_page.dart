@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/localization/app_language.dart';
 import '../../../core/theme/app_colors.dart';
@@ -75,6 +76,7 @@ class _LonelinessAssessmentPageState
   };
 
   ResidentLonelinessSummary? _summary;
+  int? _lastLoadedResidentId;
   bool _isLoading = true;
   bool _isSubmitting = false;
   String? _statusMessage;
@@ -222,15 +224,29 @@ class _LonelinessAssessmentPageState
     return ref.read(authProvider).state.residentId;
   }
 
-  Future<void> _loadSummary() async {
-    final resId = _resolveResidentId();
+  Future<int?> _resolveResidentIdAsync() async {
+    final direct = _resolveResidentId();
+    if (direct != null && direct > 0) return direct;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getInt('carevora_resident_id');
+      if (cached != null && cached > 0) return cached;
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _loadSummary({bool silent = false}) async {
+    final resId = await _resolveResidentIdAsync();
     if (resId == null) {
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _isLoading = false);
       }
       return;
     }
-    setState(() => _isLoading = true);
+    _lastLoadedResidentId = resId;
+    if (!silent && mounted) {
+      setState(() => _isLoading = true);
+    }
     final auth = ref.read(authProvider).state;
     final summary = await LonelinessAssessmentService.fetchResidentSummary(
       residentId: resId,
@@ -246,6 +262,65 @@ class _LonelinessAssessmentPageState
     _maybeShowInitialReminderSnack();
   }
 
+  void _applySavedDailyCheckInLocally(
+    int residentId,
+    DailyLonelinessCheckInRecord saved,
+  ) {
+    final prev = _summary;
+    final updatedToday = Map<LonelinessTimeSlot, DailyLonelinessCheckInRecord>.from(
+      prev?.todayCheckIns ?? const {},
+    );
+    updatedToday[saved.timeSlot] = saved;
+    final updatedHistory = <DailyLonelinessCheckInRecord>[
+      saved,
+      ...?prev?.dailyCheckInHistory.where(
+        (r) =>
+            !(r.checkInDate == saved.checkInDate &&
+                r.timeSlot == saved.timeSlot),
+      ),
+    ];
+    _summary = ResidentLonelinessSummary(
+      residentId: residentId,
+      latestFormalUcla3: prev?.latestFormalUcla3,
+      formalUcla3History: prev?.formalUcla3History ?? const [],
+      ucla3FrequencyDays: prev?.ucla3FrequencyDays ?? 7,
+      nextRecommendedUcla3Date: prev?.nextRecommendedUcla3Date,
+      ucla3Due: prev?.ucla3Due ?? true,
+      todayCheckIns: updatedToday,
+      dailyCheckInHistory: updatedHistory,
+      syncedFromBackend: prev?.syncedFromBackend ?? false,
+    );
+  }
+
+  void _applySavedUcla3Locally(int residentId, FormalUcla3Record saved) {
+    final prev = _summary;
+    final freq = prev?.ucla3FrequencyDays ?? 7;
+    String? nextDate = prev?.nextRecommendedUcla3Date;
+    if (saved.isCompleted) {
+      final parsed = DateTime.tryParse(saved.assessedDate) ?? DateTime.now();
+      nextDate = LonelinessAssessmentService.dateKeyFor(
+        parsed.add(Duration(days: freq)),
+      );
+    }
+    final updatedHistory = <FormalUcla3Record>[
+      saved,
+      ...?prev?.formalUcla3History.where(
+        (r) => r.assessedDate != saved.assessedDate,
+      ),
+    ];
+    _summary = ResidentLonelinessSummary(
+      residentId: residentId,
+      latestFormalUcla3: saved.isCompleted ? saved : prev?.latestFormalUcla3,
+      formalUcla3History: updatedHistory,
+      ucla3FrequencyDays: freq,
+      nextRecommendedUcla3Date: nextDate,
+      ucla3Due: saved.isCompleted ? false : (prev?.ucla3Due ?? true),
+      todayCheckIns: prev?.todayCheckIns ?? const {},
+      dailyCheckInHistory: prev?.dailyCheckInHistory ?? const [],
+      syncedFromBackend: prev?.syncedFromBackend ?? false,
+    );
+  }
+
   void _prefillSlotAnswersIfIncomplete() {
     _dailyAnswers.clear();
     final todayRecord = _summary?.todayCheckIns[_selectedSlot];
@@ -259,8 +334,17 @@ class _LonelinessAssessmentPageState
   }
 
   Future<void> _submitDailyCheckIn({required bool isSi}) async {
-    final resId = _resolveResidentId();
-    if (resId == null) return;
+    final resId = await _resolveResidentIdAsync();
+    if (resId == null) {
+      if (!mounted) return;
+      setState(() {
+        _statusIsError = true;
+        _statusMessage = isSi
+            ? 'නේවාසික ගිණුම හඳුනාගත නොහැකි විය. කරුණාකර වැඩිහිටි ගිණුමකින් නැවත පිවිසෙන්න.'
+            : 'Resident profile not found. Please sign in with an elder account or open a resident profile.';
+      });
+      return;
+    }
 
     final now = DateTime.now();
     final activeSlot = LonelinessTimeSlotX.fromDateTime(now);
@@ -319,11 +403,12 @@ class _LonelinessAssessmentPageState
         answers: {for (final q in slotQuestions) q.id: _dailyAnswers[q.id]},
         token: auth.token,
       );
-      await _loadSummary();
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _statusIsError = false;
+        _now = DateTime.now();
+        _applySavedDailyCheckInLocally(resId, saved);
         _statusMessage = saved.isCompleted
             ? (isSi
                   ? '${_selectedSlot.label(isSinhala: true)} දෛනික තනිකම පරීක්ෂාව සාර්ථකව සුරැකිණි!'
@@ -355,6 +440,7 @@ class _LonelinessAssessmentPageState
             : '${saved.answeredCount} / 3',
         isElder: auth.isElder,
       );
+      unawaited(_loadSummary(silent: true));
     } on LonelinessAssessmentException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -366,12 +452,43 @@ class _LonelinessAssessmentPageState
                   : 'Today’s ${_selectedSlot.label(isSinhala: false)} check-in is already completed.')
             : e.message;
       });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _statusIsError = true;
+        _statusMessage = isSi
+            ? 'තොරතුරු සුරැකීමේදී ගැටලුවක් ඇතිවිය. කරුණාකර නැවත උත්සාහ කරන්න.'
+            : 'Unable to save right now. Please try again.';
+      });
     }
   }
 
   Future<void> _submitFormalUcla3({required bool isSi}) async {
-    final resId = _resolveResidentId();
-    if (resId == null) return;
+    final resId = await _resolveResidentIdAsync();
+    if (resId == null) {
+      if (!mounted) return;
+      setState(() {
+        _statusIsError = true;
+        _statusMessage = isSi
+            ? 'නේවාසික ගිණුම හඳුනාගත නොහැකි විය. කරුණාකර වැඩිහිටි ගිණුමකින් නැවත පිවිසෙන්න.'
+            : 'Resident profile not found. Please sign in with an elder account or open a resident profile.';
+      });
+      return;
+    }
+
+    final latestUcla = _summary?.latestFormalUcla3;
+    final isUclaDue = _summary?.ucla3Due ?? true;
+    if (latestUcla != null && latestUcla.isCompleted && !isUclaDue) {
+      final nextDate = _summary?.nextRecommendedUcla3Date ?? '';
+      setState(() {
+        _statusIsError = true;
+        _statusMessage = isSi
+            ? 'ඔබ මෙම සතියට අදාළ UCLA-3 ඇගයීම දැනටමත් සම්පූර්ණ කර ඇත. ඔබට නැවත සම්පූර්ණ කළ හැක්කේ $nextDate දින සිටය.'
+            : 'You have already completed this week’s UCLA-3 assessment. You can complete it again starting on $nextDate.';
+      });
+      return;
+    }
 
     final q1 = _ucla3Answers['UCLA3_Q1'];
     final q2 = _ucla3Answers['UCLA3_Q2'];
@@ -403,11 +520,11 @@ class _LonelinessAssessmentPageState
         languageCode: isSi ? 'si' : 'en',
         token: auth.token,
       );
-      await _loadSummary();
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _statusIsError = false;
+        _applySavedUcla3Locally(resId, saved);
         _ucla3Answers['UCLA3_Q1'] = null;
         _ucla3Answers['UCLA3_Q2'] = null;
         _ucla3Answers['UCLA3_Q3'] = null;
@@ -431,6 +548,7 @@ class _LonelinessAssessmentPageState
         scoreText: '${saved.rawScore ?? 0} / 9',
         isElder: auth.isElder,
       );
+      unawaited(_loadSummary(silent: true));
     } on LonelinessAssessmentException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -441,6 +559,15 @@ class _LonelinessAssessmentPageState
                   ? 'අද දින සඳහා UCLA-3 ඇගයීම දැනටමත් සම්පූර්ණ කර ඇත.'
                   : 'A Formal UCLA-3 assessment has already been completed today.')
             : e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _statusIsError = true;
+        _statusMessage = isSi
+            ? 'තොරතුරු සුරැකීමේදී ගැටලුවක් ඇතිවිය. කරුණාකර නැවත උත්සාහ කරන්න.'
+            : 'Unable to save right now. Please try again.';
       });
     }
   }
@@ -457,16 +584,26 @@ class _LonelinessAssessmentPageState
   }) async {
     if (!mounted) return;
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
-    await showGeneralDialog<void>(
+    await showDialog<void>(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: isSi ? 'වසන්න' : 'Close',
-      barrierColor: AppColors.navy.withValues(alpha: 0.42),
-      transitionDuration: Duration(milliseconds: reduceMotion ? 0 : 280),
-      pageBuilder: (dialogCtx, _, _) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      barrierDismissible: false,
+      barrierColor: AppColors.navy.withValues(alpha: 0.44),
+      builder: (dialogCtx) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: reduceMotion ? 1.0 : 0.88, end: 1.0),
+            duration: Duration(milliseconds: reduceMotion ? 0 : 280),
+            curve: Curves.easeOutBack,
+            builder: (ctx, scale, child) => Transform.scale(
+              scale: scale,
+              child: child,
+            ),
             child: _CompletionSuccessDialog(
               isSi: isSi,
               isCompleted: isCompleted,
@@ -489,21 +626,6 @@ class _LonelinessAssessmentPageState
           ),
         );
       },
-      transitionBuilder: (ctx, animation, _, child) {
-        if (reduceMotion) return child;
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutBack,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
-            child: child,
-          ),
-        );
-      },
     );
   }
 
@@ -512,6 +634,18 @@ class _LonelinessAssessmentPageState
     final bool isSi = ref.watch(languageProvider).isSinhala;
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
     final auth = ref.watch(authProvider).state;
+
+    final resolvedId = widget.residentId ?? auth.residentId;
+    if (resolvedId != null &&
+        resolvedId > 0 &&
+        resolvedId != _lastLoadedResidentId) {
+      _lastLoadedResidentId = resolvedId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _loadSummary(silent: _summary != null);
+        }
+      });
+    }
 
     return Scaffold(
       backgroundColor: _LonelinessPalette.pageBg,
@@ -750,6 +884,7 @@ class _LonelinessAssessmentPageState
         imageAsset: 'assets/images/loneliness_morning.jpg',
         title: isSi ? 'උදෑසන' : 'Morning',
         subtitle: isSi ? 'ඔබේ දවස සතුටින් අරඹන්න' : 'Start your day',
+        timeRange: isSi ? 'ප.ව. 12:00ට පෙර' : 'Before 12:00 PM',
         isSelected: _selectedSlot == LonelinessTimeSlot.morning,
         availability: _availabilityFor(LonelinessTimeSlot.morning),
         isSi: isSi,
@@ -764,6 +899,7 @@ class _LonelinessAssessmentPageState
         imageAsset: 'assets/images/loneliness_afternoon.jpg',
         title: isSi ? 'දහවල්' : 'Afternoon',
         subtitle: isSi ? 'ඔබේ දවස කෙසේ ගෙවෙනවාද?' : 'How is your day going?',
+        timeRange: isSi ? 'ප.ව. 12:00 – ප.ව. 5:00' : '12:00 PM – 5:00 PM',
         isSelected: _selectedSlot == LonelinessTimeSlot.afternoon,
         availability: _availabilityFor(LonelinessTimeSlot.afternoon),
         isSi: isSi,
@@ -778,6 +914,7 @@ class _LonelinessAssessmentPageState
         imageAsset: 'assets/images/loneliness_night.jpg',
         title: isSi ? 'රාත්‍රී' : 'Night',
         subtitle: isSi ? 'ඔබේ දවස ආපසු හැරී බලන්න' : 'Reflect on your day',
+        timeRange: isSi ? 'ප.ව. 5:00 – රාත්‍රී 12:00' : '5:00 PM – 12:00 AM',
         isSelected: _selectedSlot == LonelinessTimeSlot.night,
         availability: _availabilityFor(LonelinessTimeSlot.night),
         isSi: isSi,
@@ -1021,43 +1158,11 @@ class _LonelinessAssessmentPageState
         ? _LonelinessPalette.primaryDeep
         : AppColors.primary;
 
-    return Container(
+    return _AnimatedPerimeterBorderCard(
       key: ValueKey('daily_locked_${slot.apiValue}_${availability.name}'),
-      width: double.infinity,
-      padding: const EdgeInsets.all(2.8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isMissed
-              ? const [
-                  AppColors.primary,
-                  AppColors.primaryDeep,
-                  Color(0xFF9333EA),
-                  AppColors.primary,
-                ]
-              : const [
-                  AppColors.primary,
-                  Color(0xFF9333EA),
-                  AppColors.primaryDeep,
-                  AppColors.primary,
-                ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.10),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Container(
+      reduceMotion: reduceMotion,
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(19.2),
-        ),
         child: LayoutBuilder(
         builder: (context, constraints) {
           final isCompact = constraints.maxWidth < 640;
@@ -1791,39 +1896,57 @@ class _LonelinessAssessmentPageState
         ),
         const SizedBox(height: 18),
 
-        // 3-Step Visual Progress Indicator
-        _StepProgressIndicator(
-          answeredCount: answered,
-          q1Done: _ucla3Answers['UCLA3_Q1'] != null,
-          q2Done: _ucla3Answers['UCLA3_Q2'] != null,
-          q3Done: _ucla3Answers['UCLA3_Q3'] != null,
-          isSi: isSi,
-          reduceMotion: reduceMotion,
-        ),
-        const SizedBox(height: 18),
-
-        // 3 Formal UCLA-3 Question Cards
-        for (
-          int i = 0;
-          i < LonelinessAssessmentService.ucla3Questions.length;
-          i++
-        ) ...[
-          _buildUcla3QuestionCard(
-            index: i + 1,
-            question: LonelinessAssessmentService.ucla3Questions[i],
+        // If completed for this cycle and not yet due, lock questions until nextDate
+        if (latest != null && latest.isCompleted && !isDue)
+          _AnimatedUcla3CompletedCard(
+            latest: latest,
+            nextDate:
+                (nextDate != null && nextDate.isNotEmpty)
+                    ? nextDate
+                    : LonelinessAssessmentService.dateKeyFor(
+                        (DateTime.tryParse(latest.assessedDate) ??
+                                DateTime.now())
+                            .add(Duration(days: freq)),
+                      ),
+            frequencyDays: freq,
             isSi: isSi,
-            isCompact: isCompact,
+            reduceMotion: reduceMotion,
+          )
+        else ...[
+          // 3-Step Visual Progress Indicator
+          _StepProgressIndicator(
+            answeredCount: answered,
+            q1Done: _ucla3Answers['UCLA3_Q1'] != null,
+            q2Done: _ucla3Answers['UCLA3_Q2'] != null,
+            q3Done: _ucla3Answers['UCLA3_Q3'] != null,
+            isSi: isSi,
+            reduceMotion: reduceMotion,
           ),
-          const SizedBox(height: 16),
-        ],
+          const SizedBox(height: 18),
 
-        const SizedBox(height: 4),
-        _buildPrimarySubmitButton(
-          isSubmitting: _isSubmitting,
-          icon: LucideIcons.clipboardCheck,
-          label: isSi ? 'UCLA-3 ඇගයීම සුරකින්න' : 'Save UCLA-3 Assessment',
-          onPressed: () => _submitFormalUcla3(isSi: isSi),
-        ),
+          // 3 Formal UCLA-3 Question Cards
+          for (
+            int i = 0;
+            i < LonelinessAssessmentService.ucla3Questions.length;
+            i++
+          ) ...[
+            _buildUcla3QuestionCard(
+              index: i + 1,
+              question: LonelinessAssessmentService.ucla3Questions[i],
+              isSi: isSi,
+              isCompact: isCompact,
+            ),
+            const SizedBox(height: 16),
+          ],
+
+          const SizedBox(height: 4),
+          _buildPrimarySubmitButton(
+            isSubmitting: _isSubmitting,
+            icon: LucideIcons.clipboardCheck,
+            label: isSi ? 'UCLA-3 ඇගයීම සුරකින්න' : 'Save UCLA-3 Assessment',
+            onPressed: () => _submitFormalUcla3(isSi: isSi),
+          ),
+        ],
       ],
     );
   }
@@ -2041,11 +2164,11 @@ class _WelcomeHeroBanner extends StatelessWidget {
               label: isSi ? 'ආපසු යන්න' : 'Go back',
               child: OutlinedButton.icon(
                 onPressed: onBack,
-                icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                icon: const Icon(LucideIcons.arrowLeft, size: 14),
                 label: Text(
                   isSi ? 'ආපසු' : 'Back',
                   style: const TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -2053,10 +2176,10 @@ class _WelcomeHeroBanner extends StatelessWidget {
                   foregroundColor: AppColors.primary,
                   backgroundColor: AppColors.lavenderBg,
                   side: const BorderSide(color: _LonelinessPalette.sageBorder),
-                  minimumSize: const Size(0, 38),
+                  minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
+                    horizontal: 12,
+                    vertical: 6,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(999),
@@ -2066,53 +2189,61 @@ class _WelcomeHeroBanner extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Text(
           isSi
               ? 'ඔබේ සිතේ සුවතාව අපට වැදගත්'
               : 'Your Emotional Wellbeing Matters',
           style: TextStyle(
-            fontSize: isCompact ? 26 : 31,
-            fontWeight: FontWeight.w800,
+            fontSize: isCompact ? 22 : 26,
+            fontWeight: FontWeight.w700,
             color: AppColors.navy,
-            height: 1.18,
-            letterSpacing: -0.3,
+            height: 1.2,
+            letterSpacing: -0.4,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 5),
         Text(
           isSi
               ? 'ඔබ වෙනුවෙන් සන්සුන් මොහොතක් වෙන් කරගන්න. අද ඔබට දැනෙන සම්බන්ධතාව සහ සහයෝගය සරලව සටහන් කරන්න.'
               : 'Take a gentle moment for yourself. Let’s understand how connected and supported you feel today.',
           style: const TextStyle(
-            fontSize: 15.5,
+            fontSize: 14,
             color: AppColors.body,
-            height: 1.48,
+            height: 1.45,
           ),
         ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              LucideIcons.sparkles,
-              size: 16,
-              color: AppColors.primary,
-            ),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                isSi
-                    ? 'ඔබේ සෑම හැඟීමක්ම වටිනවා. ඔබ කිසිදා තනි නැහැ.'
-                    : 'Every feeling matters. You are never alone.',
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
+        const SizedBox(height: 11),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: _LonelinessPalette.sageBorder),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                LucideIcons.sparkles,
+                size: 14,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  isSi
+                      ? 'ඔබේ සෑම හැඟීමක්ම වටිනවා. ඔබ කිසිදා තනි නැහැ.'
+                      : 'Every feeling matters. You are never alone.',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -2131,9 +2262,9 @@ class _WelcomeHeroBanner extends StatelessWidget {
 
     final banner = Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _LonelinessPalette.cardBorder, width: 1.0),
+        color: AppColors.lavenderBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _LonelinessPalette.sageBorder, width: 1.0),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -2143,58 +2274,83 @@ class _WelcomeHeroBanner extends StatelessWidget {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(15),
         child: isCompact
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppColors.primarySoft, AppColors.lavenderBg],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
                     child: textBlock,
                   ),
-                  SizedBox(height: 200, child: heroPhoto),
+                  SizedBox(height: 170, child: heroPhoto),
                 ],
               )
             : ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 256),
+                constraints: const BoxConstraints(minHeight: 194),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return Stack(
                       alignment: Alignment.centerLeft,
                       children: [
+                        // Clean soft light-purple background on the left side
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    AppColors.primarySoft, // #EDE9FE
+                                    AppColors.lavenderBg, // #F4F0FF
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Right-side editorial photo
                         Positioned(
                           top: 0,
                           bottom: 0,
                           right: 0,
-                          left: constraints.maxWidth * 0.40,
+                          left: constraints.maxWidth * 0.38,
                           child: heroPhoto,
                         ),
+                        // Smooth light-purple fade into the photo
                         Positioned(
                           top: 0,
                           bottom: 0,
                           right: 0,
-                          left: constraints.maxWidth * 0.40,
+                          left: constraints.maxWidth * 0.38,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.centerLeft,
                                 end: Alignment.centerRight,
                                 colors: [
-                                  _LonelinessPalette.cream,
-                                  _LonelinessPalette.cream.withValues(
-                                    alpha: 0.82,
-                                  ),
+                                  AppColors.lavenderBg,
+                                  AppColors.lavenderBg.withValues(alpha: 0.86),
+                                  AppColors.lavenderBg.withValues(alpha: 0.22),
                                   Colors.transparent,
                                 ],
-                                stops: const [0.0, 0.22, 0.52],
+                                stops: const [0.0, 0.22, 0.44, 0.62],
                               ),
                             ),
                           ),
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 30,
-                            vertical: 26,
+                            horizontal: 28,
+                            vertical: 22,
                           ),
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
@@ -2267,14 +2423,14 @@ class _AssessmentModeCardState extends State<_AssessmentModeCard> {
         onExit: (_) => setState(() => _hovered = false),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
             onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: selected ? null : Colors.white,
                 gradient: selected
@@ -2284,7 +2440,7 @@ class _AssessmentModeCardState extends State<_AssessmentModeCard> {
                         end: Alignment.centerRight,
                       )
                     : null,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: selected
                       ? AppColors.primary
@@ -2299,43 +2455,46 @@ class _AssessmentModeCardState extends State<_AssessmentModeCard> {
                             ? AppColors.primary
                             : Colors.black)
                         .withValues(
-                          alpha: selected ? 0.20 : (_hovered ? 0.08 : 0.03),
+                          alpha: selected ? 0.18 : (_hovered ? 0.07 : 0.03),
                         ),
-                    blurRadius: selected ? 16 : 10,
-                    offset: Offset(0, selected ? 6 : 2),
+                    blurRadius: selected ? 14 : 8,
+                    offset: Offset(0, selected ? 4 : 2),
                   ),
                 ],
               ),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: selected
                           ? Colors.white.withValues(alpha: 0.18)
                           : _LonelinessPalette.softLavender,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                     child: Icon(
                       widget.icon,
-                      size: 24,
+                      size: 19,
                       color: selected ? Colors.white : AppColors.primary,
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Row(
                           children: [
                             Expanded(
                               child: Text(
                                 widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 17.5,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w800,
                                   color: selected
                                       ? Colors.white
@@ -2346,47 +2505,49 @@ class _AssessmentModeCardState extends State<_AssessmentModeCard> {
                             if (selected)
                               const Icon(
                                 LucideIcons.checkCircle2,
-                                size: 20,
+                                size: 17,
                                 color: Colors.white,
                               ),
                           ],
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 2),
                         Text(
                           widget.description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 12.5,
                             color: selected
-                                ? Colors.white.withValues(alpha: 0.92)
+                                ? Colors.white.withValues(alpha: 0.90)
                                 : AppColors.body,
-                            height: 1.35,
+                            height: 1.3,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                         Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
+                          spacing: 5,
+                          runSpacing: 4,
                           children: widget.badges.map((b) {
                             return Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
+                                horizontal: 7,
+                                vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? Colors.white.withValues(alpha: 0.18)
-                                    : _LonelinessPalette.cream,
-                                borderRadius: BorderRadius.circular(8),
+                                    ? Colors.white.withValues(alpha: 0.16)
+                                    : _LonelinessPalette.neutralPillBg,
+                                borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
                                   color: selected
-                                      ? Colors.white.withValues(alpha: 0.28)
+                                      ? Colors.white.withValues(alpha: 0.25)
                                       : _LonelinessPalette.cardBorder,
                                 ),
                               ),
                               child: Text(
                                 b,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
                                   color: selected
                                       ? Colors.white
@@ -2414,6 +2575,7 @@ class _TimeSlotCard extends StatefulWidget {
   final String imageAsset;
   final String title;
   final String subtitle;
+  final String timeRange;
   final bool isSelected;
   final _SlotAvailability availability;
   final bool isSi;
@@ -2424,6 +2586,7 @@ class _TimeSlotCard extends StatefulWidget {
     required this.imageAsset,
     required this.title,
     required this.subtitle,
+    required this.timeRange,
     required this.isSelected,
     required this.availability,
     required this.isSi,
@@ -2437,18 +2600,32 @@ class _TimeSlotCard extends StatefulWidget {
 class _TimeSlotCardState extends State<_TimeSlotCard> {
   bool _hovered = false;
 
+  IconData _slotIcon() {
+    switch (widget.slot) {
+      case LonelinessTimeSlot.morning:
+        return LucideIcons.sunrise;
+      case LonelinessTimeSlot.afternoon:
+        return LucideIcons.sun;
+      case LonelinessTimeSlot.night:
+        return LucideIcons.moonStar;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final availability = widget.availability;
     final bool isLocked =
         availability == _SlotAvailability.upcoming ||
         availability == _SlotAvailability.missed;
+    final bool isCompleted = availability == _SlotAvailability.completed;
+    final bool isActive = availability == _SlotAvailability.active;
 
     final Color badgeBg;
     final Color badgeBorder;
     final Color badgeFg;
     final IconData badgeIcon;
     final String badgeText;
+    final String footerHint;
 
     switch (availability) {
       case _SlotAvailability.completed:
@@ -2457,24 +2634,28 @@ class _TimeSlotCardState extends State<_TimeSlotCard> {
         badgeFg = _LonelinessPalette.completedText;
         badgeIcon = LucideIcons.checkCircle2;
         badgeText = widget.isSi ? 'සම්පූර්ණයි' : 'Completed';
+        footerHint = widget.isSi ? 'අද සම්පූර්ණයි ✓' : 'Completed today ✓';
       case _SlotAvailability.active:
-        badgeBg = Colors.white.withValues(alpha: 0.94);
+        badgeBg = Colors.white.withValues(alpha: 0.96);
         badgeBorder = AppColors.primary.withValues(alpha: 0.35);
         badgeFg = AppColors.primary;
         badgeIcon = LucideIcons.clock;
         badgeText = widget.isSi ? 'දැන් සූදානම්' : 'Open Now';
+        footerHint = widget.isSi ? 'දැන් පිළිතුරු දෙන්න' : 'Ready to answer';
       case _SlotAvailability.missed:
-        badgeBg = _LonelinessPalette.pendingBg;
+        badgeBg = Colors.white.withValues(alpha: 0.94);
         badgeBorder = _LonelinessPalette.pendingBorder;
         badgeFg = _LonelinessPalette.pendingText;
         badgeIcon = LucideIcons.bellRing;
         badgeText = widget.isSi ? 'මගහැරුණි' : 'Missed';
+        footerHint = widget.isSi ? 'වේලාව අවසන්' : 'Window closed';
       case _SlotAvailability.upcoming:
         badgeBg = const Color(0xFFF8FAFC).withValues(alpha: 0.94);
         badgeBorder = const Color(0xFFCBD5E1);
         badgeFg = const Color(0xFF475569);
         badgeIcon = LucideIcons.lock;
         badgeText = widget.isSi ? 'වසා ඇත' : 'Locked';
+        footerHint = widget.isSi ? 'තවම විවෘත නැත' : 'Opens later today';
     }
 
     return Semantics(
@@ -2491,87 +2672,167 @@ class _TimeSlotCardState extends State<_TimeSlotCard> {
             onTap: widget.onTap,
             borderRadius: BorderRadius.circular(20),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(
+                0,
+                _hovered ? -3.0 : 0.0,
+                0,
+              ),
               decoration: BoxDecoration(
                 color: widget.isSelected
-                    ? _LonelinessPalette.softLavender
+                    ? _LonelinessPalette.softLavender.withValues(alpha: 0.65)
                     : Colors.white,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: widget.isSelected
                       ? AppColors.primary
                       : (_hovered
-                            ? AppColors.primary.withValues(alpha: 0.45)
+                            ? AppColors.primary.withValues(alpha: 0.42)
                             : _LonelinessPalette.cardBorder),
-                  width: widget.isSelected ? 2.2 : 1.2,
+                  width: widget.isSelected ? 2.2 : 1.0,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withValues(
-                      alpha: widget.isSelected
-                          ? 0.14
-                          : (_hovered ? 0.08 : 0.04),
+                    color: (widget.isSelected || _hovered
+                            ? AppColors.primary
+                            : Colors.black)
+                        .withValues(
+                          alpha: widget.isSelected
+                              ? 0.14
+                              : (_hovered ? 0.09 : 0.035),
+                        ),
+                    blurRadius: widget.isSelected
+                        ? 22
+                        : (_hovered ? 18 : 10),
+                    offset: Offset(
+                      0,
+                      widget.isSelected ? 8 : (_hovered ? 6 : 2),
                     ),
-                    blurRadius: widget.isSelected ? 18 : 10,
-                    offset: Offset(0, widget.isSelected ? 6 : 3),
                   ),
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(18.5),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Spacious Editorial Photography Header
                     SizedBox(
-                      height: 112,
+                      height: 168,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
                           AnimatedScale(
-                            scale: _hovered ? 1.04 : 1.0,
-                            duration: const Duration(milliseconds: 240),
+                            scale: _hovered ? 1.05 : 1.0,
+                            duration: const Duration(milliseconds: 380),
+                            curve: Curves.easeOutCubic,
                             child: Image.asset(
                               widget.imageAsset,
                               fit: BoxFit.cover,
-                              alignment: const Alignment(0.0, -0.2),
+                              alignment: const Alignment(0.0, -0.25),
+                              filterQuality: FilterQuality.high,
                               errorBuilder: (_, _, _) => Container(
                                 color: _LonelinessPalette.sageTint,
                                 alignment: Alignment.center,
                                 child: Text(
                                   widget.slot.emoji,
-                                  style: const TextStyle(fontSize: 34),
+                                  style: const TextStyle(fontSize: 38),
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Subtle bottom readability gradient
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: 60,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.32),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                           if (isLocked)
                             ColoredBox(
-                              color: Colors.white.withValues(alpha: 0.22),
+                              color: Colors.white.withValues(alpha: 0.18),
                             ),
+                          // Top-Right Status Badge
                           Positioned(
-                            top: 10,
-                            right: 10,
+                            top: 12,
+                            right: 12,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeBg,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: badgeBorder),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(badgeIcon, size: 13.5, color: badgeFg),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    badgeText,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: badgeFg,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // Bottom-Left Time Window Pill
+                          Positioned(
+                            left: 12,
+                            bottom: 10,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: badgeBorder),
+                                color: Colors.white.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(999),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(badgeIcon, size: 13, color: badgeFg),
-                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    LucideIcons.clock,
+                                    size: 12,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 5),
                                   Text(
-                                    badgeText,
-                                    style: TextStyle(
+                                    widget.timeRange,
+                                    style: const TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: badgeFg,
+                                      color: AppColors.navy,
                                     ),
                                   ),
                                 ],
@@ -2581,54 +2842,125 @@ class _TimeSlotCardState extends State<_TimeSlotCard> {
                         ],
                       ),
                     ),
+                    // Spacious Modern Editorial Card Body
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: Row(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            widget.slot.emoji,
-                            style: const TextStyle(fontSize: 22),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.title,
-                                  style: const TextStyle(
-                                    fontSize: 17.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: isCompleted
+                                      ? _LonelinessPalette.completedIconBg
+                                      : (widget.isSelected
+                                            ? AppColors.primary
+                                            : AppColors.lavenderBg),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isCompleted
+                                        ? _LonelinessPalette.completedBorder
+                                        : (widget.isSelected
+                                              ? AppColors.primary
+                                              : _LonelinessPalette.sageBorder),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  widget.subtitle,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    color: AppColors.muted,
+                                child: Icon(
+                                  _slotIcon(),
+                                  size: 20,
+                                  color: isCompleted
+                                      ? _LonelinessPalette.completedText
+                                      : (widget.isSelected
+                                            ? Colors.white
+                                            : AppColors.primary),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      widget.title,
+                                      style: const TextStyle(
+                                        fontSize: 18.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.navy,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      widget.subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        color: AppColors.body,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: Color(0xFFF1EEF9),
+                          ),
+                          const SizedBox(height: 11),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  footerHint,
+                                  style: TextStyle(
+                                    fontSize: 12.8,
+                                    fontWeight: FontWeight.w700,
+                                    color: isCompleted
+                                        ? _LonelinessPalette.completedText
+                                        : (isActive
+                                              ? AppColors.primary
+                                              : AppColors.muted),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: isCompleted
+                                      ? _LonelinessPalette.completedBg
+                                      : (widget.isSelected && isActive
+                                            ? AppColors.primary
+                                            : AppColors.lavenderBg),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isCompleted
+                                      ? LucideIcons.check
+                                      : (isLocked
+                                            ? LucideIcons.lock
+                                            : LucideIcons.arrowRight),
+                                  size: 14,
+                                  color: isCompleted
+                                      ? _LonelinessPalette.completedText
+                                      : (widget.isSelected && isActive
+                                            ? Colors.white
+                                            : (isLocked
+                                                  ? AppColors.muted
+                                                  : AppColors.primary)),
+                                ),
+                              ),
+                            ],
                           ),
-                          if (widget.isSelected)
-                            Icon(
-                              isLocked
-                                  ? LucideIcons.lock
-                                  : LucideIcons.checkCircle2,
-                              size: 20,
-                              color: isLocked
-                                  ? badgeFg
-                                  : AppColors.primary,
-                            )
-                          else if (isLocked)
-                            Icon(
-                              LucideIcons.lock,
-                              size: 16,
-                              color: AppColors.muted.withValues(alpha: 0.7),
-                            ),
                         ],
                       ),
                     ),
@@ -4354,6 +4686,535 @@ class _AnimatedRingingBellBadgeState extends State<_AnimatedRingingBellBadge>
           ),
         );
       },
+    );
+  }
+}
+
+class _AnimatedPerimeterBorderCard extends StatefulWidget {
+  final Widget child;
+  final bool reduceMotion;
+
+  const _AnimatedPerimeterBorderCard({
+    super.key,
+    required this.child,
+    required this.reduceMotion,
+  });
+
+  @override
+  State<_AnimatedPerimeterBorderCard> createState() =>
+      _AnimatedPerimeterBorderCardState();
+}
+
+class _AnimatedPerimeterBorderCardState
+    extends State<_AnimatedPerimeterBorderCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _hovered = false;
+
+  bool get _isTestEnv =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    );
+    if (!widget.reduceMotion && !_isTestEnv) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedPerimeterBorderCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((widget.reduceMotion || _isTestEnv) && _controller.isAnimating) {
+      _controller.stop();
+    } else if (!widget.reduceMotion &&
+        !_isTestEnv &&
+        !_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isStatic = widget.reduceMotion || _isTestEnv;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final t = isStatic ? 0.0 : _controller.value;
+          final pulse = isStatic
+              ? 0.0
+              : (0.5 + 0.5 * math.sin(t * 2 * math.pi));
+          final floatY = _hovered ? -2.0 : 0.0;
+
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(0, floatY, 0),
+            width: double.infinity,
+            padding: EdgeInsets.all(_hovered ? 3.2 : 2.8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: SweepGradient(
+                center: Alignment.center,
+                transform: isStatic
+                    ? null
+                    : GradientRotation(t * 2 * math.pi),
+                colors: const [
+                  AppColors.primary, // CAREVORA Violet (#6C3FC5)
+                  Color(0xFF9333EA), // Orchid highlight
+                  Color(0xFFE9D5FF), // Luminous soft lavender beam
+                  Colors.white, // Crisp specular glint
+                  Color(0xFF059669), // Emerald accent glint
+                  AppColors.primaryDeep, // Deep CAREVORA Violet (#5B2FB0)
+                  AppColors.primary, // Seamless 360° wrap
+                ],
+                stops: const [0.0, 0.16, 0.28, 0.34, 0.46, 0.72, 1.0],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(
+                    alpha: (_hovered ? 0.18 : 0.10) + (0.05 * pulse),
+                  ),
+                  blurRadius: (_hovered ? 24 : 16) + (6 * pulse),
+                  offset: Offset(0, _hovered ? 8 : 4),
+                ),
+                BoxShadow(
+                  color: const Color(0xFF9333EA).withValues(
+                    alpha: 0.04 + (0.04 * pulse),
+                  ),
+                  blurRadius: 12,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19.2),
+              child: Container(
+                color: Colors.white,
+                child: child,
+              ),
+            ),
+          );
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _AnimatedUcla3CompletedCard extends StatefulWidget {
+  final FormalUcla3Record latest;
+  final String nextDate;
+  final int frequencyDays;
+  final bool isSi;
+  final bool reduceMotion;
+
+  const _AnimatedUcla3CompletedCard({
+    required this.latest,
+    required this.nextDate,
+    required this.frequencyDays,
+    required this.isSi,
+    required this.reduceMotion,
+  });
+
+  @override
+  State<_AnimatedUcla3CompletedCard> createState() =>
+      _AnimatedUcla3CompletedCardState();
+}
+
+class _AnimatedUcla3CompletedCardState
+    extends State<_AnimatedUcla3CompletedCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  static const List<Color> _bgPalette = [
+    Color(0xFFDCFCE7),
+    AppColors.lavenderBg,
+    AppColors.primarySoft,
+    Color(0xFFDCFCE7),
+  ];
+
+  static const List<Color> _accentPalette = [
+    Color(0xFF059669),
+    AppColors.primary,
+    AppColors.primaryDeep,
+    Color(0xFF059669),
+  ];
+
+  static const List<Color> _deepPalette = [
+    Color(0xFF15803D),
+    AppColors.primary,
+    AppColors.primaryDeep,
+    Color(0xFF15803D),
+  ];
+
+  bool get _isTestEnv =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    if (!widget.reduceMotion && !_isTestEnv) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedUcla3CompletedCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((widget.reduceMotion || _isTestEnv) && _controller.isAnimating) {
+      _controller.stop();
+    } else if (!widget.reduceMotion &&
+        !_isTestEnv &&
+        !_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Color _samplePalette(List<Color> palette, double t) {
+    final segments = palette.length - 1;
+    final scaled = (t.clamp(0.0, 1.0)) * segments;
+    final index = scaled.floor().clamp(0, segments - 1);
+    final localT = scaled - index;
+    return Color.lerp(palette[index], palette[index + 1], localT) ??
+        palette[index];
+  }
+
+  int? _computeDaysRemaining() {
+    final target = DateTime.tryParse(widget.nextDate);
+    if (target == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final targetDay = DateTime(target.year, target.month, target.day);
+    final diff = targetDay.difference(today).inDays;
+    return diff > 0 ? diff : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSi = widget.isSi;
+    final isStatic = widget.reduceMotion || _isTestEnv;
+    final daysRemaining = _computeDaysRemaining();
+
+    return _AnimatedPerimeterBorderCard(
+      key: ValueKey('ucla3_locked_${widget.nextDate}'),
+      reduceMotion: widget.reduceMotion,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final t = isStatic ? 0.0 : _controller.value;
+          final badgeBg = _samplePalette(_bgPalette, t);
+          final accentColor = _samplePalette(_accentPalette, t);
+          final deepColor = _samplePalette(_deepPalette, t);
+
+          final angle = isStatic ? 0.0 : math.sin(t * 4 * math.pi) * 0.20;
+          final scale = isStatic
+              ? 1.0
+              : 1.0 + 0.07 * math.sin(t * 2 * math.pi).abs();
+          final rippleProgress = isStatic ? 0.0 : (t * 2) % 1.0;
+          final rippleScale = 1.0 + (0.34 * rippleProgress);
+          final rippleOpacity = (1.0 - rippleProgress) * 0.34;
+          final dotScale = isStatic
+              ? 1.0
+              : 0.85 + 0.30 * math.sin(t * 4 * math.pi).abs();
+
+          final checkBadge = SizedBox(
+            width: 72,
+            height: 72,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (!isStatic)
+                  Transform.scale(
+                    scale: rippleScale,
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: accentColor.withValues(alpha: rippleOpacity),
+                          width: 2.0,
+                        ),
+                      ),
+                    ),
+                  ),
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: accentColor, width: 2.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accentColor.withValues(alpha: 0.24),
+                        blurRadius: 14,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Transform.rotate(
+                    angle: angle,
+                    child: Transform.scale(
+                      scale: scale,
+                      child: Icon(
+                        LucideIcons.checkCircle2,
+                        size: 32,
+                        color: deepColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  Colors.white,
+                  Color.lerp(AppColors.lavenderBg, badgeBg, 0.20) ??
+                      AppColors.lavenderBg,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isCompact = constraints.maxWidth < 660;
+
+                final leftContent = Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    checkBadge,
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeBg.withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: accentColor.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Transform.scale(
+                                  scale: dotScale,
+                                  child: Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: accentColor,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  isSi
+                                      ? 'මෙම සතියේ ඇගයීම සම්පූර්ණයි ✓'
+                                      : 'Completed for This Week ✓',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: deepColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            isSi
+                                ? 'ඔබ මෙම සතියට අදාළ UCLA-3 ප්‍රශ්න සම්පූර්ණ කර ඇත!'
+                                : 'You’ve Completed This Week’s UCLA-3 Assessment!',
+                            style: const TextStyle(
+                              fontSize: 20.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                              height: 1.25,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            isSi
+                                ? 'ඔබගේ පිළිතුරු සාර්ථකව සටහන් කරගෙන ඇත. ඔබට නැවත මෙම ප්‍රශ්න සම්පූර්ණ කළ හැක්කේ ${widget.nextDate} දින සිටය.'
+                                : 'Your responses have been recorded safely. You will be able to take this assessment again starting on ${widget.nextDate}.',
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              color: AppColors.body,
+                              height: 1.48,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+
+                final nextDateTile = Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 16,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.white,
+                        AppColors.lavenderBg.withValues(alpha: 0.55),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color:
+                          Color.lerp(
+                            const Color(0xFFE9E1FF),
+                            accentColor,
+                            0.28,
+                          ) ??
+                          const Color(0xFFE9E1FF),
+                      width: 1.4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accentColor.withValues(alpha: 0.10),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: isCompact
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.calendarCheck,
+                            size: 15,
+                            color: deepColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            isSi ? 'නැවත විවෘත වන දිනය' : 'Next Available Date',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        widget.nextDate,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.primary,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _LonelinessPalette.sageBorder,
+                          ),
+                        ),
+                        child: Text(
+                          daysRemaining != null
+                              ? (isSi
+                                    ? 'තව දින $daysRemaining කින් විවෘත වේ'
+                                    : 'Opens in $daysRemaining day${daysRemaining == 1 ? '' : 's'}')
+                              : (isSi
+                                    ? 'සෑම දින ${widget.frequencyDays} කට වරක්'
+                                    : 'Every ${widget.frequencyDays} days'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDeep,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (isCompact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      leftContent,
+                      const SizedBox(height: 18),
+                      nextDateTile,
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: leftContent),
+                    const SizedBox(width: 24),
+                    nextDateTile,
+                  ],
+                );
+              },
+            ),
+          );
+        },
+      ),
     );
   }
 }

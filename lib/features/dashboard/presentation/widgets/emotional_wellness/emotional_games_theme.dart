@@ -182,9 +182,12 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
         width: double.infinity,
         constraints: const BoxConstraints(minHeight: 196),
         decoration: BoxDecoration(
-          color: WellnessGamesPalette.crispWhite,
+          color: WellnessGamesPalette.lavender,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: WellnessGamesPalette.hairline, width: 1.0),
+          border: Border.all(
+            color: WellnessGamesPalette.lavenderBorder,
+            width: 1.0,
+          ),
           boxShadow: [
             BoxShadow(
               color: WellnessGamesPalette.deepNavy.withValues(alpha: 0.04),
@@ -209,36 +212,38 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (onBack != null)
-                        OutlinedButton.icon(
-                          onPressed: onBack,
-                          icon: const Icon(LucideIcons.arrowLeft, size: 14),
-                          label: Text(
-                            isSi
-                                ? 'මානසික සුවතාවයට'
-                                : 'Back to Emotional Wellness',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              fontFamilyFallback:
-                                  WellnessGamesPalette.fontFallback,
+                        WellnessTapScale(
+                          child: OutlinedButton.icon(
+                            onPressed: onBack,
+                            icon: const Icon(LucideIcons.arrowLeft, size: 14),
+                            label: Text(
+                              isSi
+                                  ? 'මානසික සුවතාවයට'
+                                  : 'Back to Emotional Wellness',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                fontFamilyFallback:
+                                    WellnessGamesPalette.fontFallback,
+                              ),
                             ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: WellnessGamesPalette.primary,
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.94,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: WellnessGamesPalette.primary,
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.94,
+                              ),
+                              side: const BorderSide(
+                                color: WellnessGamesPalette.lavenderBorder,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
+                              ),
+                              visualDensity: VisualDensity.compact,
                             ),
-                            side: const BorderSide(
-                              color: WellnessGamesPalette.lavenderBorder,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 6,
-                            ),
-                            visualDensity: VisualDensity.compact,
                           ),
                         ),
                       Container(
@@ -339,30 +344,10 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      ElevatedButton.icon(
-                        onPressed: onPlayNow,
-                        icon: const Icon(LucideIcons.playCircle, size: 18),
-                        label: Text(
-                          isSi ? 'ක්‍රීඩා බලමු' : 'Explore Games',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            fontFamilyFallback:
-                                WellnessGamesPalette.fontFallback,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: WellnessGamesPalette.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          elevation: 0,
-                        ),
+                      WellnessAnimatedPillButton(
+                        icon: LucideIcons.playCircle,
+                        label: isSi ? 'ක්‍රීඩා බලමු' : 'Explore Games',
+                        onTap: onPlayNow,
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -430,30 +415,58 @@ class WellnessElderHomeHeroBanner extends StatelessWidget {
 
               return Stack(
                 children: [
-                  Positioned.fill(
-                    child: Image.asset(
-                      WellnessGamesPalette.heroAsset,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                      errorBuilder: (_, _, _) => const ColoredBox(
-                        color: WellnessGamesPalette.lavender,
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFFEDE9FE),
+                              WellnessGamesPalette.lavender,
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  Positioned.fill(
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    left: heroBox.maxWidth * 0.38,
+                    child: ClipRect(
+                      child: Image.asset(
+                        WellnessGamesPalette.heroAsset,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.centerRight,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: WellnessGamesPalette.lavender,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    left: heroBox.maxWidth * 0.38,
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.34, 0.50, 1.0],
+                            stops: const [0.0, 0.22, 0.44, 0.62, 1.0],
                             colors: [
-                              WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.72,
+                              WellnessGamesPalette.lavender,
+                              WellnessGamesPalette.lavender.withValues(
+                                alpha: 0.86,
                               ),
-                              WellnessGamesPalette.crispWhite.withValues(
-                                alpha: 0.38,
+                              WellnessGamesPalette.lavender.withValues(
+                                alpha: 0.22,
                               ),
                               Colors.transparent,
                               Colors.transparent,
@@ -567,31 +580,35 @@ class WellnessGameHeaderBanner extends StatelessWidget {
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: onBack,
-                        icon: const Icon(LucideIcons.arrowLeft, size: 17),
-                        label: Text(
-                          isSi ? 'ක්‍රීඩා උයනට ආපසු' : 'Back to Games',
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            fontFamilyFallback:
-                                WellnessGamesPalette.fontFallback,
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: WellnessGamesPalette.deepNavy,
-                          backgroundColor: WellnessGamesPalette.crispWhite
-                              .withValues(alpha: 0.95),
-                          side: const BorderSide(
-                            color: WellnessGamesPalette.hairline,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 11,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
+                      WellnessTapScale(
+                        child: SizedBox(
+                          height: 42,
+                          child: OutlinedButton.icon(
+                            onPressed: onBack,
+                            icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                            label: Text(
+                              isSi ? 'ක්‍රීඩා උයනට ආපසු' : 'Back to Games',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                fontFamilyFallback:
+                                    WellnessGamesPalette.fontFallback,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: WellnessGamesPalette.deepNavy,
+                              backgroundColor: WellnessGamesPalette.crispWhite
+                                  .withValues(alpha: 0.95),
+                              side: const BorderSide(
+                                color: WellnessGamesPalette.hairline,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -655,6 +672,285 @@ class WellnessGameHeaderBanner extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tactile press-bounce & subtle hover lift wrapper for secondary/filter buttons.
+class WellnessTapScale extends StatefulWidget {
+  final Widget child;
+  final double pressedScale;
+
+  const WellnessTapScale({
+    super.key,
+    required this.child,
+    this.pressedScale = 0.95,
+  });
+
+  @override
+  State<WellnessTapScale> createState() => _WellnessTapScaleState();
+}
+
+class _WellnessTapScaleState extends State<WellnessTapScale> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final scale = reduceMotion
+        ? 1.0
+        : (_pressed ? widget.pressedScale : (_hovered ? 1.02 : 1.0));
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: Listener(
+        onPointerDown: (_) => setState(() => _pressed = true),
+        onPointerUp: (_) => setState(() => _pressed = false),
+        onPointerCancel: (_) => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: scale,
+          duration: Duration(milliseconds: reduceMotion ? 0 : 140),
+          curve: Curves.easeOutBack,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive CAREVORA hero pill button matching elder-home (height: 42)
+/// with smooth hover gradient shift, glow shadow, and spring press feedback.
+class WellnessAnimatedPillButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const WellnessAnimatedPillButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<WellnessAnimatedPillButton> createState() =>
+      _WellnessAnimatedPillButtonState();
+}
+
+class _WellnessAnimatedPillButtonState
+    extends State<WellnessAnimatedPillButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final scale = reduceMotion ? 1.0 : (_pressed ? 0.94 : (_hovered ? 1.02 : 1.0));
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: AnimatedScale(
+        scale: scale,
+        duration: Duration(milliseconds: reduceMotion ? 0 : 130),
+        curve: Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: reduceMotion ? 0 : 200),
+          curve: Curves.easeOutCubic,
+          height: 42,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: _hovered
+                  ? const [AppColors.primaryDeep, Color(0xFF9333EA)]
+                  : const [AppColors.primary, AppColors.primaryDeep],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(
+                  alpha: _pressed ? 0.16 : (_hovered ? 0.34 : 0.22),
+                ),
+                blurRadius: _pressed ? 6 : (_hovered ? 14 : 9),
+                offset: Offset(0, _pressed ? 1 : (_hovered ? 5 : 3)),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: widget.onTap,
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              borderRadius: BorderRadius.circular(999),
+              splashColor: Colors.white.withValues(alpha: 0.25),
+              highlightColor: Colors.white.withValues(alpha: 0.10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedScale(
+                      scale: _hovered ? 1.12 : 1.0,
+                      duration: Duration(milliseconds: reduceMotion ? 0 : 180),
+                      child: Icon(widget.icon, size: 15, color: Colors.white),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      widget.label,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                        letterSpacing: 0.15,
+                        fontFamilyFallback: WellnessGamesPalette.fontFallback,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive full-width card CTA button matching elder-home (height: 44)
+/// with smooth hover glow, sliding arrow circle, ripple splash, and press spring.
+class WellnessAnimatedCardCtaButton extends StatefulWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const WellnessAnimatedCardCtaButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<WellnessAnimatedCardCtaButton> createState() =>
+      _WellnessAnimatedCardCtaButtonState();
+}
+
+class _WellnessAnimatedCardCtaButtonState
+    extends State<WellnessAnimatedCardCtaButton> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final scale = reduceMotion
+        ? 1.0
+        : (_pressed ? 0.955 : (_hovered ? 1.015 : 1.0));
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _pressed = false;
+      }),
+      child: AnimatedScale(
+        scale: scale,
+        duration: Duration(milliseconds: reduceMotion ? 0 : 130),
+        curve: Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: reduceMotion ? 0 : 210),
+          curve: Curves.easeOutCubic,
+          height: 44,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: _hovered
+                  ? const [AppColors.primaryDeep, Color(0xFF9333EA)]
+                  : const [AppColors.primary, Color(0xFF7C3AED)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(
+                  alpha: _pressed ? 0.14 : (_hovered ? 0.34 : 0.22),
+                ),
+                blurRadius: _pressed ? 6 : (_hovered ? 16 : 11),
+                offset: Offset(0, _pressed ? 1 : (_hovered ? 6 : 4)),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: widget.onTap,
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              borderRadius: BorderRadius.circular(999),
+              splashColor: Colors.white.withValues(alpha: 0.25),
+              highlightColor: Colors.white.withValues(alpha: 0.10),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 10, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    AnimatedSlide(
+                      offset: (_hovered && !reduceMotion)
+                          ? const Offset(0.16, 0)
+                          : Offset.zero,
+                      duration: Duration(milliseconds: reduceMotion ? 0 : 200),
+                      curve: Curves.easeOutCubic,
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(
+                            alpha: _hovered ? 0.28 : 0.20,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          LucideIcons.arrowRight,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

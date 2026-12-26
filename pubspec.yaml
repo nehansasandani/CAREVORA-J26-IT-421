@@ -76,6 +76,7 @@ flutter:
     - assets/images/settings/
     - assets/images/care_station/
     - assets/images/emotional_wellness/
+    - assets/images/recommendations/
     - assets/images/landing/
     - assets/images/landing/senior_neutral_calm_face.jpg
     - assets/images/landing/senior_happy_face.jpg

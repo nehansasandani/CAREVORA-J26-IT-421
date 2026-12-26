@@ -1172,10 +1172,10 @@ class _ElderReadingRoomPageState extends ConsumerState<ElderReadingRoomPage> {
     return Scaffold(
       backgroundColor: ReadingRoomPalette.warmIvory,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1420),
+            constraints: const BoxConstraints(maxWidth: 1520),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
