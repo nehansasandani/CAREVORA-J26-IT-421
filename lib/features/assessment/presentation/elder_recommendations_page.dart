@@ -841,9 +841,9 @@ class _ElderRecommendationsPageState
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: _WellnessPalette.white,
+        color: const Color(0xFFF4F0FF),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _WellnessPalette.cardBorder, width: 1.0),
+        border: Border.all(color: const Color(0xFFE9E1FF), width: 1.0),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -866,10 +866,7 @@ class _ElderRecommendationsPageState
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [
-                          _WellnessPalette.warmCream,
-                          _WellnessPalette.sageSoft,
-                        ],
+                        colors: [Color(0xFFEDE9FE), Color(0xFFF4F0FF)],
                       ),
                     ),
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
@@ -885,19 +882,14 @@ class _ElderRecommendationsPageState
               child: Stack(
                 alignment: Alignment.centerLeft,
                 children: [
-                  // Warm cream + soft sage editorial backdrop
+                  // Soft light-purple backdrop
                   const Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          stops: [0.0, 0.55, 1.0],
-                          colors: [
-                            _WellnessPalette.warmCream,
-                            Color(0xFFF6F9F5),
-                            _WellnessPalette.sageSoft,
-                          ],
+                          colors: [Color(0xFFEDE9FE), Color(0xFFF4F0FF)],
                         ),
                       ),
                     ),
@@ -910,27 +902,20 @@ class _ElderRecommendationsPageState
                     left: constraints.maxWidth * 0.34,
                     child: ClipRect(child: heroPhoto),
                   ),
-                  // Soft edge blend so text side transitions seamlessly into photo
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    right: 0,
-                    left: constraints.maxWidth * 0.34,
+                  // Continuous full-width light-purple gradient veil (zero seam)
+                  Positioned.fill(
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
-                            stops: const [0.0, 0.18, 0.38, 0.54, 1.0],
+                            stops: const [0.0, 0.34, 0.48, 0.60, 0.72, 1.0],
                             colors: [
-                              _WellnessPalette.warmCream,
-                              _WellnessPalette.warmCream.withValues(
-                                alpha: 0.85,
-                              ),
-                              _WellnessPalette.warmCream.withValues(
-                                alpha: 0.22,
-                              ),
+                              const Color(0xFFEDE9FE),
+                              const Color(0xFFF4F0FF),
+                              const Color(0xFFF4F0FF).withValues(alpha: 0.88),
+                              const Color(0xFFF4F0FF).withValues(alpha: 0.28),
                               Colors.transparent,
                               Colors.transparent,
                             ],
