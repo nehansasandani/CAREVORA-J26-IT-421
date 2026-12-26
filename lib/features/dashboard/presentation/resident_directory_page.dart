@@ -206,6 +206,8 @@ class ResidentItem {
   final String? homeGuardianName;
   final String? homeGuardianRelationship;
   final String? homeGuardianPhone;
+  final String? homeGuardianAddress;
+  final bool? homeGuardianAbroad;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
   final String? medicalConditions;
@@ -236,6 +238,8 @@ class ResidentItem {
     this.homeGuardianName,
     this.homeGuardianRelationship,
     this.homeGuardianPhone,
+    this.homeGuardianAddress,
+    this.homeGuardianAbroad,
     this.emergencyContactName,
     this.emergencyContactPhone,
     this.medicalConditions,
@@ -256,6 +260,9 @@ class ResidentItem {
     String? homeGuardianName,
     String? homeGuardianRelationship,
     String? homeGuardianPhone,
+    String? homeGuardianAddress,
+    bool? homeGuardianAbroad,
+    bool clearHomeGuardianAbroad = false,
     String? emergencyContactName,
     String? emergencyContactPhone,
     String? medicalConditions,
@@ -287,6 +294,10 @@ class ResidentItem {
       homeGuardianRelationship:
           homeGuardianRelationship ?? this.homeGuardianRelationship,
       homeGuardianPhone: homeGuardianPhone ?? this.homeGuardianPhone,
+      homeGuardianAddress: homeGuardianAddress ?? this.homeGuardianAddress,
+      homeGuardianAbroad: clearHomeGuardianAbroad
+          ? null
+          : (homeGuardianAbroad ?? this.homeGuardianAbroad),
       emergencyContactName: emergencyContactName ?? this.emergencyContactName,
       emergencyContactPhone:
           emergencyContactPhone ?? this.emergencyContactPhone,
@@ -832,6 +843,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianRelationship:
           (e['homeGuardianRelationship'] as String?)?.trim(),
       homeGuardianPhone: (e['homeGuardianPhone'] as String?)?.trim(),
+      homeGuardianAddress: (e['homeGuardianAddress'] as String?)?.trim(),
+      homeGuardianAbroad: e['homeGuardianAbroad'] is bool
+          ? e['homeGuardianAbroad'] as bool
+          : null,
       emergencyContactName: (e['emergencyContactName'] as String?)?.trim(),
       emergencyContactPhone: rawEmergencyPhone,
       medicalConditions: (e['medicalConditions'] as String?)?.trim(),
@@ -876,6 +891,12 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianRelationship:
           pick(base.homeGuardianRelationship, 'homeGuardianRelationship'),
       homeGuardianPhone: pick(base.homeGuardianPhone, 'homeGuardianPhone'),
+      homeGuardianAddress:
+          pick(base.homeGuardianAddress, 'homeGuardianAddress'),
+      homeGuardianAbroad: base.homeGuardianAbroad ??
+          (cached['homeGuardianAbroad'] is bool
+              ? cached['homeGuardianAbroad'] as bool
+              : null),
       emergencyContactName:
           pick(base.emergencyContactName, 'emergencyContactName'),
       emergencyContactPhone:
@@ -953,7 +974,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         if (res.statusCode == 200) {
           final decoded = jsonDecode(res.body);
           final data = decoded['data'];
-          final updated = data is Map<String, dynamic>
+          final bool serverSupportsGuardianExt = data is Map<String, dynamic> &&
+              (data.containsKey('homeGuardianAddress') ||
+                  data.containsKey('homeGuardianAbroad'));
+          final baseUpdated = data is Map<String, dynamic>
               ? _residentItemFromJson(data)
               : current.copyWith(
                   name: payload.fullName,
@@ -965,6 +989,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   homeGuardianName: payload.homeGuardianName,
                   homeGuardianRelationship: payload.homeGuardianRelationship,
                   homeGuardianPhone: payload.homeGuardianPhone,
+                  homeGuardianAddress: payload.homeGuardianAddress,
+                  homeGuardianAbroad: payload.homeGuardianAbroad,
+                  clearHomeGuardianAbroad: payload.homeGuardianAbroad == null,
                   emergencyContactName: payload.emergencyContactName,
                   emergencyContactPhone: payload.emergencyContactPhone,
                   medicalConditions: payload.medicalConditions,
@@ -976,8 +1003,19 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   pastOccupation: payload.pastOccupation,
                   additionalNotes: payload.additionalNotes,
                 );
+          final updated = serverSupportsGuardianExt
+              ? baseUpdated
+              : baseUpdated.copyWith(
+                  homeGuardianAddress: payload.homeGuardianAddress,
+                  homeGuardianAbroad: payload.homeGuardianAbroad,
+                  clearHomeGuardianAbroad: payload.homeGuardianAbroad == null,
+                );
 
-          await ResidentProfileLocalCache.clear(current.id);
+          if (serverSupportsGuardianExt) {
+            await ResidentProfileLocalCache.clear(current.id);
+          } else {
+            await ResidentProfileLocalCache.save(current.id, payload);
+          }
           if (mounted) {
             setState(() {
               if (_selectedResident?.id == current.id) {
@@ -1015,6 +1053,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianName: payload.homeGuardianName,
       homeGuardianRelationship: payload.homeGuardianRelationship,
       homeGuardianPhone: payload.homeGuardianPhone,
+      homeGuardianAddress: payload.homeGuardianAddress,
+      homeGuardianAbroad: payload.homeGuardianAbroad,
+      clearHomeGuardianAbroad: payload.homeGuardianAbroad == null,
       emergencyContactName: payload.emergencyContactName,
       emergencyContactPhone: payload.emergencyContactPhone,
       medicalConditions: payload.medicalConditions,
@@ -1054,14 +1095,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
     bool isSi,
     List<doc_models.Prescription> liveProviderPrescriptions,
   ) {
-    final resolvedCaregiver = (r.caregiverName.trim().isNotEmpty &&
-            r.caregiverName.trim().toLowerCase() != 'assigned care team')
-        ? r.caregiverName.trim()
-        : (auth.isCaregiver &&
-                auth.userName != null &&
-                auth.userName!.trim().isNotEmpty
-            ? auth.userName!.trim()
-            : r.caregiverName);
+    final resolvedCaregiver = (auth.isCaregiver &&
+            auth.userName != null &&
+            auth.userName!.trim().isNotEmpty)
+        ? auth.userName!.trim()
+        : r.caregiverName.trim();
 
     final mergedDoctorRx = _mergeAndSortPrescriptions(
       r.id,
@@ -1083,6 +1121,8 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
       homeGuardianName: r.homeGuardianName,
       homeGuardianRelationship: r.homeGuardianRelationship,
       homeGuardianPhone: r.homeGuardianPhone,
+      homeGuardianAddress: r.homeGuardianAddress,
+      homeGuardianAbroad: r.homeGuardianAbroad,
       emergencyContactName: r.emergencyContactName,
       emergencyContactPhone: r.emergencyContactPhone,
       medicalConditions: r.medicalConditions,
@@ -2355,8 +2395,14 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         .length;
     final hasEmergencyPhone =
         r.emergencyContactPhone != null && r.emergencyContactPhone!.trim().isNotEmpty;
-    final hasAssignedCg = r.caregiverName.trim().isNotEmpty &&
-        r.caregiverName.trim().toLowerCase() != 'assigned care team';
+    final authState = ref.watch(authProvider).state;
+    final resolvedCaregiverName = (authState.isCaregiver &&
+            authState.userName != null &&
+            authState.userName!.trim().isNotEmpty)
+        ? authState.userName!.trim()
+        : r.caregiverName.trim();
+    final hasAssignedCg = resolvedCaregiverName.isNotEmpty &&
+        resolvedCaregiverName.toLowerCase() != 'assigned care team';
     final shortCheckDate = r.lastAssessmentDate != null &&
             r.lastAssessmentDate!.trim().isNotEmpty
         ? _formatShortCheckDate(r.lastAssessmentDate!, isSi)
@@ -2594,7 +2640,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                           if (hasAssignedCg)
                             _buildResidentMetaChip(
                               icon: Icons.volunteer_activism_outlined,
-                              label: r.caregiverName.trim(),
+                              label: resolvedCaregiverName,
                               bg: AppColors.lavenderBg,
                               fg: AppColors.primary,
                             ),
@@ -2714,25 +2760,21 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
     final backLabel = isSi ? 'නේවාසික ලැයිස්තුවට' : 'Back to Directory';
 
     final riskTier = _classifyResidentRisk(r);
-    final List<Color> ribbonColors;
     final Color riskFg;
     final Color riskBg;
     final Color riskBorder;
     final String riskText;
     if (riskTier == 'High') {
-      ribbonColors = const [Color(0xFFEF4444), Color(0xFFF97316)];
       riskFg = const Color(0xFFDC2626);
       riskBg = const Color(0xFFFEF2F2);
       riskBorder = const Color(0xFFFECACA);
       riskText = isSi ? 'ඉහළ අවදානම්' : 'High Risk';
     } else if (riskTier == 'Moderate') {
-      ribbonColors = const [Color(0xFFF59E0B), Color(0xFFFB923C)];
       riskFg = const Color(0xFFD97706);
       riskBg = const Color(0xFFFFFBEB);
       riskBorder = const Color(0xFFFDE68A);
       riskText = isSi ? 'මධ්‍යම අවධානය' : 'Moderate';
     } else {
-      ribbonColors = const [Color(0xFF4F46E5), Color(0xFF0D9488)];
       riskFg = const Color(0xFF059669);
       riskBg = const Color(0xFFECFDF5);
       riskBorder = const Color(0xFFA7F3D0);
@@ -2757,34 +2799,27 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.22), width: 1.3),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE5E0F3), width: 1.2),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
+                color: AppColors.navy.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(21),
+            borderRadius: BorderRadius.circular(19),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  height: 5,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: ribbonColors),
-                  ),
-                ),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Colors.white, Color(0xFFFAF9FF)],
+                      colors: [Colors.white, Color(0xFFFAF8FF)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -2794,10 +2829,14 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                       final isNarrow = bannerBox.maxWidth < 640;
 
                       final avatarWidget = Container(
-                        padding: const EdgeInsets.all(3),
+                        padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: LinearGradient(colors: ribbonColors),
+                          color: AppColors.lavenderBg,
+                          border: Border.all(
+                            color: const Color(0xFFDCD3F8),
+                            width: 1.5,
+                          ),
                         ),
                         child: Container(
                           padding: const EdgeInsets.all(2),
@@ -2814,28 +2853,28 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                       );
 
                       final backButton = Material(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(13),
+                        color: AppColors.lavenderBg,
+                        borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           onTap: _clearSelectedResident,
-                          borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(12),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.45)),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFDCD3F8)),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(LucideIcons.arrowLeft, size: 15, color: AppColors.primaryDeep),
+                                const Icon(LucideIcons.arrowLeft, size: 15, color: AppColors.primary),
                                 const SizedBox(width: 6),
                                 Text(
                                   backLabel,
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryDeep,
+                                    color: AppColors.primary,
                                   ),
                                 ),
                               ],
@@ -2910,7 +2949,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                         builder: (context, pulseBox) {
                           final cogTile = _buildProfilePulseMetric(
                             icon: LucideIcons.brain,
-                            color: const Color(0xFF6D28D9),
+                            color: AppColors.primary,
                             label: isSi ? 'මතක ලකුණු' : 'Cognitive Score',
                             value: latestCogVal != null
                                 ? '${latestCogVal.toStringAsFixed(1)}%'
@@ -2918,7 +2957,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                           );
                           final emoTile = _buildProfilePulseMetric(
                             icon: LucideIcons.heartHandshake,
-                            color: const Color(0xFFDB2777),
+                            color: AppColors.primary,
                             label: isSi ? 'මානසික සුවතාවය' : 'Emotional Score',
                             value: latestEmoVal != null
                                 ? '${latestEmoVal.toStringAsFixed(1)}%'
@@ -2926,7 +2965,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                           );
                           final gameTile = _buildProfilePulseMetric(
                             icon: LucideIcons.gamepad2,
-                            color: const Color(0xFF0D9488),
+                            color: AppColors.primary,
                             label: isSi ? 'මතක ක්‍රීඩා වාර' : 'Memory Sessions',
                             value: isSi
                                 ? 'වාර $gameSessions'
@@ -3005,7 +3044,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           subtitle: isSi
               ? 'පෞද්ගලික, භාරකරු, හදිසි ඇමතුම්, රෝග සහ රැකියා පසුබිම'
               : 'Personal identity, guardians, SOS contact, illnesses & career',
-          gradientColors: const [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+          gradientColors: const [AppColors.primary, AppColors.primaryDeep],
         ),
         const SizedBox(height: 12),
 
@@ -3029,12 +3068,12 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           children: [
             Expanded(
               child: Container(
-                height: 1.4,
+                height: 1.2,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
                       Colors.transparent,
-                      const Color(0xFF4F46E5).withValues(alpha: 0.25),
+                      AppColors.primary.withValues(alpha: 0.22),
                     ],
                   ),
                 ),
@@ -3044,45 +3083,38 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
               margin: const EdgeInsets.symmetric(horizontal: 14),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.lavenderBg,
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.2),
+                  color: const Color(0xFFDCD3F8),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.07),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 7,
-                    height: 7,
+                    width: 6.5,
+                    height: 6.5,
                     decoration: const BoxDecoration(
-                      color: Color(0xFF6D28D9),
+                      color: AppColors.primary,
                       shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 5),
                   Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFDB2777),
+                    width: 6.5,
+                    height: 6.5,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.6),
                       shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 5),
                   Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF0D9488),
+                    width: 6.5,
+                    height: 6.5,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.35),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -3092,7 +3124,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                     style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.primaryDeep,
+                      color: AppColors.primary,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -3101,11 +3133,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
             ),
             Expanded(
               child: Container(
-                height: 1.4,
+                height: 1.2,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      const Color(0xFF0D9488).withValues(alpha: 0.28),
+                      AppColors.primary.withValues(alpha: 0.22),
                       Colors.transparent,
                     ],
                   ),
@@ -3126,51 +3158,32 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           subtitle: isSi
               ? 'මතක (Cognitive), මානසික (Emotional) සහ ශරීර සෞඛ්‍ය (Metabolic) ප්‍රතිඵල තෝරා බලන්න'
               : 'Select Cognitive, Emotional, or Metabolic wellness tabs below to inspect clinical progress',
-          gradientColors: const [Color(0xFF0D9488), Color(0xFF4F46E5)],
+          gradientColors: const [AppColors.primary, AppColors.primaryDeep],
         ),
         const SizedBox(height: 12),
 
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(24),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: const Color(0xFF0D9488).withValues(alpha: 0.2),
-              width: 1.25,
+              color: const Color(0xFFE5E0F3),
+              width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F766E).withValues(alpha: 0.06),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+                color: AppColors.navy.withValues(alpha: 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(23),
+            borderRadius: BorderRadius.circular(19),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Tri-domain accent bar (Cognitive • Emotional • Metabolic)
-                Container(
-                  height: 4.5,
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Color(0xFF6D28D9),
-                        Color(0xFFDB2777),
-                        Color(0xFF0D9488),
-                      ],
-                    ),
-                  ),
-                ),
                 Padding(
                   padding: const EdgeInsets.all(18),
                   child: Column(
@@ -3282,9 +3295,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: color.withValues(alpha: 0.16)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
       ),
       child: Row(
         children: [
@@ -3292,16 +3305,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.lavenderBg,
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: color.withValues(alpha: 0.2)),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.08),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              border: Border.all(color: const Color(0xFFE4DCF9)),
             ),
             child: Icon(icon, size: 18, color: color),
           ),
@@ -3323,10 +3329,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                 const SizedBox(height: 1),
                 Text(
                   value,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: color,
+                    color: AppColors.navy,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -3385,10 +3391,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           subtitle: isSi ? 'පරීක්ෂණ සහ මතක ක්‍රීඩා' : 'Assessments & Memory Games',
           icon: LucideIcons.brain,
           primaryColor: AppColors.primary,
-          activeGradient: const [Color(0xFF6C5CE7), Color(0xFF8B5CF6)],
+          activeGradient: const [AppColors.primary, AppColors.primaryDeep],
           tag: cogTag,
-          tagBg: AppColors.primarySoft,
-          tagFg: AppColors.primaryDeep,
+          tagBg: AppColors.lavenderBg,
+          tagFg: AppColors.primary,
         );
 
         final emoBtn = _buildDomainTabButton(
@@ -3396,11 +3402,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           title: isSi ? 'මානසික සුවතාවය' : 'Emotional Wellness',
           subtitle: isSi ? 'හැඟීම් විශ්ලේෂණය සහ AI වාර්තා' : 'Affective Telemetry & SHAP AI',
           icon: LucideIcons.heartHandshake,
-          primaryColor: const Color(0xFFDB2777),
-          activeGradient: const [Color(0xFFDB2777), Color(0xFFF43F5E)],
+          primaryColor: AppColors.primary,
+          activeGradient: const [AppColors.primary, AppColors.primaryDeep],
           tag: emoTag,
-          tagBg: const Color(0xFFFCE7F3),
-          tagFg: const Color(0xFFBE185D),
+          tagBg: AppColors.lavenderBg,
+          tagFg: AppColors.primary,
         );
 
         final metBtn = _buildDomainTabButton(
@@ -3408,11 +3414,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
           title: isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic Wellness',
           subtitle: isSi ? 'දියවැඩියා සහ හෘද අවදානම් පරීක්ෂාව' : 'NHANES Risk Screenings',
           icon: LucideIcons.activity,
-          primaryColor: const Color(0xFF059669),
-          activeGradient: const [Color(0xFF059669), Color(0xFF10B981)],
+          primaryColor: AppColors.primary,
+          activeGradient: const [AppColors.primary, AppColors.primaryDeep],
           tag: overallMet,
-          tagBg: const Color(0xFFD1FAE5),
-          tagFg: const Color(0xFF047857),
+          tagBg: AppColors.lavenderBg,
+          tagFg: AppColors.primary,
         );
 
         if (isStacked) {
@@ -3947,15 +3953,6 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 4,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF4F46E5), Color(0xFF8B5CF6)],
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -4989,15 +4986,6 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 4,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF059669), Color(0xFF14B8A6)],
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -5314,15 +5302,6 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              height: 4,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF0D9488), Color(0xFF6366F1)],
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -5333,12 +5312,11 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFCCFBF1), Color(0xFFE0E7FF)],
-                          ),
+                          color: AppColors.lavenderBg,
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE4DCF9)),
                         ),
-                        child: const Icon(LucideIcons.gamepad2, color: Color(0xFF0F766E), size: 20),
+                        child: const Icon(LucideIcons.gamepad2, color: AppColors.primary, size: 20),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -5430,13 +5408,13 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
 
                           final Color bannerColor = isGood
                               ? const Color(0xFF047857)
-                              : (isDecline ? const Color(0xFFB45309) : const Color(0xFF1D4ED8));
+                              : (isDecline ? const Color(0xFFB45309) : AppColors.primary);
                           final Color bannerBg = isGood
                               ? const Color(0xFFECFDF5)
-                              : (isDecline ? const Color(0xFFFEF3C7) : const Color(0xFFEFF6FF));
+                              : (isDecline ? const Color(0xFFFEF3C7) : AppColors.lavenderBg);
                           final Color bannerBorder = isGood
                               ? const Color(0xFFA7F3D0)
-                              : (isDecline ? const Color(0xFFFDE68A) : const Color(0xFFBFDBFE));
+                              : (isDecline ? const Color(0xFFFDE68A) : const Color(0xFFDCD3F8));
                           final IconData bannerIcon = isGood
                               ? LucideIcons.checkCircle2
                               : (isDecline ? LucideIcons.alertTriangle : LucideIcons.activity);
@@ -5559,12 +5537,10 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFF0FDFA), Color(0xFFECFDF5)],
-                              ),
+                              color: const Color(0xFFFAF8FF),
                               borderRadius: BorderRadius.circular(13),
                               border: Border.all(
-                                color: const Color(0xFFCCFBF1),
+                                color: const Color(0xFFE5E0F3),
                               ),
                             ),
                             child: Row(
@@ -5587,7 +5563,7 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                                   style: const TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F766E),
+                                    color: AppColors.primaryDeep,
                                   ),
                                 ),
                               ],
@@ -5656,8 +5632,9 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0F766E),
-                          side: const BorderSide(color: Color(0xFF0D9488)),
+                          foregroundColor: AppColors.primary,
+                          backgroundColor: AppColors.lavenderBg.withValues(alpha: 0.45),
+                          side: const BorderSide(color: Color(0xFFDCD3F8)),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),

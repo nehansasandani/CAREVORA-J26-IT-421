@@ -2549,7 +2549,7 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
             constraints: const BoxConstraints(minHeight: 196),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: const Color(0xFFFAF8FF),
               borderRadius: BorderRadius.circular(22),
               boxShadow: [
                 BoxShadow(
@@ -2568,21 +2568,58 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
             ),
             child: Stack(
               children: [
+                // Full-bleed edge-to-edge ambient backdrop (curtains left, sunlit window & garden right)
                 Positioned.fill(
-                  child: Image.asset(
-                    'assets/images/elder_cognitive_hero.jpg',
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0.15, -0.35),
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, _, _) => Image.asset(
-                      'assets/images/journey_memory.jpg',
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      'assets/images/elder_cognitive_hero.jpg',
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const ColoredBox(
-                        color: AppColors.lavenderBg,
+                      alignment: const Alignment(0.0, -1.0),
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, _, _) => Image.asset(
+                        'assets/images/journey_memory.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: AppColors.lavenderBg,
+                        ),
                       ),
                     ),
                   ),
                 ),
+                // Sharp perfectly-framed subject showcase (lady + teacup + tablet) feathered seamlessly into backdrop
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: const Alignment(0.52, 0.0),
+                      child: FractionallySizedBox(
+                        widthFactor: 0.50,
+                        heightFactor: 1.0,
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (rect) => const LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            stops: [0.0, 0.14, 0.88, 1.0],
+                            colors: [
+                              Colors.transparent,
+                              Colors.white,
+                              Colors.white,
+                              Colors.transparent,
+                            ],
+                          ).createShader(rect),
+                          child: Image.asset(
+                            'assets/images/elder_cognitive_hero.jpg',
+                            fit: BoxFit.cover,
+                            alignment: const Alignment(0.0, -0.06),
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Overview-style soft translucent left readability veil (full-bleed photo stays crisp right to the edge)
                 Positioned.fill(
                   child: IgnorePointer(
                     child: DecoratedBox(
@@ -2590,12 +2627,11 @@ class _AssessmentSessionPageState extends ConsumerState<AssessmentSessionPage>
                         gradient: LinearGradient(
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
-                          stops: const [0.0, 0.26, 0.38, 0.48, 1.0],
+                          stops: const [0.0, 0.34, 0.50, 1.0],
                           colors: [
                             Colors.white.withValues(alpha: 0.90),
-                            Colors.white.withValues(alpha: 0.78),
-                            Colors.white.withValues(alpha: 0.32),
-                            Colors.transparent,
+                            Colors.white.withValues(alpha: 0.72),
+                            Colors.white.withValues(alpha: 0.12),
                             Colors.transparent,
                           ],
                         ),

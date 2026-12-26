@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -2572,316 +2570,266 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. FLAGSHIP AURORA HERO HEADER (Depth Glows + Orbit Emblem + Live Progress Ring + CTA)
-            Stack(
-              children: [
-                Positioned.fill(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Color(0xFF2E2A78),
-                          Color(0xFF5B21B6),
-                          Color(0xFF0D9488),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                  ),
+            // 1. CAREVORA SOFT LAVENDER HERO HEADER
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFFF6F2FF),
+                    Color(0xFFFAF8FF),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                // Soft Ambient Radial Highlights (zero clutter, high polish)
-                Positioned(
-                  right: -40,
-                  top: -55,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 210,
-                      height: 210,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            const Color(0xFF5EEAD4).withValues(alpha: 0.24),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFE5E0F3), width: 1.1),
                 ),
-                Positioned(
-                  left: 160,
-                  bottom: -80,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 220,
-                      height: 220,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            const Color(0xFFA78BFA).withValues(alpha: 0.22),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 22,
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 22,
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isCompact = constraints.maxWidth < 760;
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isCompact = constraints.maxWidth < 760;
 
-                      final leftHero = Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const _AnimatedMindOrbitEmblem(size: 62),
-                          const SizedBox(width: 16),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Text(
-                                      isSi
-                                          ? 'මතක සත්කාර සැලසුම'
-                                          : 'Cognitive Care Plan',
-                                      style: const TextStyle(
-                                        fontSize: 21,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                        letterSpacing: -0.35,
+                    final leftHero = Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const _AnimatedMindOrbitEmblem(size: 62),
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    isSi
+                                        ? 'මතක සත්කාර සැලසුම'
+                                        : 'Cognitive Care Plan',
+                                    style: const TextStyle(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.navy,
+                                      letterSpacing: -0.35,
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: rec.badgeBg,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: rec.badgeColor.withValues(
+                                          alpha: 0.25,
+                                        ),
                                       ),
                                     ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 3.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: rec.badgeBg,
-                                        borderRadius: BorderRadius.circular(99),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.12,
-                                            ),
-                                            blurRadius: 6,
-                                            offset: const Offset(0, 2),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          rec.icon,
+                                          size: 12,
+                                          color: rec.badgeColor,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          _localizeRiskLabel(
+                                            rec.categoryLabel,
+                                            isSi,
                                           ),
-                                        ],
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            rec.icon,
-                                            size: 12,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
                                             color: rec.badgeColor,
                                           ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            _localizeRiskLabel(
-                                              rec.categoryLabel,
-                                              isSi,
-                                            ),
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                              color: rec.badgeColor,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  recTitle,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.92),
                                   ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                recTitle,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.body,
                                 ),
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  _buildHeroGlassPill(
+                                    icon: LucideIcons.sparkles,
+                                    iconColor: AppColors.primary,
+                                    label: isSi
+                                        ? 'අවසන් ලකුණු: $accuracyStr'
+                                        : 'Latest Score: $accuracyStr',
+                                  ),
+                                  _buildHeroGlassPill(
+                                    icon: LucideIcons.clock,
+                                    iconColor: AppColors.primary,
+                                    label: dateStr,
+                                  ),
+                                  if (focusSkill != null)
                                     _buildHeroGlassPill(
-                                      icon: LucideIcons.sparkles,
-                                      iconColor: const Color(0xFF5EEAD4),
+                                      icon: LucideIcons.target,
+                                      iconColor: AppColors.primary,
                                       label: isSi
-                                          ? 'අවසන් ලකුණු: $accuracyStr'
-                                          : 'Latest Score: $accuracyStr',
+                                          ? 'අවධානය: ${focusSkill.$2} (${focusSkill.$3.round()}%)'
+                                          : 'Focus: ${focusSkill.$2} (${focusSkill.$3.round()}%)',
                                     ),
-                                    _buildHeroGlassPill(
-                                      icon: LucideIcons.clock,
-                                      iconColor: Colors.white.withValues(
-                                        alpha: 0.85,
-                                      ),
-                                      label: dateStr,
-                                    ),
-                                    if (focusSkill != null)
-                                      _buildHeroGlassPill(
-                                        icon: LucideIcons.target,
-                                        iconColor: const Color(0xFFFDE68A),
-                                        label: isSi
-                                            ? 'අවධානය: ${focusSkill.$2} (${focusSkill.$3.round()}%)'
-                                            : 'Focus: ${focusSkill.$2} (${focusSkill.$3.round()}%)',
-                                      ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+
+                    final rightCluster = Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        // Clean Care Completion Ring Pill
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFFDCD3F8),
                             ),
                           ),
-                        ],
-                      );
-
-                      final rightCluster = Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          // Frosted Care Completion Ring Pill
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(15),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.26),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: 34,
-                                  height: 34,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      CircularProgressIndicator(
-                                        value: progressRatio,
-                                        strokeWidth: 3.8,
-                                        strokeCap: StrokeCap.round,
-                                        backgroundColor: Colors.white
-                                            .withValues(alpha: 0.22),
-                                        color: allDone
-                                            ? const Color(0xFF6EE7B7)
-                                            : const Color(0xFF5EEAD4),
-                                      ),
-                                      Text(
-                                        '${(progressRatio * 100).round()}%',
-                                        style: const TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w900,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: Stack(
+                                  alignment: Alignment.center,
                                   children: [
-                                    Text(
-                                      isSi ? 'අද ප්‍රගතිය' : "Today's Plan",
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.8,
-                                        ),
-                                      ),
+                                    CircularProgressIndicator(
+                                      value: progressRatio,
+                                      strokeWidth: 3.8,
+                                      strokeCap: StrokeCap.round,
+                                      backgroundColor:
+                                          const Color(0xFFEDE9FE),
+                                      color: allDone
+                                          ? const Color(0xFF059669)
+                                          : AppColors.primary,
                                     ),
                                     Text(
-                                      isSi
-                                          ? '$doneCount / ${recActions.length} සම්පූර්ණයි'
-                                          : '$doneCount of ${recActions.length} done',
+                                      '${(progressRatio * 100).round()}%',
                                       style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.navy,
                                       ),
                                     ),
                                   ],
                                 ),
-                              ],
+                              ),
+                              const SizedBox(width: 10),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    isSi ? 'අද ප්‍රගතිය' : "Today's Plan",
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                  Text(
+                                    isSi
+                                        ? '$doneCount / ${recActions.length} සම්පූර්ණයි'
+                                        : '$doneCount of ${recActions.length} done',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () =>
+                              context.go('/dashboard/cognitive/session'),
+                          icon: const Icon(LucideIcons.barChart2, size: 15),
+                          label: Text(
+                            isSi
+                                ? 'සතිපතා මතක වාර්තාව'
+                                : 'Weekly Cognitive Report',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          ElevatedButton.icon(
-                            onPressed: () =>
-                                context.go('/dashboard/cognitive/session'),
-                            icon: const Icon(LucideIcons.barChart2, size: 15),
-                            label: Text(
-                              isSi
-                                  ? 'සතිපතා මතක වාර්තාව'
-                                  : 'Weekly Cognitive Report',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                              ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 13,
                             ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF312E81),
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 13,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        ],
-                      );
+                        ),
+                      ],
+                    );
 
-                      if (isCompact) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            leftHero,
-                            const SizedBox(height: 16),
-                            rightCluster,
-                          ],
-                        );
-                      }
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                    if (isCompact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: leftHero),
-                          const SizedBox(width: 16),
+                          leftHero,
+                          const SizedBox(height: 16),
                           rightCluster,
                         ],
                       );
-                    },
-                  ),
+                    }
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: leftHero),
+                        const SizedBox(width: 16),
+                        rightCluster,
+                      ],
+                    );
+                  },
                 ),
-              ],
+              ),
             ),
 
             // 2. SMART AT-A-GLANCE CARE SNAPSHOT STRIP
@@ -2909,8 +2857,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                   if (focusSkill != null)
                     _buildSmartSnapshotPill(
                       icon: LucideIcons.crosshair,
-                      iconBg: const Color(0xFFEEF2FF),
-                      iconColor: const Color(0xFF4F46E5),
+                      iconBg: AppColors.lavenderBg,
+                      iconColor: AppColors.primary,
                       label: isSi
                           ? 'ප්‍රධාන ඉලක්ක අංශය'
                           : 'Primary Focus Skill',
@@ -2918,8 +2866,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                     ),
                   _buildSmartSnapshotPill(
                     icon: LucideIcons.gamepad2,
-                    iconBg: const Color(0xFFF3E8FF),
-                    iconColor: const Color(0xFF7C3AED),
+                    iconBg: AppColors.lavenderBg,
+                    iconColor: AppColors.primary,
                     label: isSi ? 'නිර්දේශිත ක්‍රීඩාව' : 'Recommended Game',
                     value: gameSessionsCount > 0
                         ? '$recommendedGame • $gameSessionsCount'
@@ -2927,8 +2875,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                   ),
                   _buildSmartSnapshotPill(
                     icon: LucideIcons.calendarCheck,
-                    iconBg: const Color(0xFFCCFBF1),
-                    iconColor: const Color(0xFF0F766E),
+                    iconBg: AppColors.lavenderBg,
+                    iconColor: AppColors.primary,
                     label: isSi ? 'මීළඟ සමාලෝචනය' : 'Next Review Target',
                     value: reviewCountdownLabel != null
                         ? '$nextReviewDateText ($reviewCountdownLabel)'
@@ -2957,14 +2905,13 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: allDone
-                                ? const Color(0xFF99F6E4)
-                                : const Color(0xFFE6DFFA),
-                            width: 1.25,
+                                ? const Color(0xFFA7F3D0)
+                                : const Color(0xFFE5E0F3),
+                            width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF4F46E5)
-                                  .withValues(alpha: 0.045),
+                              color: AppColors.navy.withValues(alpha: 0.04),
                               blurRadius: 16,
                               offset: const Offset(0, 5),
                             ),
@@ -2979,34 +2926,22 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 Container(
                                   padding: const EdgeInsets.all(9),
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: allDone
-                                          ? const [
-                                              Color(0xFF0D9488),
-                                              Color(0xFF10B981),
-                                            ]
-                                          : const [
-                                              Color(0xFF4F46E5),
-                                              Color(0xFF7C3AED),
-                                            ],
-                                    ),
+                                    color: allDone
+                                        ? const Color(0xFFECFDF5)
+                                        : AppColors.lavenderBg,
                                     borderRadius: BorderRadius.circular(12),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color:
-                                            (allDone
-                                                    ? const Color(0xFF0D9488)
-                                                    : const Color(0xFF4F46E5))
-                                                .withValues(alpha: 0.24),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
+                                    border: Border.all(
+                                      color: allDone
+                                          ? const Color(0xFFA7F3D0)
+                                          : const Color(0xFFE4DCF9),
+                                    ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     LucideIcons.listChecks,
                                     size: 18,
-                                    color: Colors.white,
+                                    color: allDone
+                                        ? const Color(0xFF059669)
+                                        : AppColors.primary,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -3073,12 +3008,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     decoration: BoxDecoration(
                                       color: allDone
                                           ? const Color(0xFFF1F5F9)
-                                          : const Color(0xFFEEF2FF),
+                                          : AppColors.lavenderBg,
                                       borderRadius: BorderRadius.circular(99),
                                       border: Border.all(
                                         color: allDone
                                             ? const Color(0xFFCBD5E1)
-                                            : const Color(0xFFC7D2FE),
+                                            : const Color(0xFFDCD3F8),
                                       ),
                                     ),
                                     child: Text(
@@ -3092,7 +3027,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                         fontWeight: FontWeight.w800,
                                         color: allDone
                                             ? const Color(0xFF475569)
-                                            : const Color(0xFF4F46E5),
+                                            : AppColors.primary,
                                       ),
                                     ),
                                   ),
@@ -3126,7 +3061,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
                                     color: allDone
-                                        ? const Color(0xFF0F766E)
+                                        ? const Color(0xFF059669)
                                         : AppColors.navy,
                                   ),
                                 ),
@@ -3136,8 +3071,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800,
                                     color: allDone
-                                        ? const Color(0xFF0D9488)
-                                        : const Color(0xFF4F46E5),
+                                        ? const Color(0xFF059669)
+                                        : AppColors.primary,
                                   ),
                                 ),
                               ],
@@ -3158,8 +3093,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     minHeight: 7,
                                     backgroundColor: const Color(0xFFEDE9FE),
                                     color: allDone
-                                        ? const Color(0xFF0D9488)
-                                        : const Color(0xFF4F46E5),
+                                        ? const Color(0xFF059669)
+                                        : AppColors.primary,
                                   );
                                 },
                               ),
@@ -3207,25 +3142,17 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                           vertical: 12,
                                         ),
                                         decoration: BoxDecoration(
-                                          gradient: isChecked
-                                              ? const LinearGradient(
-                                                  colors: [
-                                                    Color(0xFFF0FDFA),
-                                                    Color(0xFFECFDF5),
-                                                  ],
-                                                )
-                                              : null,
                                           color: isChecked
-                                              ? null
-                                              : const Color(0xFFFAF9FF),
+                                              ? const Color(0xFFECFDF5)
+                                              : const Color(0xFFFAF8FF),
                                           borderRadius: BorderRadius.circular(
                                             14,
                                           ),
                                           border: Border.all(
                                             color: isChecked
-                                                ? const Color(0xFF5EEAD4)
-                                                : const Color(0xFFE9E3FA),
-                                            width: isChecked ? 1.4 : 1.0,
+                                                ? const Color(0xFFA7F3D0)
+                                                : const Color(0xFFE5E0F3),
+                                            width: isChecked ? 1.3 : 1.0,
                                           ),
                                         ),
                                         child: Row(
@@ -3241,32 +3168,15 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                               alignment: Alignment.center,
                                               decoration: BoxDecoration(
                                                 color: isChecked
-                                                    ? const Color(0xFF0D9488)
+                                                    ? const Color(0xFF059669)
                                                     : Colors.white,
                                                 shape: BoxShape.circle,
                                                 border: Border.all(
                                                   color: isChecked
-                                                      ? const Color(0xFF0D9488)
-                                                      : const Color(0xFFC7D2FE),
+                                                      ? const Color(0xFF059669)
+                                                      : const Color(0xFFDCD3F8),
                                                   width: 1.5,
                                                 ),
-                                                boxShadow: isChecked
-                                                    ? [
-                                                        BoxShadow(
-                                                          color:
-                                                              const Color(
-                                                                0xFF0D9488,
-                                                              ).withValues(
-                                                                alpha: 0.22,
-                                                              ),
-                                                          blurRadius: 6,
-                                                          offset: const Offset(
-                                                            0,
-                                                            2,
-                                                          ),
-                                                        ),
-                                                      ]
-                                                    : null,
                                               ),
                                               child: isChecked
                                                   ? const Icon(
@@ -3277,9 +3187,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                   : Icon(
                                                       catIcon,
                                                       size: 13.5,
-                                                      color: const Color(
-                                                        0xFF4F46E5,
-                                                      ),
+                                                      color: AppColors.primary,
                                                     ),
                                             ),
                                             const SizedBox(width: 12),
@@ -3300,11 +3208,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                               FontWeight.w800,
                                                           color: isChecked
                                                               ? const Color(
-                                                                  0xFF0D9488,
+                                                                  0xFF059669,
                                                                 )
-                                                              : const Color(
-                                                                  0xFF6366F1,
-                                                                ),
+                                                              : AppColors.primary,
                                                         ),
                                                       ),
                                                       const SizedBox(width: 6),
@@ -3317,11 +3223,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                         decoration: BoxDecoration(
                                                           color: isChecked
                                                               ? const Color(
-                                                                  0xFFCCFBF1,
+                                                                  0xFFD1FAE5,
                                                                 )
-                                                              : const Color(
-                                                                  0xFFEEF2FF,
-                                                                ),
+                                                              : AppColors.lavenderBg,
                                                           borderRadius:
                                                               BorderRadius.circular(
                                                                 6,
@@ -3335,11 +3239,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                                 FontWeight.w700,
                                                             color: isChecked
                                                                 ? const Color(
-                                                                    0xFF0F766E,
+                                                                    0xFF047857,
                                                                   )
-                                                                : const Color(
-                                                                    0xFF4F46E5,
-                                                                  ),
+                                                                : AppColors.primary,
                                                           ),
                                                         ),
                                                       ),
@@ -3354,7 +3256,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                           FontWeight.w600,
                                                       color: isChecked
                                                           ? const Color(
-                                                              0xFF0F766E,
+                                                              0xFF047857,
                                                             )
                                                           : AppColors.navy,
                                                       decoration: isChecked
@@ -3374,7 +3276,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                   : LucideIcons.circle,
                                               size: 18,
                                               color: isChecked
-                                                  ? const Color(0xFF0D9488)
+                                                  ? const Color(0xFF059669)
                                                   : const Color(0xFFD1D5DB),
                                             ),
                                           ],
@@ -3394,20 +3296,15 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFFFFFF), Color(0xFFF6F4FF)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFDDD6FE),
-                            width: 1.25,
+                            color: const Color(0xFFE5E0F3),
+                            width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF4F46E5)
-                                  .withValues(alpha: 0.05),
+                              color: AppColors.navy.withValues(alpha: 0.04),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -3421,18 +3318,16 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 Container(
                                   padding: const EdgeInsets.all(9),
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF4F46E5),
-                                        Color(0xFF7C3AED),
-                                      ],
-                                    ),
+                                    color: AppColors.lavenderBg,
                                     borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(
+                                      color: const Color(0xFFE4DCF9),
+                                    ),
                                   ),
                                   child: const Icon(
                                     LucideIcons.gamepad2,
                                     size: 17,
-                                    color: Colors.white,
+                                    color: AppColors.primary,
                                   ),
                                 ),
                                 const SizedBox(width: 11),
@@ -3470,10 +3365,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEEF2FF),
+                                      color: AppColors.lavenderBg,
                                       borderRadius: BorderRadius.circular(99),
                                       border: Border.all(
-                                        color: const Color(0xFFC7D2FE),
+                                        color: const Color(0xFFDCD3F8),
                                       ),
                                     ),
                                     child: Text(
@@ -3483,7 +3378,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                       style: const TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
-                                        color: Color(0xFF4F46E5),
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                   ),
@@ -3495,10 +3390,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                               width: double.infinity,
                               padding: const EdgeInsets.all(13),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: const Color(0xFFFAF8FF),
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: const Color(0xFFE5DEFF),
+                                  color: const Color(0xFFE5E0F3),
                                 ),
                               ),
                               child: Column(
@@ -3514,12 +3409,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                           vertical: 5,
                                         ),
                                         decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFF4F46E5),
-                                              Color(0xFF6D28D9),
-                                            ],
-                                          ),
+                                          color: AppColors.primary,
                                           borderRadius: BorderRadius.circular(
                                             99,
                                           ),
@@ -3551,12 +3441,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                             vertical: 5,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFFF5F3FF),
+                                            color: Colors.white,
                                             borderRadius: BorderRadius.circular(
                                               99,
                                             ),
                                             border: Border.all(
-                                              color: const Color(0xFFDDD6FE),
+                                              color: const Color(0xFFDCD3F8),
                                             ),
                                           ),
                                           child: Text(
@@ -3566,7 +3456,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                             style: const TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
-                                              color: Color(0xFF4F46E5),
+                                              color: AppColors.primary,
                                             ),
                                           ),
                                         ),
@@ -3592,11 +3482,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 vertical: 9,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEEF2FF)
-                                    .withValues(alpha: 0.65),
+                                color: AppColors.lavenderBg,
                                 borderRadius: BorderRadius.circular(11),
                                 border: Border.all(
-                                  color: const Color(0xFFD9D6FE),
+                                  color: const Color(0xFFE4DCF9),
                                 ),
                               ),
                               child: Row(
@@ -3604,7 +3493,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                   const Icon(
                                     LucideIcons.target,
                                     size: 14,
-                                    color: Color(0xFF4F46E5),
+                                    color: AppColors.primary,
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -3628,20 +3517,15 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFFFFFF), Color(0xFFF0FDFA)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFF99F6E4),
-                            width: 1.25,
+                            color: const Color(0xFFE5E0F3),
+                            width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0D9488)
-                                  .withValues(alpha: 0.05),
+                              color: AppColors.navy.withValues(alpha: 0.04),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -3655,18 +3539,16 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 Container(
                                   padding: const EdgeInsets.all(9),
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFF0D9488),
-                                        Color(0xFF14B8A6),
-                                      ],
-                                    ),
+                                    color: AppColors.lavenderBg,
                                     borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(
+                                      color: const Color(0xFFE4DCF9),
+                                    ),
                                   ),
                                   child: const Icon(
                                     LucideIcons.calendarClock,
                                     size: 17,
-                                    color: Colors.white,
+                                    color: AppColors.primary,
                                   ),
                                 ),
                                 const SizedBox(width: 11),
@@ -3690,7 +3572,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                         style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF0F766E),
+                                          color: AppColors.primary,
                                         ),
                                       ),
                                     ],
@@ -3726,10 +3608,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                   vertical: 9,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: const Color(0xFFFAF8FF),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: const Color(0xFFCCFBF1),
+                                    color: const Color(0xFFE5E0F3),
                                   ),
                                 ),
                                 child: Row(
@@ -3768,7 +3650,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     const Icon(
                                       LucideIcons.arrowRight,
                                       size: 14,
-                                      color: Color(0xFF0D9488),
+                                      color: AppColors.primary,
                                     ),
                                     Expanded(
                                       child: Column(
@@ -3780,7 +3662,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                             style: const TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w700,
-                                              color: Color(0xFF0F766E),
+                                              color: AppColors.primary,
                                             ),
                                           ),
                                           const SizedBox(height: 2),
@@ -3789,7 +3671,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w900,
-                                              color: Color(0xFF0F766E),
+                                              color: AppColors.primary,
                                             ),
                                           ),
                                         ],
@@ -3814,10 +3696,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                               width: double.infinity,
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.9),
+                                color: const Color(0xFFFAF8FF),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: const Color(0xFFCCFBF1),
+                                  color: const Color(0xFFE5E0F3),
                                 ),
                               ),
                               child: Column(
@@ -3830,7 +3712,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                     style: const TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0F766E),
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -3884,14 +3766,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                       vertical: 4,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(
-                                                    0xFFF0FDFA,
-                                                  ),
+                                                  color: Colors.white,
                                                   borderRadius:
                                                       BorderRadius.circular(99),
                                                   border: Border.all(
                                                     color: const Color(
-                                                      0xFF99F6E4,
+                                                      0xFFDCD3F8,
                                                     ),
                                                   ),
                                                 ),
@@ -3900,7 +3780,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                                   style: const TextStyle(
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.w700,
-                                                    color: Color(0xFF0F766E),
+                                                    color: AppColors.primary,
                                                   ),
                                                 ),
                                               ),
@@ -3967,14 +3847,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFF5F3FF), Color(0xFFF0FDFA)],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
+                      color: const Color(0xFFFAF8FF),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: const Color(0xFFE4DDFB),
+                        color: const Color(0xFFE5E0F3),
                         width: 1.1,
                       ),
                     ),
@@ -3990,16 +3866,16 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                             Container(
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: AppColors.lavenderBg,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: const Color(0xFFDDD6FE),
+                                  color: const Color(0xFFE4DCF9),
                                 ),
                               ),
                               child: const Icon(
                                 LucideIcons.sparkles,
                                 size: 15,
-                                color: Color(0xFF4F46E5),
+                                color: AppColors.primary,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -4033,10 +3909,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF4F46E5),
+                                foregroundColor: AppColors.primary,
                                 backgroundColor: Colors.white,
                                 side: const BorderSide(
-                                  color: Color(0xFFC7D2FE),
+                                  color: Color(0xFFDCD3F8),
                                 ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 13,
@@ -4064,7 +3940,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 ),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4F46E5),
+                                backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(
@@ -4098,9 +3974,9 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+        border: Border.all(color: const Color(0xFFDCD3F8)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -4112,7 +3988,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppColors.navy,
             ),
           ),
         ],
@@ -7014,68 +6890,29 @@ class _FloatingCarePlanCardWrapperState
 // ANIMATED DAILY COGNITIVE CARE RHYTHM SHOWCASE BANNER (CARE PLANS ONLY)
 // =============================================================================
 
-class _AnimatedMindOrbitEmblem extends StatefulWidget {
+class _AnimatedMindOrbitEmblem extends StatelessWidget {
   final double size;
 
   const _AnimatedMindOrbitEmblem({this.size = 60});
 
   @override
-  State<_AnimatedMindOrbitEmblem> createState() =>
-      _AnimatedMindOrbitEmblemState();
-}
-
-class _AnimatedMindOrbitEmblemState extends State<_AnimatedMindOrbitEmblem>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 12),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            return CustomPaint(
-              painter: _MindCareHarmonyPainter(t: _controller.value),
-              child: Center(
-                child: Container(
-                  width: widget.size * 0.54,
-                  height: widget.size * 0.54,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.22),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      width: 1.4,
-                    ),
-                  ),
-                  child: Icon(
-                    LucideIcons.brain,
-                    color: Colors.white,
-                    size: widget.size * 0.30,
-                  ),
-                ),
-              ),
-            );
-          },
+    final badgeSize = size * 0.84;
+    return Container(
+      width: badgeSize,
+      height: badgeSize,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: const Color(0xFFDCD3F8),
+          width: 1.3,
         ),
+      ),
+      child: Icon(
+        LucideIcons.brain,
+        color: AppColors.primary,
+        size: badgeSize * 0.48,
       ),
     );
   }
@@ -7166,10 +7003,10 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE8E1FA), width: 1.2),
+        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.04),
+            color: AppColors.navy.withValues(alpha: 0.04),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -7183,15 +7020,14 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
-                  ),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: const Color(0xFFE4DCF9)),
                 ),
                 child: const Icon(
                   LucideIcons.heartHandshake,
                   size: 17,
-                  color: Colors.white,
+                  color: AppColors.primary,
                 ),
               ),
               const SizedBox(width: 11),
@@ -7225,9 +7061,9 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                   vertical: 4.5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
+                  color: AppColors.lavenderBg,
                   borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: const Color(0xFFC7D2FE)),
+                  border: Border.all(color: const Color(0xFFDCD3F8)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -7236,7 +7072,7 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                       width: 7,
                       height: 7,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF0D9488),
+                        color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -7246,7 +7082,7 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF4F46E5),
+                        color: AppColors.primary,
                       ),
                     ),
                   ],
@@ -7269,15 +7105,10 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                     height: 4.5,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(99),
-                      gradient: isNow
-                          ? const LinearGradient(
-                              colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
-                            )
-                          : null,
                       color: isNow
-                          ? null
+                          ? AppColors.primary
                           : (isPast
-                                ? const Color(0xFF99F6E4)
+                                ? const Color(0xFFC4B5FD)
                                 : const Color(0xFFEDE9FE)),
                     ),
                   ),
@@ -7295,20 +7126,15 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                 return Container(
                   padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
-                    gradient: isNow
-                        ? const LinearGradient(
-                            colors: [Color(0xFFF5F3FF), Color(0xFFF0FDFA)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    color: isNow ? null : const Color(0xFFFAF9FF),
+                    color: isNow
+                        ? const Color(0xFFF6F2FF)
+                        : const Color(0xFFFAF8FF),
                     borderRadius: BorderRadius.circular(15),
                     border: Border.all(
                       color: isNow
-                          ? const Color(0xFF6D28D9)
-                          : const Color(0xFFEAE4FB),
-                      width: isNow ? 1.6 : 1.0,
+                          ? AppColors.primary
+                          : const Color(0xFFE5E0F3),
+                      width: isNow ? 1.5 : 1.0,
                     ),
                   ),
                   child: Column(
@@ -7319,20 +7145,16 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: isNow
-                                  ? const Color(0xFF4F46E5)
-                                  : Colors.white,
+                              color: isNow ? AppColors.primary : Colors.white,
                               borderRadius: BorderRadius.circular(9),
                               border: isNow
                                   ? null
-                                  : Border.all(color: const Color(0xFFE0D7FB)),
+                                  : Border.all(color: const Color(0xFFE4DCF9)),
                             ),
                             child: Icon(
                               p.icon,
                               size: 14,
-                              color: isNow
-                                  ? Colors.white
-                                  : const Color(0xFF4F46E5),
+                              color: isNow ? Colors.white : AppColors.primary,
                             ),
                           ),
                           const SizedBox(width: 9),
@@ -7355,12 +7177,7 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF4F46E5),
-                                    Color(0xFF0D9488),
-                                  ],
-                                ),
+                                color: AppColors.primary,
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
@@ -7380,9 +7197,7 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: isNow
-                              ? const Color(0xFF4F46E5)
-                              : AppColors.muted,
+                          color: isNow ? AppColors.primary : AppColors.muted,
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -7425,78 +7240,5 @@ class _CognitiveCareRhythmBanner extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class _MindCareHarmonyPainter extends CustomPainter {
-  final double t;
-
-  _MindCareHarmonyPainter({required this.t});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final minSide = math.min(size.width, size.height);
-    final angle = t * 2 * math.pi;
-    final breath = 0.5 + 0.5 * math.sin(angle * 2);
-
-    // 1. Soft breathing radial aura
-    final auraRadius = minSide * (0.48 + 0.06 * breath);
-    canvas.drawCircle(
-      center,
-      auraRadius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFF5EEAD4).withValues(alpha: 0.30),
-            const Color(0xFFA78BFA).withValues(alpha: 0.14),
-            Colors.transparent,
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: auraRadius)),
-    );
-
-    // 2. Crisp orbital ring
-    final outerR = minSide * 0.44;
-    canvas.drawCircle(
-      center,
-      outerR,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.28)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
-    );
-
-    // 3. Expanding calm ripple
-    final p = (t * 2.0) % 1.0;
-    final ripR = minSide * 0.28 + p * (minSide * 0.24);
-    canvas.drawCircle(
-      center,
-      ripR,
-      Paint()
-        ..color = const Color(0xFF99F6E4).withValues(alpha: (1.0 - p) * 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2,
-    );
-
-    // 4. Two smooth orbiting clarity sparks
-    const orbitColors = [Color(0xFF5EEAD4), Color(0xFFE9D5FF)];
-    for (int i = 0; i < 2; i++) {
-      final a = angle + (i * math.pi);
-      final pos = Offset(
-        center.dx + math.cos(a) * outerR,
-        center.dy + math.sin(a) * outerR,
-      );
-      canvas.drawCircle(
-        pos,
-        minSide * 0.09,
-        Paint()..color = orbitColors[i].withValues(alpha: 0.35),
-      );
-      canvas.drawCircle(pos, minSide * 0.048, Paint()..color = Colors.white);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MindCareHarmonyPainter oldDelegate) {
-    return oldDelegate.t != t;
   }
 }
