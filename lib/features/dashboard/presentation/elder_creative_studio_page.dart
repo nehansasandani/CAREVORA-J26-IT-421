@@ -339,10 +339,10 @@ class _ElderCreativeStudioPageState
     return Scaffold(
       backgroundColor: _warmIvory,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1420),
+            constraints: const BoxConstraints(maxWidth: 1520),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -396,7 +396,7 @@ class _ElderCreativeStudioPageState
           },
           customBorder: const StadiumBorder(),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: _hairline, width: 1.0),
@@ -466,20 +466,20 @@ class _ElderCreativeStudioPageState
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             isSinhala
                 ? 'නිර්මාණාත්මක විනෝදාංශ මැදිරිය'
                 : 'Creative Art & Garden Joy Studio',
             style: TextStyle(
-              fontSize: isCompact ? 20 : 24,
+              fontSize: isCompact ? 20 : 25,
               fontWeight: FontWeight.w700,
               color: AppColors.navy,
               letterSpacing: isSinhala ? 0.0 : -0.35,
-              height: isSinhala ? 1.38 : 1.24,
+              height: isSinhala ? 1.32 : 1.2,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Text(
@@ -487,14 +487,14 @@ class _ElderCreativeStudioPageState
                   ? 'චිත්‍ර පාට කරන්න • මල් වත්තේ පැළ වවන්න • වෙසක් කූඩු හදන්න • සුබ පැතුම් කාඩ් සාදන්න.'
                   : 'Paint mandalas, tend your garden, craft glowing lanterns, and create heartfelt cards.',
               style: const TextStyle(
-                fontSize: 14.5,
+                fontSize: 14,
                 color: _mutedText,
                 fontWeight: FontWeight.w400,
-                height: 1.54,
+                height: 1.45,
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -523,11 +523,14 @@ class _ElderCreativeStudioPageState
       );
     }
 
+    const Color leftLavenderTop = AppColors.primarySoft; // #EDE9FE
+    const Color leftLavenderFade = AppColors.lavenderBg; // #F4F0FF
+
     return Container(
       decoration: BoxDecoration(
-        color: _paperSurface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _hairline, width: 1.0),
+        color: leftLavenderFade,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE9E1FF), width: 1.0),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.05),
@@ -537,7 +540,7 @@ class _ElderCreativeStudioPageState
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(15),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 860;
@@ -571,8 +574,8 @@ class _ElderCreativeStudioPageState
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                                 colors: [
-                                  _paperSurface.withValues(alpha: 0.0),
-                                  _paperSurface,
+                                  leftLavenderFade.withValues(alpha: 0.0),
+                                  leftLavenderFade,
                                 ],
                               ),
                             ),
@@ -598,7 +601,7 @@ class _ElderCreativeStudioPageState
             }
 
             return ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 244),
+              constraints: const BoxConstraints(minHeight: 194),
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -606,7 +609,15 @@ class _ElderCreativeStudioPageState
                       children: [
                         const Expanded(
                           flex: 42,
-                          child: ColoredBox(color: _paperSurface),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [leftLavenderTop, leftLavenderFade],
+                              ),
+                            ),
+                          ),
                         ),
                         Expanded(
                           flex: 58,
@@ -615,7 +626,7 @@ class _ElderCreativeStudioPageState
                             fit: BoxFit.cover,
                             alignment: Alignment.center,
                             errorBuilder: (_, _, _) =>
-                                const ColoredBox(color: _softCream),
+                                const ColoredBox(color: leftLavenderFade),
                           ),
                         ),
                       ],
@@ -630,10 +641,10 @@ class _ElderCreativeStudioPageState
                             end: Alignment.centerRight,
                             stops: const [0.0, 0.39, 0.56, 0.72, 1.0],
                             colors: [
-                              _paperSurface,
-                              _paperSurface,
-                              _paperSurface.withValues(alpha: 0.78),
-                              _paperSurface.withValues(alpha: 0.12),
+                              leftLavenderTop,
+                              leftLavenderFade,
+                              leftLavenderFade.withValues(alpha: 0.80),
+                              leftLavenderFade.withValues(alpha: 0.14),
                               Colors.transparent,
                             ],
                           ),
@@ -642,7 +653,10 @@ class _ElderCreativeStudioPageState
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(32, 24, 32, 24),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 18,
+                    ),
                     child: FractionallySizedBox(
                       widthFactor: 0.56,
                       alignment: Alignment.centerLeft,

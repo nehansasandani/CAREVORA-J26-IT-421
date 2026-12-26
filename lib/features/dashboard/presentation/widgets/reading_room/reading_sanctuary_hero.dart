@@ -32,12 +32,15 @@ class ReadingSanctuaryHero extends StatelessWidget {
         ? (isSinhala ? 'පොත් වෙත' : 'Library')
         : (isSinhala ? 'මුල් පිටුවට' : 'Home');
 
+    const Color leftLavenderTop = ReadingRoomPalette.softLavender; // #EDE9FE
+    const Color leftLavenderFade = Color(0xFFF4F0FF); // Soft CAREVORA lavender
+
     return SanctuaryEntrance(
       child: Container(
         decoration: BoxDecoration(
-          color: ReadingRoomPalette.paperSurface,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ReadingRoomPalette.hairline, width: 1.0),
+          color: leftLavenderFade,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE9E1FF), width: 1.0),
           boxShadow: [
             BoxShadow(
               color: ReadingRoomPalette.navy.withValues(alpha: 0.05),
@@ -47,7 +50,7 @@ class ReadingSanctuaryHero extends StatelessWidget {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(15),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 860;
@@ -86,9 +89,8 @@ class ReadingSanctuaryHero extends StatelessWidget {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    ReadingRoomPalette.paperSurface
-                                        .withValues(alpha: 0.0),
-                                    ReadingRoomPalette.paperSurface,
+                                    leftLavenderFade.withValues(alpha: 0.0),
+                                    leftLavenderFade,
                                   ],
                                 ),
                               ),
@@ -114,9 +116,9 @@ class ReadingSanctuaryHero extends StatelessWidget {
                 );
               }
 
-              // Desktop: Modern Seamless Full-Bleed Split-Fade Banner
+              // Desktop: Modern Seamless Full-Bleed Split-Fade Banner (matched to elder-home height)
               return ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 248),
+                constraints: const BoxConstraints(minHeight: 194),
                 child: Stack(
                   children: [
                     // Right-aligned full-bleed photograph
@@ -125,8 +127,17 @@ class ReadingSanctuaryHero extends StatelessWidget {
                         children: [
                           const Expanded(
                             flex: 42,
-                            child: ColoredBox(
-                              color: ReadingRoomPalette.paperSurface,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    leftLavenderTop,
+                                    leftLavenderFade,
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                           Expanded(
@@ -136,7 +147,7 @@ class ReadingSanctuaryHero extends StatelessWidget {
                               fit: BoxFit.cover,
                               alignment: const Alignment(0.15, -0.15),
                               errorBuilder: (_, _, _) => const ColoredBox(
-                                color: ReadingRoomPalette.softCream,
+                                color: leftLavenderFade,
                               ),
                             ),
                           ),
@@ -144,7 +155,7 @@ class ReadingSanctuaryHero extends StatelessWidget {
                       ),
                     ),
 
-                    // Silky editorial left-to-transparent dissolve veil
+                    // Silky editorial left-to-transparent light-purple dissolve veil
                     Positioned.fill(
                       child: IgnorePointer(
                         child: DecoratedBox(
@@ -154,12 +165,10 @@ class ReadingSanctuaryHero extends StatelessWidget {
                               end: Alignment.centerRight,
                               stops: const [0.0, 0.39, 0.56, 0.72, 1.0],
                               colors: [
-                                ReadingRoomPalette.paperSurface,
-                                ReadingRoomPalette.paperSurface,
-                                ReadingRoomPalette.paperSurface
-                                    .withValues(alpha: 0.78),
-                                ReadingRoomPalette.paperSurface
-                                    .withValues(alpha: 0.10),
+                                leftLavenderTop,
+                                leftLavenderFade,
+                                leftLavenderFade.withValues(alpha: 0.80),
+                                leftLavenderFade.withValues(alpha: 0.14),
                                 Colors.transparent,
                               ],
                             ),
@@ -170,7 +179,10 @@ class ReadingSanctuaryHero extends StatelessWidget {
 
                     // Foreground editorial typography & floating control dock
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(32, 26, 32, 26),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 18,
+                      ),
                       child: FractionallySizedBox(
                         widthFactor: 0.56,
                         alignment: Alignment.centerLeft,
@@ -200,7 +212,7 @@ class ReadingSanctuaryHero extends StatelessWidget {
         onTap: onBack,
         customBorder: const StadiumBorder(),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: ReadingRoomPalette.hairline, width: 1.0),
@@ -270,7 +282,7 @@ class ReadingSanctuaryHero extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Text(
           isSinhala
               ? 'ඔබේ සොඳුරු කියවීම් ලෝකයට සාදරයෙන් පිළිගනිමු'
@@ -280,7 +292,7 @@ class ReadingSanctuaryHero extends StatelessWidget {
             fontSize: isCompact ? 21 : 25,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 5),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: Text(
@@ -289,12 +301,12 @@ class ReadingSanctuaryHero extends StatelessWidget {
                 : 'Discover beautiful stories, timeless wisdom and moments of peaceful reading.',
             style: ReadingTypography.body(
               isSinhala: isSinhala,
-              fontSize: 14.5,
+              fontSize: 14,
               color: ReadingRoomPalette.mutedText,
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 10,
           runSpacing: 10,

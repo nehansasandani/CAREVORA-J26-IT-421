@@ -1134,10 +1134,10 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
           ? null
           : _buildStickyBottomBar(_currentSong!, isSinhala),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1360),
+            constraints: const BoxConstraints(maxWidth: 1520),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1173,7 +1173,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
         boxShadow: [
           BoxShadow(
@@ -1184,7 +1184,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(15),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final isWide = constraints.maxWidth >= 860;
@@ -1260,7 +1260,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1289,7 +1289,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: Text(
@@ -1303,7 +1303,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 11),
                 Wrap(
                   spacing: 10,
                   runSpacing: 8,
@@ -1458,9 +1458,9 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
               );
             }
 
-            // Desktop: Exact ReadingSanctuaryHero minHeight: 248 split-fade layout
+            // Desktop: Matched 1:1 with elder-home welcome banner height
             return ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 248),
+              constraints: const BoxConstraints(minHeight: 194),
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -1497,7 +1497,7 @@ class _ElderMusicLoungePageState extends ConsumerState<ElderMusicLoungePage>
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 28,
-                      vertical: 22,
+                      vertical: 18,
                     ),
                     child: FractionallySizedBox(
                       widthFactor: 0.56,
