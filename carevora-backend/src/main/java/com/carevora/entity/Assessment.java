@@ -4,6 +4,7 @@ import com.carevora.enums.RiskLevel;
 import com.carevora.enums.TrajectoryStatus;
 import com.carevora.enums.WellnessStatus;
 import jakarta.persistence.*;
+
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -107,6 +108,9 @@ public class Assessment {
 
     @Column(name = "assessed_at_utc")
     private Instant assessedAtUtc;
+
+    @Column(name = "negative_reasons_json", columnDefinition = "TEXT")
+    private String negativeReasonsJson;
 
     @OneToMany(mappedBy = "assessment", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

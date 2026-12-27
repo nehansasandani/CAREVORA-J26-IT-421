@@ -14,8 +14,20 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # RALPA LightGBM models segfault on load on macOS (two libomp copies in one process).
 import lightgbm  # noqa: F401  pyrefly: ignore [missing-import]
 
-from vision_analyzer import analyze_facial_affect
-from audio_analyzer import analyze_vocal_affect, enroll_speaker_voice
+from vision_analyzer import (
+    analyze_facial_affect,
+    get_configured_face_detector,
+    get_detector_telemetry,
+    use_face_detector_override,
+)
+from audio_analyzer import (
+    analyze_vocal_affect,
+    enroll_speaker_voice,
+    get_configured_voice_pipeline,
+    get_voice_quarantine_sinhala,
+    get_voice_telemetry,
+    use_voice_pipeline_override,
+)
 from ralpa_engine import RALPAEngine
 from cognitive_engine import CognitiveEngine, CognitiveValidationError
 from carevora_risk.predictor import RiskPredictor
@@ -41,20 +53,37 @@ app.add_middleware(
 )
 
 
+_VOICE_CONSENT_PATHS = (
+    "/api/ml/analyze-audio",
+    "/api/ml/analyze-audio-json",
+    "/api/ml/enroll-voice",
+)
+
+
+def _is_trusted_internal_request(request: Request) -> bool:
+    import hmac
+
+    expected_key = os.environ.get("CAREVORA_AI_API_KEY", "").strip()
+    if not expected_key:
+        return False
+    provided = request.headers.get("X-Carevora-Internal-Key", "")
+    return bool(provided) and hmac.compare_digest(provided, expected_key)
+
+
 @app.middleware("http")
 async def internal_service_api_key_guard(request: Request, call_next):
     """
-    Phase 4C/4D service-to-service & consent boundary guard for /api/ml/* endpoints:
+    Phase 4C/4D & Phase V3.1 service-to-service & consent boundary guard for /api/ml/* endpoints:
       1. When CAREVORA_AI_API_KEY is configured, requires matching X-Carevora-Internal-Key.
-      2. For sensitive biometric/prediction endpoints (/analyze-photo, /analyze-audio*, /predict-ralpa):
+      2. For sensitive biometric/prediction endpoints (/analyze-photo, /analyze-audio*, /enroll-voice, /predict-ralpa):
          - Explicitly rejects X-Carevora-Consent-Verified: false with HTTP 403.
-         - When CAREVORA_STRICT_CONSENT=true, requires explicit X-Carevora-Consent-Verified: true.
+         - On voice endpoints under strict consent (CAREVORA_STRICT_CONSENT=true or
+           CAREVORA_STRICT_VOICE_CONSENT=true), requires BOTH a valid internal service key
+           AND X-Carevora-Consent-Verified: true (never trusting client-supplied consent headers).
     """
     expected_key = os.environ.get("CAREVORA_AI_API_KEY", "").strip()
     if expected_key and request.method != "OPTIONS" and request.url.path.startswith("/api/ml/"):
-        import hmac
-        provided = request.headers.get("X-Carevora-Internal-Key", "")
-        if not provided or not hmac.compare_digest(provided, expected_key):
+        if not _is_trusted_internal_request(request):
             return JSONResponse(
                 status_code=401,
                 content={
@@ -67,17 +96,33 @@ async def internal_service_api_key_guard(request: Request, call_next):
         "/api/ml/analyze-photo",
         "/api/ml/analyze-audio",
         "/api/ml/analyze-audio-json",
+        "/api/ml/enroll-voice",
         "/api/ml/predict-ralpa",
     )
     if request.method == "POST" and request.url.path in consent_sensitive_paths:
         hdr_val = request.headers.get("X-Carevora-Consent-Verified")
         strict_mode = os.environ.get("CAREVORA_STRICT_CONSENT", "").strip().lower() == "true"
+        strict_voice_mode = os.environ.get("CAREVORA_STRICT_VOICE_CONSENT", "").strip().lower() == "true"
         if hdr_val is not None and hdr_val.strip().lower() == "false":
             return JSONResponse(
                 status_code=403,
                 content={"success": False, "detail": "Consent denied or withdrawn (X-Carevora-Consent-Verified: false)."},
             )
-        if strict_mode and (hdr_val is None or hdr_val.strip().lower() != "true"):
+        if request.url.path in _VOICE_CONSENT_PATHS and (strict_mode or strict_voice_mode):
+            if not _is_trusted_internal_request(request):
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "success": False,
+                        "detail": "Untrusted consent assertion rejected: voice processing requires server-verified Spring Boot DB consent.",
+                    },
+                )
+            if hdr_val is None or hdr_val.strip().lower() != "true":
+                return JSONResponse(
+                    status_code=403,
+                    content={"success": False, "detail": "Strict opt-in consent required: server-verified X-Carevora-Consent-Verified: true missing."},
+                )
+        elif strict_mode and (hdr_val is None or hdr_val.strip().lower() != "true"):
             return JSONResponse(
                 status_code=403,
                 content={"success": False, "detail": "Strict opt-in consent required: X-Carevora-Consent-Verified: true header missing."},
@@ -315,15 +360,90 @@ def get_model_metrics():
     return {"success": False, "message": "Metrics not found"}
 
 
+_PILOT_DETECTOR_CONFIG_PATH = Path(__file__).resolve().parent / "pilot_detector_config.json"
+
+
+def _load_pilot_detector_config() -> Dict[str, Any]:
+    default_cfg: Dict[str, Any] = {
+        "global_default": "haar",
+        "pilot_enabled": False,
+        "pilot_detector": "yunet",
+        "pilot_header": "X-Carevora-Detector-Pilot",
+        "pilot_resident_ids": [],
+        "require_consent_for_pilot": True,
+    }
+    try:
+        if _PILOT_DETECTOR_CONFIG_PATH.is_file():
+            loaded = json.loads(_PILOT_DETECTOR_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                default_cfg.update(loaded)
+    except Exception:
+        pass
+    return default_cfg
+
+
+def _resolve_pilot_face_detector(request: Request, resident_id: Optional[str] = None) -> Optional[str]:
+    """
+    Resolve scoped face detector override ONLY for controlled pilot requests/sessions.
+    Non-pilot traffic always returns None so global DEFAULT_FACE_DETECTOR ('haar') applies.
+    """
+    cfg = _load_pilot_detector_config()
+    if not bool(cfg.get("pilot_enabled", False)):
+        return None
+
+    consent_hdr = request.headers.get("X-Carevora-Consent-Verified")
+    if consent_hdr is not None and consent_hdr.strip().lower() == "false":
+        return None
+    if bool(cfg.get("require_consent_for_pilot", True)):
+        strict_mode = os.environ.get("CAREVORA_STRICT_CONSENT", "").strip().lower() == "true"
+        if strict_mode and (consent_hdr is None or consent_hdr.strip().lower() != "true"):
+            return None
+
+    header_name = str(cfg.get("pilot_header") or "X-Carevora-Detector-Pilot")
+    pilot_hdr = (request.headers.get(header_name) or "").strip().lower()
+    if pilot_hdr in ("haar", "rollback"):
+        return "haar"
+    if pilot_hdr in ("yunet", "true", "1", "pilot"):
+        return str(cfg.get("pilot_detector") or "yunet").strip().lower()
+
+    if resident_id:
+        allowed = {str(r).strip() for r in (cfg.get("pilot_resident_ids") or []) if str(r).strip()}
+        if resident_id.strip() in allowed:
+            return str(cfg.get("pilot_detector") or "yunet").strip().lower()
+
+    return None
+
+
+def _run_analyze_photo_sync(contents: bytes, detector_override: Optional[str]) -> Dict[str, Any]:
+    with use_face_detector_override(detector_override):
+        return analyze_facial_affect(image_bytes=contents)
+
+
+@app.get("/api/ml/detector-pilot-status")
+def detector_pilot_status():
+    """Read-only status & telemetry endpoint for controlled YuNet pilot monitoring."""
+    cfg = _load_pilot_detector_config()
+    return {
+        "global_default_detector": get_configured_face_detector(),
+        "pilot_config": cfg,
+        "telemetry": get_detector_telemetry(),
+    }
+
+
 @app.post("/api/ml/analyze-photo")
-async def analyze_photo(file: UploadFile = File(...)):
+async def analyze_photo(
+    request: Request,
+    file: UploadFile = File(...),
+    resident_id: Optional[str] = Form(default=None),
+):
     """
     Endpoint to receive a live captured photo from mobile/web camera,
     process it through trained PyTorch FER model, and return facial affect analysis.
     Explicitly reports success, no_face, unavailable, or error states.
     """
     contents = await file.read()
-    res = await run_in_threadpool(analyze_facial_affect, image_bytes=contents)
+    detector_override = _resolve_pilot_face_detector(request, resident_id=resident_id)
+    res = await run_in_threadpool(_run_analyze_photo_sync, contents, detector_override)
     is_success = res.get("status") == "success"
     return {
         "success": is_success,
@@ -333,14 +453,128 @@ async def analyze_photo(file: UploadFile = File(...)):
     }
 
 
+_PILOT_VOICE_CONFIG_PATH = Path(__file__).resolve().parent / "pilot_voice_config.json"
+
+
+def _load_pilot_voice_config() -> Dict[str, Any]:
+    """Fail-safe voice pilot config loader: missing/corrupt JSON always defaults to legacy/disabled."""
+    default_cfg: Dict[str, Any] = {
+        "global_default": "legacy",
+        "pilot_enabled": False,
+        "pilot_pipeline": "v3_1_p2",
+        "pilot_resident_ids": [],
+        "quarantine_sinhala_hybrid_in_pilot": True,
+        "require_server_consent": True,
+    }
+    try:
+        if _PILOT_VOICE_CONFIG_PATH.is_file():
+            loaded = json.loads(_PILOT_VOICE_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                merged = dict(default_cfg)
+                if loaded.get("global_default") in ("legacy", "v3_1_p2"):
+                    merged["global_default"] = loaded["global_default"]
+                merged["pilot_enabled"] = bool(loaded.get("pilot_enabled", False))
+                if loaded.get("pilot_pipeline") in ("legacy", "v3_1_p2"):
+                    merged["pilot_pipeline"] = loaded["pilot_pipeline"]
+                raw_ids = loaded.get("pilot_resident_ids")
+                if isinstance(raw_ids, list):
+                    merged["pilot_resident_ids"] = [str(r).strip() for r in raw_ids if str(r).strip()]
+                if isinstance(loaded.get("quarantine_sinhala_hybrid_in_pilot"), bool):
+                    merged["quarantine_sinhala_hybrid_in_pilot"] = loaded["quarantine_sinhala_hybrid_in_pilot"]
+                if isinstance(loaded.get("require_server_consent"), bool):
+                    merged["require_server_consent"] = loaded["require_server_consent"]
+                return merged
+    except Exception:
+        pass
+    return default_cfg
+
+
+def _resolve_pilot_voice_pipeline(
+    request: Request,
+    resident_id: Optional[Union[str, int]] = None,
+) -> tuple[Optional[str], Optional[bool]]:
+    """
+    Resolve request-scoped Phase V3.1 voice pipeline override strictly from trusted
+    server-side configuration and verified Spring Boot proxy authentication.
+    Client-supplied headers (`X-Carevora-Voice-Pilot`, unverified `X-Carevora-Consent-Verified`)
+    are NEVER trusted to activate the pilot or assert consent.
+    """
+    cfg = _load_pilot_voice_config()
+    if not bool(cfg.get("pilot_enabled", False)):
+        return None, None
+
+    # Require authenticated internal Spring Boot proxy request whenever server consent is required
+    is_trusted_proxy = _is_trusted_internal_request(request)
+    if bool(cfg.get("require_server_consent", True)):
+        consent_hdr = (request.headers.get("X-Carevora-Consent-Verified") or "").strip().lower()
+        if not is_trusted_proxy or consent_hdr != "true":
+            return None, None
+
+    # Allow trusted server-authenticated proxy to force instant per-request rollback
+    trusted_pilot_hdr = (request.headers.get("X-Carevora-Trusted-Voice-Pilot") or "").strip().lower() if is_trusted_proxy else ""
+    if trusted_pilot_hdr in ("legacy", "rollback"):
+        return "legacy", False
+
+    quarantine_pilot = bool(cfg.get("quarantine_sinhala_hybrid_in_pilot", True))
+    pilot_target = str(cfg.get("pilot_pipeline") or "v3_1_p2").strip().lower()
+
+    if is_trusted_proxy and trusted_pilot_hdr in ("v3_1_p2", "pilot", "true", "1"):
+        return pilot_target, quarantine_pilot
+
+    if resident_id is not None:
+        res_str = str(resident_id).strip()
+        allowed = {str(r).strip() for r in (cfg.get("pilot_resident_ids") or []) if str(r).strip()}
+        if res_str and res_str in allowed:
+            return pilot_target, quarantine_pilot
+
+    return None, None
+
+
+def _run_enroll_voice_sync(
+    contents: bytes,
+    pipeline_override: Optional[str],
+    quarantine_override: Optional[bool],
+) -> Dict[str, Any]:
+    with use_voice_pipeline_override(pipeline=pipeline_override, quarantine_sinhala=quarantine_override):
+        return enroll_speaker_voice(audio_bytes=contents)
+
+
+def _run_analyze_vocal_sync(
+    *,
+    pipeline_override: Optional[str],
+    quarantine_override: Optional[bool],
+    **kwargs: Any,
+) -> Dict[str, Any]:
+    with use_voice_pipeline_override(pipeline=pipeline_override, quarantine_sinhala=quarantine_override):
+        return analyze_vocal_affect(**kwargs)
+
+
+@app.get("/api/ml/voice-pilot-status")
+def voice_pilot_status():
+    """Read-only status & telemetry endpoint for controlled Phase V3.1 voice monitoring."""
+    cfg = _load_pilot_voice_config()
+    cur_pipe = get_configured_voice_pipeline()
+    return {
+        "global_default_pipeline": cur_pipe,
+        "sinhala_model_quarantined": get_voice_quarantine_sinhala(cur_pipe),
+        "pilot_config": cfg,
+        "telemetry": get_voice_telemetry(),
+    }
+
+
 @app.post("/api/ml/enroll-voice")
-async def enroll_voice(file: UploadFile = File(...)):
+async def enroll_voice(
+    request: Request,
+    file: UploadFile = File(...),
+    resident_id: Optional[str] = Form(default=None),
+):
     """
     Enrolls a ~3-second baseline vocal sample for the elder speaker (MFCC + pitch profile)
     so non-matching surrounding/background voices can be ignored during live emotion assessment.
     """
     contents = await file.read()
-    res = await run_in_threadpool(enroll_speaker_voice, audio_bytes=contents)
+    pipe_ovr, q_ovr = _resolve_pilot_voice_pipeline(request, resident_id=resident_id)
+    res = await run_in_threadpool(_run_enroll_voice_sync, contents, pipe_ovr, q_ovr)
     return {
         "success": bool(res.get("success", False)),
         "filename": file.filename,
@@ -350,9 +584,11 @@ async def enroll_voice(file: UploadFile = File(...)):
 
 @app.post("/api/ml/analyze-audio")
 async def analyze_audio(
+    request: Request,
     file: UploadFile = File(...),
     speaker_profile: Optional[str] = Form(None),
     spoken_text: Optional[str] = Form(None),
+    resident_id: Optional[str] = Form(default=None),
 ):
     """
     Endpoint for acoustic speech feature extraction from recorded audio file/bytes.
@@ -372,8 +608,11 @@ async def analyze_audio(
                 raise ValueError("speaker profile must contain a 14-value numeric embedding")
         except (json.JSONDecodeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=f"Invalid speaker profile: {exc}") from exc
+    pipe_ovr, q_ovr = _resolve_pilot_voice_pipeline(request, resident_id=resident_id)
     res = await run_in_threadpool(
-        analyze_vocal_affect,
+        _run_analyze_vocal_sync,
+        pipeline_override=pipe_ovr,
+        quarantine_override=q_ovr,
         audio_bytes=contents,
         speaker_profile=parsed_profile,
         spoken_text=spoken_text,
@@ -394,6 +633,7 @@ class VocalCuesRequest(BaseModel):
     acoustic_features: Optional[Dict[str, Any]] = None
     audio_wav_base64: Optional[str] = None
     speaker_profile: Optional[Dict[str, Any]] = None
+    resident_id: Optional[int] = None
 
     @field_validator("speaker_profile")
     @classmethod
@@ -411,17 +651,21 @@ class VocalCuesRequest(BaseModel):
 
 
 @app.post("/api/ml/analyze-audio-json")
-def analyze_audio_json(req: VocalCuesRequest):
+def analyze_audio_json(request: Request, req: VocalCuesRequest):
     """
     Endpoint for live vocal emotion analysis from real WAV audio (base64),
     measured client acoustic DSP features, or preset cue parameters.
     """
     import base64
 
+    pipe_ovr, q_ovr = _resolve_pilot_voice_pipeline(request, resident_id=req.resident_id)
+
     if req.audio_wav_base64:
         try:
             decoded_bytes = base64.b64decode(req.audio_wav_base64, validate=True)
-            res = analyze_vocal_affect(
+            res = _run_analyze_vocal_sync(
+                pipeline_override=pipe_ovr,
+                quarantine_override=q_ovr,
                 audio_bytes=decoded_bytes,
                 speaker_profile=req.speaker_profile,
                 spoken_text=req.spoken_text,
@@ -434,11 +678,13 @@ def analyze_audio_json(req: VocalCuesRequest):
             return {
                 "success": False,
                 "message": f"Invalid base64 WAV audio payload: {e}",
-                "analysis": analyze_vocal_affect(),
+                "analysis": _run_analyze_vocal_sync(pipeline_override=pipe_ovr, quarantine_override=q_ovr),
             }
 
     if req.acoustic_features:
-        res = analyze_vocal_affect(
+        res = _run_analyze_vocal_sync(
+            pipeline_override=pipe_ovr,
+            quarantine_override=q_ovr,
             acoustic_features=req.acoustic_features,
             features=req.features,
             speaker_profile=req.speaker_profile,
@@ -462,7 +708,12 @@ def analyze_audio_json(req: VocalCuesRequest):
         cues["pitch_modulation"] = req.pitch_modulation
     if req.rhythm_calmness is not None:
         cues["rhythm_calmness"] = req.rhythm_calmness
-    res = analyze_vocal_affect(simulated_cues=cues if cues else None, features=req.features)
+    res = _run_analyze_vocal_sync(
+        pipeline_override=pipe_ovr,
+        quarantine_override=q_ovr,
+        simulated_cues=cues if cues else None,
+        features=req.features,
+    )
     return {
         "success": True,
         "analysis": res

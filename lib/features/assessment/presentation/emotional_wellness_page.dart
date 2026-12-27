@@ -2139,7 +2139,9 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       if (!mounted || _currentResident.id != residentId) return;
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic> && decoded['embedding'] != null) {
+        if (decoded is Map<String, dynamic> &&
+            decoded['embedding'] is List &&
+            (decoded['embedding'] as List).length == 14) {
           setState(() {
             _enrolledSpeakerProfile = decoded;
             _backgroundVoiceBlocked = false;
@@ -2244,6 +2246,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       }
 
       timer.cancel();
+      await LiveVoiceCaptureService.instance.flush();
       final enrollWav = LiveVoiceCaptureService.instance.exportRecordedWavBytes();
       LiveVoiceCaptureService.instance.stop();
       setState(() {
@@ -2265,7 +2268,13 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         return;
       }
 
-      final enrollRes = await VocalEmotionAiService.enrollElderVoiceBaseline(enrollWav);
+      final int? parsedResidentId = int.tryParse(_currentResident.id);
+      final String? authToken = ref.read(authProvider).state.token;
+      final enrollRes = await VocalEmotionAiService.enrollElderVoiceBaseline(
+        enrollWav,
+        residentId: parsedResidentId,
+        authToken: authToken,
+      );
       if (!mounted) return;
       final bool enrolledOk = enrollRes.enrolled && enrollRes.speakerProfile != null;
       if (enrolledOk) {
@@ -2475,10 +2484,10 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
           });
 
           // Sync real recorded WAV audio + DSP features periodically (~1.6s) with Sinhala+RAVDESS backend.
-          // Auto-release stale in-flight locks (>6s) and keep syncing even when quiet speech dips below local DSP VAD.
+          // Auto-release stale in-flight locks (>13s) and keep syncing even when quiet speech dips below local DSP VAD.
           if (_isVoiceAiInFlight &&
               _voiceAiInFlightStartedAt != null &&
-              now.difference(_voiceAiInFlightStartedAt!).inSeconds >= 6) {
+              now.difference(_voiceAiInFlightStartedAt!).inSeconds >= 13) {
             _isVoiceAiInFlight = false;
             _voiceAiInFlightStartedAt = null;
           }
@@ -2510,6 +2519,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
               acousticFeatures: frame.acousticFeatures,
               speakerProfile: _enrolledSpeakerProfile,
               spokenText: recentText,
+              residentId: int.tryParse(_currentResident.id),
+              authToken: ref.read(authProvider).state.token,
             );
             reqFuture.then((res) {
               if (!mounted || !_isRecording) return;
@@ -2526,7 +2537,22 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     _vocalWellnessScore = 0.0;
                   }
                 });
-              } else if (hasSpeakerLock && !res.isModelInference) {
+              } else if (res.status == 'invalid_speaker_profile') {
+                final isSinhala = ref.read(languageProvider).isSinhala;
+                _saveSpeakerProfile(_currentResident.id, null);
+                setState(() {
+                  _enrolledSpeakerProfile = null;
+                  _backgroundVoiceBlocked = false;
+                  _speakerGuardStatus = isSinhala
+                      ? 'හඬ Lock පැතිකඩ යාවත්කාලීන කළ යුතුයි — නැවත Lock කරන්න.'
+                      : 'Voice lock profile expired — please re-enroll for 3s.';
+                });
+              } else if (res.status == 'consent_denied') {
+                setState(() {
+                  _backgroundVoiceBlocked = false;
+                  _speakerGuardStatus = res.statusNote;
+                });
+              } else if (hasSpeakerLock && !res.isFromBackend) {
                 // Speaker lock requires live AI service verification; do not let offline DSP classify
                 final isSinhala = ref.read(languageProvider).isSinhala;
                 setState(() {
@@ -2550,16 +2576,22 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                   _vocalWellnessScore = res.vocalWellnessScore;
                   _applyVoiceBehaviorIndicators(res.acousticProfile);
                 });
-              } else if (!res.isReliable && !frame.isReliable) {
-                // Backend confirmed silence/noise only; reflect Listening state if idle > 3s
-                if (_lastLiveSpeechDetectedAt == null ||
-                    DateTime.now().difference(_lastLiveSpeechDetectedAt!).inMilliseconds >= 3000) {
-                  setState(() {
+              } else if (!res.isReliable) {
+                // Backend responded online (200 OK) with insufficient/quiet/low-confidence speech
+                final bool resetIdleBadge = !frame.isReliable &&
+                    (_lastLiveSpeechDetectedAt == null ||
+                        DateTime.now().difference(_lastLiveSpeechDetectedAt!).inMilliseconds >= 3000);
+                setState(() {
+                  _backgroundVoiceBlocked = false;
+                  if (res.isFromBackend) {
+                    _speakerGuardStatus = '';
+                  }
+                  if (resetIdleBadge) {
                     _voiceEmotion = 'Listening for clear voice...';
                     _voiceConfidence = 0.0;
                     _micStatusNotice = res.statusNote;
-                  });
-                }
+                  }
+                });
               }
             }).catchError((Object e) {
               debugPrint('Live voice AI sync error: $e');
@@ -2621,6 +2653,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   Future<void> _stopRecordingSession() async {
     if (!_isRecording) return;
       final sessionFeatures = LiveVoiceCaptureService.instance.getSessionAcousticFeatures();
+      await LiveVoiceCaptureService.instance.flush();
       final wavBytes = LiveVoiceCaptureService.instance.exportRecordedWavBytes();
 
       setState(() {
@@ -2655,6 +2688,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         acousticFeatures: sessionFeatures,
         speakerProfile: _enrolledSpeakerProfile,
         spokenText: _spokenText.trim(),
+        residentId: int.tryParse(_currentResident.id),
+        authToken: ref.read(authProvider).state.token,
       );
       if (!mounted) return;
 
@@ -10667,34 +10702,187 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
   Widget _buildTopHeaderBar() {
     final isSinhala = ref.watch(languageProvider).isSinhala;
     final isElder = ref.watch(authProvider).state.isElder;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        InkWell(
-          onTap: () => context.go('/dashboard/residents'),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-            child: Row(
-              children: [
-                const Icon(LucideIcons.arrowLeft, size: 16, color: Color(0xFF5E35B1)),
-                const SizedBox(width: 8),
-                Text(
-                  isElder
-                      ? (isSinhala ? 'භාවනා සහ සුවසාධන පරීක්ෂණය' : 'Mindfulness & Wellness Assessment')
-                      : (isSinhala ? 'ආපසු නේවාසික ලැයිස්තුවට' : 'Back to Residents'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF4A148C),
-                    letterSpacing: 0.1,
+    if (isElder) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          InkWell(
+            onTap: () => context.go('/dashboard/residents'),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: Row(
+                children: [
+                  const Icon(
+                    LucideIcons.arrowLeft,
+                    size: 16,
+                    color: Color(0xFF5E35B1),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    isSinhala
+                        ? 'භාවනා සහ සුවසාධන පරීක්ෂණය'
+                        : 'Mindfulness & Wellness Assessment',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF4A148C),
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+        ],
+      );
+    }
+
+    // Caregiver / Clinician Compassionate Emotional Wellness Welcome Banner
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 176),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/caregiver_emotional_wellness_hero.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.35, -0.18),
+                errorBuilder: (_, _, _) =>
+                    const ColoredBox(color: AppColors.lavenderBg),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.40, 0.62, 1.0],
+                      colors: [
+                        Colors.white.withValues(alpha: 0.92),
+                        Colors.white.withValues(alpha: 0.72),
+                        Colors.transparent,
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => context.go('/dashboard/residents'),
+                          icon: const Icon(LucideIcons.arrowLeft, size: 15),
+                          label: Text(
+                            isSinhala
+                                ? 'ආපසු නේවාසික ලැයිස්තුවට'
+                                : 'Back to Residents',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.94,
+                            ),
+                            side: const BorderSide(color: Color(0xFFE9E1FF)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE9E1FF)),
+                          ),
+                          child: Text(
+                            isSinhala
+                                ? 'CAREVORA • සත්කාරක සුවතා මධ්‍යස්ථානය'
+                                : 'CAREVORA • EMOTIONAL WELLNESS',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      isSinhala
+                          ? 'මානසික සුවතාවය සහ ආදරණීය සත්කාරය'
+                          : 'Emotional Wellness & Compassionate Care',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        letterSpacing: -0.3,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isSinhala
+                          ? 'සෑම හැඟීමක්ම තේරුම් ගනිමින්, සෑම මොහොතකම වැඩිහිටියන්ට සුරක්ෂිත හා සුහද සත්කාරයක් ලබා දෙමු.'
+                          : 'Understanding every emotion, caring for every moment with empathy and clinical clarity.',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.body,
+                        fontWeight: FontWeight.w500,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -10764,60 +10952,63 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
 
     return Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 196),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2E1065),
-            Color(0xFF5B21B6),
-            Color(0xFF7C3AED),
-            Color(0xFF6D28D9),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: const Color(0xFFC4B5FD).withValues(alpha: 0.45),
-          width: 1.4,
+          color: const Color(0xFFE2E8F0),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF5B21B6).withValues(alpha: 0.22),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(21),
         child: Stack(
           children: [
-            Positioned(
-              right: -28,
-              top: -36,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.07),
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/emotional_wellness_hero.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.35, -0.22),
+                errorBuilder: (_, _, _) => Image.asset(
+                  'assets/images/elder_hero_banner_bg.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  errorBuilder: (_, _, _) => const ColoredBox(
+                    color: AppColors.lavenderBg,
+                  ),
                 ),
               ),
             ),
-            Positioned(
-              right: 70,
-              bottom: -48,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF5EEAD4).withValues(alpha: 0.08),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.36, 0.58, 0.80, 1.0],
+                      colors: [
+                        Colors.white.withValues(alpha: 0.86),
+                        Colors.white.withValues(alpha: 0.68),
+                        Colors.white.withValues(alpha: 0.24),
+                        Colors.transparent,
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -10831,13 +11022,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                         padding: const EdgeInsets.all(2.5),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
+                          color: Colors.white,
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.45),
+                            color: const Color(0xFFE9E1FF),
                             width: 1.8,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
+                              color: AppColors.navy.withValues(alpha: 0.08),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),
@@ -10848,8 +11040,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           radius: 26,
                           initials: initials,
                           fallbackIcon: LucideIcons.user,
-                          backgroundColor: Colors.white.withValues(alpha: 0.18),
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.lavenderBg,
+                          foregroundColor: AppColors.primary,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -10860,14 +11052,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3.5,
+                                horizontal: 11,
+                                vertical: 4.5,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(99),
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: const Color(0xFF5EEAD4).withValues(alpha: 0.45),
+                                  color: const Color(0xFFE9E1FF),
                                 ),
                               ),
                               child: Row(
@@ -10875,49 +11067,50 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                                 children: [
                                   const Icon(
                                     LucideIcons.sparkles,
-                                    size: 12,
-                                    color: Color(0xFF5EEAD4),
+                                    size: 12.5,
+                                    color: AppColors.primary,
                                   ),
-                                  const SizedBox(width: 5),
+                                  const SizedBox(width: 6),
                                   Text(
                                     isSinhala
-                                        ? 'AI සුවතා මිතුරා • සජීවී පරීක්ෂාව'
-                                        : 'AI WELLNESS COMPANION',
+                                        ? 'CAREVORA • AI සුවතා මිතුරා'
+                                        : 'CAREVORA • AI WELLNESS COMPANION',
                                     style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.3,
+                                      color: AppColors.primary,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.35,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text(
                               isSinhala
-                                  ? (siName.isNotEmpty
-                                      ? '$siName $honorificSi, දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු'
-                                      : 'දැන් අපි මානසික සුවතා ක්‍රියාකාරකම් වල යෙදෙමු')
-                                  : (displayNameEn.isNotEmpty
-                                      ? '$honorificEnPrefix$displayNameEn, let\'s engage in emotional wellness activities now'
-                                      : 'Let\'s engage in emotional wellness activities now'),
+                                  ? 'ඔබේ සිතේ සුවතාවය ගැන අපි සොයා බලමු'
+                                  : "Let's Take Care of Your Emotional Wellbeing",
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
+                                color: AppColors.navy,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
+                                letterSpacing: -0.3,
+                                height: 1.25,
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              isSinhala
-                                  ? 'ඔබගේ සිතේ ඇති දේ ආදරයෙන් බෙදාගන්න, AI මිතුරා ඔබ සමඟයි.'
-                                  : 'Share what is on your mind comfortably—your AI companion is here with you.',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.90),
-                                fontSize: 12.8,
-                                fontWeight: FontWeight.w500,
+                            const SizedBox(height: 5),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 520),
+                              child: Text(
+                                isSinhala
+                                    ? 'ඔබට හැඟෙන ආකාරය සෙමින් අප සමඟ බෙදාගන්න. ඔබේ පහසුවෙන්, කලබල නොවී ඉදිරියට යමු.'
+                                    : 'Share how you feel at your own pace. We are here to listen and support you.',
+                                style: const TextStyle(
+                                  color: AppColors.body,
+                                  fontSize: 13.8,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.45,
+                                ),
                               ),
                             ),
                           ],
@@ -11000,10 +11193,8 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
                     ? const [Color(0xFF581C87), Color(0xFF7E22CE), Color(0xFF9333EA), Color(0xFFEA580C)]
                     : const [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF4C1D95), Color(0xFF1E293B)])))
         : const [
-            Color(0xFF6B44B6),
-            Color(0xFF7A54C2),
-            Color(0xFF8B64CB),
-            Color(0xFF9E77D6),
+            AppColors.primary,
+            AppColors.primaryDeep,
           ];
 
     final String dayPeriodGreeting = isSinhala
@@ -11065,7 +11256,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         gradient: LinearGradient(
           colors: bannerGradient,
           begin: Alignment.centerLeft,
@@ -11073,14 +11264,14 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         ),
         boxShadow: [
           BoxShadow(
-            color: bannerGradient.first.withValues(alpha: 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+            color: AppColors.primary.withValues(alpha: 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         child: Stack(
           children: [
             // Blooming Flowers Graphic on the Right (fading smoothly into purple gradient)
@@ -11893,9 +12084,7 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
         ? runningAgg.totalCapturesAttempted
         : (_finalCameraSessionResult?.totalCapturesAttempted ?? 0);
     final FacialEmotionResult? activeDisplayResult =
-        (_latestFrameResult?.isSuccess ?? false)
-            ? _latestFrameResult
-            : (_consecutiveNoFaceFrames < 2 ? _lastValidFrameResult : null);
+        (_latestFrameResult?.isSuccess ?? false) ? _latestFrameResult : null;
     final bool faceLocked = isCameraActive && activeDisplayResult != null;
     final bool isSearchingFace = isCameraActive && !faceLocked;
 
@@ -20428,10 +20617,10 @@ class _EmotionalWellnessPageState extends ConsumerState<EmotionalWellnessPage>
       child: Container(
         decoration: const BoxDecoration(gradient: AppColors.pageGradient),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1220),
+              constraints: const BoxConstraints(maxWidth: 1520),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

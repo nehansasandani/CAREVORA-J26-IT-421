@@ -56,7 +56,7 @@ public class SecurityConfig {
                     "/actuator/**",
                     "/h2-console/**"
                 ).hasRole("ADMIN")
-                .requestMatchers("/api/elder-homes/*/caregivers").hasAnyRole("CAREGIVER", "DOCTOR", "ADMIN")
+                .requestMatchers("/api/elder-homes/*/caregivers").hasAnyRole("ELDER", "CAREGIVER", "DOCTOR", "ADMIN")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(ex -> ex

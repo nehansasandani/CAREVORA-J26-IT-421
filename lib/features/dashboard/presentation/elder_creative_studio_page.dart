@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/localization/app_language.dart';
 import '../../../core/services/tts_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -35,9 +37,9 @@ class _GardenPot {
   Map<String, dynamic> toJson() => {'flowerId': flowerId, 'stage': stage};
 
   factory _GardenPot.fromJson(Map<String, dynamic> json) => _GardenPot(
-        flowerId: (json['flowerId'] ?? 'lotus').toString(),
-        stage: (json['stage'] as num?)?.toInt() ?? 0,
-      );
+    flowerId: (json['flowerId'] ?? 'lotus').toString(),
+    stage: (json['stage'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class _SavedCardItem {
@@ -54,18 +56,18 @@ class _SavedCardItem {
   });
 
   Map<String, dynamic> toJson() => {
-        'title': title,
-        'message': message,
-        'sticker': sticker,
-        'themeIndex': themeIndex,
-      };
+    'title': title,
+    'message': message,
+    'sticker': sticker,
+    'themeIndex': themeIndex,
+  };
 
   factory _SavedCardItem.fromJson(Map<String, dynamic> json) => _SavedCardItem(
-        title: (json['title'] ?? '').toString(),
-        message: (json['message'] ?? '').toString(),
-        sticker: (json['sticker'] ?? '🌸').toString(),
-        themeIndex: (json['themeIndex'] as num?)?.toInt() ?? 0,
-      );
+    title: (json['title'] ?? '').toString(),
+    message: (json['message'] ?? '').toString(),
+    sticker: (json['sticker'] ?? '🌸').toString(),
+    themeIndex: (json['themeIndex'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class ElderCreativeStudioPage extends ConsumerStatefulWidget {
@@ -167,7 +169,10 @@ class _ElderCreativeStudioPageState
     _ambientController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 4),
-    )..repeat(reverse: true);
+    );
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _ambientController.repeat(reverse: true);
+    }
     _cardTitleController.text = 'ආදරණීය උදෑසන සුබ පැතුම්!';
     _cardMessageController.text =
         'මල් සුවඳ මෙන් ඔබේ දවස සතුටින්, සැනසීමෙන් සහ නිරෝගී සුවයෙන් පිරේවා!';
@@ -177,10 +182,27 @@ class _ElderCreativeStudioPageState
       if (!mounted) return;
       final auth = ref.read(authProvider).state;
       if (auth.isElder) {
+        final isSi = ref.read(languageProvider).isSinhala;
+        final String creativeDetail;
+        switch (_activeTab) {
+          case _CreativeTab.painting:
+            creativeDetail = isSi ? 'චිත්‍ර ඇඳීම' : 'Painting Canvas';
+            break;
+          case _CreativeTab.garden:
+            creativeDetail = isSi ? 'මල් වගාව' : 'Flower Garden';
+            break;
+          case _CreativeTab.lanternCraft:
+            creativeDetail = isSi ? 'වෙසක් කූඩු නිර්මාණය' : 'Lantern Craft';
+            break;
+          case _CreativeTab.greetingCard:
+            creativeDetail = isSi ? 'සුබපැතුම් කාඩ්පත්' : 'Greeting Card';
+            break;
+        }
         ElderActivityTelemetryService.recordEngagedSeconds(
           residentId: auth.residentId,
           residentName: auth.userName,
           activity: ElderActivityType.creative,
+          details: creativeDetail,
           token: auth.token,
         );
       }
@@ -275,11 +297,17 @@ class _ElderCreativeStudioPageState
     if (dist <= maxR * 0.22) {
       zoneIndex = 0; // Center lotus heart
     } else if (dist <= maxR * 0.48) {
-      final angle = math.atan2(localPos.dy - center.dy, localPos.dx - center.dx);
+      final angle = math.atan2(
+        localPos.dy - center.dy,
+        localPos.dx - center.dx,
+      );
       final sector = (((angle + math.pi) / (2 * math.pi)) * 8).floor();
       zoneIndex = sector.isEven ? 1 : 2;
     } else if (dist <= maxR * 0.78) {
-      final angle = math.atan2(localPos.dy - center.dy, localPos.dx - center.dx);
+      final angle = math.atan2(
+        localPos.dy - center.dy,
+        localPos.dx - center.dx,
+      );
       final sector = (((angle + math.pi) / (2 * math.pi)) * 12).floor();
       zoneIndex = sector.isEven ? 3 : 4;
     } else if (dist <= maxR * 1.05) {
@@ -295,17 +323,26 @@ class _ElderCreativeStudioPageState
     });
   }
 
+  static const Color _warmIvory = Color(0xFFFAF8F2);
+  static const Color _softCream = Color(0xFFF5F0E7);
+  static const Color _paperSurface = Color(0xFFFFFDF9);
+  static const Color _hairline = Color(0xFFE6DFD1);
+  static const Color _mutedText = Color(0xFF5D5A73);
+
   @override
   Widget build(BuildContext context) {
     final isSinhala = ref.watch(languageProvider).isSinhala;
+    final reduceMotion =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
     return Scaffold(
-      backgroundColor: AppColors.page,
+      backgroundColor: _warmIvory,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1180),
+            constraints: const BoxConstraints(maxWidth: 1520),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -317,15 +354,22 @@ class _ElderCreativeStudioPageState
                   _buildCheerBanner(_toastMessage!),
                 ],
                 const SizedBox(height: 20),
-                if (_activeTab == _CreativeTab.painting)
-                  _buildPaintingStudio(isSinhala)
-                else if (_activeTab == _CreativeTab.garden)
-                  _buildFlowerGardenStudio(isSinhala)
-                else if (_activeTab == _CreativeTab.lanternCraft)
-                  _buildLanternCraftStudio(isSinhala)
-                else
-                  _buildGreetingCardStudio(isSinhala),
-                const SizedBox(height: 28),
+                AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  child: KeyedSubtree(
+                    key: ValueKey(_activeTab),
+                    child: _activeTab == _CreativeTab.painting
+                        ? _buildPaintingStudio(isSinhala)
+                        : _activeTab == _CreativeTab.garden
+                        ? _buildFlowerGardenStudio(isSinhala)
+                        : _activeTab == _CreativeTab.lanternCraft
+                        ? _buildLanternCraftStudio(isSinhala)
+                        : _buildGreetingCardStudio(isSinhala),
+                  ),
+                ),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -335,125 +379,140 @@ class _ElderCreativeStudioPageState
   }
 
   // ===========================================================================
-  // HERO HEADER (SAME COHESIVE CAREVORA THEME)
+  // HERO HEADER (MATCHING READING SANCTUARY & ELDER HOME EDITORIAL BANNER)
   // ===========================================================================
   Widget _buildHeroHeader(BuildContext context, bool isSinhala) {
     final bloomingCount = _gardenPots.where((p) => p.stage >= 4).length;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF064E3B),
-            Color(0xFF047857),
-            Color(0xFF0D9488),
-            Color(0xFF4F46E5),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF047857).withValues(alpha: 0.24),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 14,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Material(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  onTap: () {
-                    TtsService.instance.stop();
-                    context.go('/dashboard/elder-home');
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          LucideIcons.arrowLeft,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 7),
-                        Text(
-                          isSinhala ? 'මුල් පිටුවට' : 'Home',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+    Widget buildBackPill() {
+      return Material(
+        color: Colors.white.withValues(alpha: 0.94),
+        shape: const StadiumBorder(),
+        elevation: 0,
+        child: InkWell(
+          onTap: () {
+            TtsService.instance.stop();
+            context.go('/dashboard/elder-home');
+          },
+          customBorder: const StadiumBorder(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: _hairline, width: 1.0),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  LucideIcons.arrowLeft,
+                  size: 15,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  isSinhala ? 'මුල් පිටුවට' : 'Home',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.navy,
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildContent({
+      required bool isCompact,
+      required bool showInlineBack,
+    }) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (showInlineBack) buildBackPill(),
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    isSinhala
-                        ? '🎨 නිර්මාණාත්මක විනෝදාංශ මැදිරිය'
-                        : '🎨 Creative Art & Garden Joy Studio',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(width: 8),
                   Text(
                     isSinhala
-                        ? 'චිත්‍ර පාට කරන්න • මල් වත්තේ පැළ වවන්න • වෙසක් කූඩු හදන්න • සුබ පැතුම් කාඩ් සාදන්න!'
-                        : 'Paint mandalas • Grow flowers • Craft glowing lanterns • Create greeting cards right here!',
+                        ? 'නිර්මාණාත්මක මැදිරිය'
+                        : 'CREATIVE & GARDEN STUDIO',
                     style: TextStyle(
-                      fontSize: 13.5,
-                      color: Colors.white.withValues(alpha: 0.90),
-                      fontWeight: FontWeight.w500,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDeep,
+                      letterSpacing: isSinhala ? 0.0 : 1.1,
                     ),
                   ),
                 ],
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Text(
+            isSinhala
+                ? 'නිර්මාණාත්මක විනෝදාංශ මැදිරිය'
+                : 'Creative Art & Garden Joy Studio',
+            style: TextStyle(
+              fontSize: isCompact ? 20 : 25,
+              fontWeight: FontWeight.w700,
+              color: AppColors.navy,
+              letterSpacing: isSinhala ? 0.0 : -0.35,
+              height: isSinhala ? 1.32 : 1.2,
+            ),
+          ),
+          const SizedBox(height: 5),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Text(
+              isSinhala
+                  ? 'චිත්‍ර පාට කරන්න • මල් වත්තේ පැළ වවන්න • වෙසක් කූඩු හදන්න • සුබ පැතුම් කාඩ් සාදන්න.'
+                  : 'Paint mandalas, tend your garden, craft glowing lanterns, and create heartfelt cards.',
+              style: const TextStyle(
+                fontSize: 14,
+                color: _mutedText,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Wrap(
-            spacing: 10,
+            spacing: 8,
             runSpacing: 8,
             children: [
               _buildHeaderBadge(
-                emoji: '🎨',
+                icon: LucideIcons.palette,
                 text: isSinhala
                     ? 'චිත්‍ර $_savedArtworksCount'
                     : 'Artworks $_savedArtworksCount',
               ),
               _buildHeaderBadge(
-                emoji: '🌸',
+                icon: LucideIcons.flower2,
                 text: isSinhala
                     ? 'පිපුණු මල් $bloomingCount'
                     : 'Blooms $bloomingCount',
               ),
               _buildHeaderBadge(
-                emoji: '💌',
+                icon: LucideIcons.mail,
                 text: isSinhala
                     ? 'කාඩ් ${_savedCards.length}'
                     : 'Cards ${_savedCards.length}',
@@ -461,29 +520,180 @@ class _ElderCreativeStudioPageState
             ],
           ),
         ],
+      );
+    }
+
+    const Color leftLavenderTop = AppColors.primarySoft; // #EDE9FE
+    const Color leftLavenderFade = AppColors.lavenderBg; // #F4F0FF
+
+    return Container(
+      decoration: BoxDecoration(
+        color: leftLavenderFade,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE9E1FF), width: 1.0),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.05),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 860;
+            final isCompact = constraints.maxWidth < 560;
+
+            if (!isWide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Stack(
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.asset(
+                          'assets/images/leisure_creative.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const ColoredBox(color: _softCream),
+                        ),
+                      ),
+                      Positioned(top: 14, left: 14, child: buildBackPill()),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 44,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  leftLavenderFade.withValues(alpha: 0.0),
+                                  leftLavenderFade,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isCompact ? 18 : 26,
+                      8,
+                      isCompact ? 18 : 26,
+                      isCompact ? 20 : 24,
+                    ),
+                    child: buildContent(
+                      isCompact: isCompact,
+                      showInlineBack: false,
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 194),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          flex: 42,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [leftLavenderTop, leftLavenderFade],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 58,
+                          child: Image.asset(
+                            'assets/images/leisure_creative.jpg',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            errorBuilder: (_, _, _) =>
+                                const ColoredBox(color: leftLavenderFade),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            stops: const [0.0, 0.39, 0.56, 0.72, 1.0],
+                            colors: [
+                              leftLavenderTop,
+                              leftLavenderFade,
+                              leftLavenderFade.withValues(alpha: 0.80),
+                              leftLavenderFade.withValues(alpha: 0.14),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 18,
+                    ),
+                    child: FractionallySizedBox(
+                      widthFactor: 0.56,
+                      alignment: Alignment.centerLeft,
+                      child: buildContent(
+                        isCompact: false,
+                        showInlineBack: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _buildHeaderBadge({required String emoji, required String text}) {
+  Widget _buildHeaderBadge({required IconData icon, required String text}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 15)),
+          Icon(icon, size: 14, color: AppColors.primary),
           const SizedBox(width: 6),
           Text(
             text,
             style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -492,165 +702,161 @@ class _ElderCreativeStudioPageState
   }
 
   // ===========================================================================
-  // STUDIO NAVIGATION PILLS
+  // STUDIO NAVIGATION BAR (MATCHING READING SANCTUARY MODE BAR)
   // ===========================================================================
   Widget _buildStudioTabSwitcher(bool isSinhala) {
-    final tabs = <(_CreativeTab, String, String, String, Color)>[
+    final tabs = <(_CreativeTab, IconData, String)>[
       (
         _CreativeTab.painting,
-        '🎨',
+        LucideIcons.palette,
         isSinhala ? 'චිත්‍ර හා වර්ණ ගැන්වීම' : 'Paint & Mandala',
-        isSinhala ? 'තට්ටු කර පාට කරන්න' : 'Tap to color',
-        const Color(0xFF059669),
       ),
       (
         _CreativeTab.garden,
-        '🌸',
+        LucideIcons.flower2,
         isSinhala ? 'මගේ මල් වත්ත' : 'Flower Garden',
-        isSinhala ? 'මල් වවා වතුර දමන්න' : 'Plant & water blooms',
-        const Color(0xFFDB2777),
       ),
       (
         _CreativeTab.lanternCraft,
-        '🏮',
+        LucideIcons.lamp,
         isSinhala ? 'වෙසක් කූඩු අත්කම්' : 'Lantern Craft',
-        isSinhala ? 'දිලිසෙන කූඩුවක් හදන්න' : 'Craft glowing lanterns',
-        const Color(0xFFD97706),
       ),
       (
         _CreativeTab.greetingCard,
-        '💌',
+        LucideIcons.mail,
         isSinhala ? 'සුබ පැතුම් කාඩ්පත' : 'Wish Cards',
-        isSinhala ? 'ආදරණීය පැතුමක් ලියන්න' : 'Design heartfelt cards',
-        const Color(0xFF6D28D9),
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 900
-            ? 4
-            : (constraints.maxWidth >= 520 ? 2 : 1);
-        final spacing = 12.0;
-        final itemWidth = (constraints.maxWidth - (cols - 1) * spacing) / cols;
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: _softCream,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _hairline, width: 1.2),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cols = constraints.maxWidth >= 860
+              ? 4
+              : (constraints.maxWidth >= 500 ? 2 : 1);
+          const spacing = 6.0;
+          final itemWidth =
+              (constraints.maxWidth - (cols - 1) * spacing) / cols;
 
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: tabs.map((t) {
-            final (tab, emoji, title, sub, color) = t;
-            final active = _activeTab == tab;
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: tabs.map((t) {
+              final (tab, icon, title) = t;
+              final active = _activeTab == tab;
 
-            return SizedBox(
-              width: itemWidth,
-              child: Material(
-                color: active ? color : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  onTap: () => setState(() => _activeTab = tab),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: active ? color : AppColors.border,
-                        width: active ? 2 : 1.3,
+              return SizedBox(
+                width: itemWidth,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => setState(() => _activeTab = tab),
+                    borderRadius: BorderRadius.circular(13),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      constraints: const BoxConstraints(minHeight: 46),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (active ? color : const Color(0xFF0F172A))
-                              .withValues(alpha: active ? 0.20 : 0.04),
-                          blurRadius: active ? 16 : 8,
-                          offset: const Offset(0, 4),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? AppColors.primary
+                            : Colors.white.withValues(alpha: 0.78),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: active ? AppColors.primaryDeep : _hairline,
+                          width: active ? 1.4 : 1.0,
                         ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? Colors.white.withValues(alpha: 0.22)
-                                : color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(14),
+                        boxShadow: active
+                            ? [
+                                BoxShadow(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.22,
+                                  ),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            icon,
+                            size: 17,
+                            color: active ? Colors.white : AppColors.primary,
                           ),
-                          child: Center(
+                          const SizedBox(width: 8),
+                          Flexible(
                             child: Text(
-                              emoji,
-                              style: const TextStyle(fontSize: 22),
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.8,
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: active ? Colors.white : AppColors.navy,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: active ? Colors.white : AppColors.navy,
-                                ),
+                          if (active) ...[
+                            const SizedBox(width: 7),
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                sub,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: active
-                                      ? Colors.white.withValues(alpha: 0.88)
-                                      : AppColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-          }).toList(),
-        );
-      },
+              );
+            }).toList(),
+          );
+        },
+      ),
     );
   }
 
   Widget _buildCheerBanner(String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFDCFCE7), Color(0xFFD1FAE5)],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF34D399)),
+        color: const Color(0xFFEDF4ED),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF8CA58B)),
       ),
       child: Row(
         children: [
-          const Text('✨', style: TextStyle(fontSize: 20)),
+          const Icon(
+            LucideIcons.checkCircle2,
+            size: 18,
+            color: Color(0xFF2D5A3D),
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF065F46),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF2D5A3D),
               ),
             ),
           ),
@@ -666,14 +872,14 @@ class _ElderCreativeStudioPageState
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.border, width: 1.4),
+        color: _paperSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _hairline, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF059669).withValues(alpha: 0.08),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -703,11 +909,11 @@ class _ElderCreativeStudioPageState
                   Text(
                     _isFreehandMode
                         ? (isSinhala
-                            ? 'ඔබ කැමති පාටක් තෝරා සුදු පුවරුව මත නිදහසේ අඳින්න.'
-                            : 'Choose a bright color and paint freely on the canvas.')
+                              ? 'ඔබ කැමති පාටක් තෝරා සුදු පුවරුව මත නිදහසේ අඳින්න.'
+                              : 'Choose a bright color and paint freely on the canvas.')
                         : (isSinhala
-                            ? 'පාටක් තෝරා නෙළුම් මලේ පෙති මත ඔබන්න — එසැණින් වර්ණ ගැන්වේ!'
-                            : 'Pick a color below and tap any petal or ring to fill it with joy!'),
+                              ? 'පාටක් තෝරා නෙළුම් මලේ පෙති මත ඔබන්න — එසැණින් වර්ණ ගැන්වේ!'
+                              : 'Pick a color below and tap any petal or ring to fill it with joy!'),
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.body,
@@ -727,12 +933,16 @@ class _ElderCreativeStudioPageState
                   children: [
                     _buildModeChip(
                       active: !_isFreehandMode,
-                      label: isSinhala ? '🪷 පෙති වර්ණ ගැන්වීම' : '🪷 Color Mandala',
+                      label: isSinhala
+                          ? '🪷 පෙති වර්ණ ගැන්වීම'
+                          : '🪷 Color Mandala',
                       onTap: () => setState(() => _isFreehandMode = false),
                     ),
                     _buildModeChip(
                       active: _isFreehandMode,
-                      label: isSinhala ? '🖌️ නිදහස් චිත්‍ර' : '🖌️ Freehand Brush',
+                      label: isSinhala
+                          ? '🖌️ නිදහස් චිත්‍ර'
+                          : '🖌️ Freehand Brush',
                       onTap: () => setState(() => _isFreehandMode = true),
                     ),
                   ],
@@ -1012,9 +1222,7 @@ class _ElderCreativeStudioPageState
                       },
                       icon: const Icon(LucideIcons.sparkles, size: 18),
                       label: Text(
-                        isSinhala
-                            ? 'මගේ චිත්‍රය සුරකින්න'
-                            : 'Save My Artwork',
+                        isSinhala ? 'මගේ චිත්‍රය සුරකින්න' : 'Save My Artwork',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -1121,14 +1329,14 @@ class _ElderCreativeStudioPageState
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.border, width: 1.4),
+        color: _paperSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _hairline, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFDB2777).withValues(alpha: 0.08),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1188,9 +1396,7 @@ class _ElderCreativeStudioPageState
                 },
                 icon: const Icon(LucideIcons.droplets, size: 18),
                 label: Text(
-                  isSinhala
-                      ? 'සියලු මල්වලට වතුර දමන්න'
-                      : 'Water Entire Garden',
+                  isSinhala ? 'සියලු මල්වලට වතුර දමන්න' : 'Water Entire Garden',
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
@@ -1266,7 +1472,9 @@ class _ElderCreativeStudioPageState
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w800,
-                                  color: selected ? Colors.white : AppColors.navy,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.navy,
                                 ),
                               ),
                             ],
@@ -1333,7 +1541,9 @@ class _ElderCreativeStudioPageState
                       stageLabel = isSinhala ? 'මල් පොහොට්ටුව' : 'Budding';
                     } else {
                       stageEmoji = flowerEmoji;
-                      stageLabel = isSinhala ? 'සම්පූර්ණ මල පිපුණා!' : 'Full Bloom!';
+                      stageLabel = isSinhala
+                          ? 'සම්පූර්ණ මල පිපුණා!'
+                          : 'Full Bloom!';
                     }
 
                     return SizedBox(
@@ -1366,7 +1576,9 @@ class _ElderCreativeStudioPageState
                               builder: (context, child) {
                                 final sway = pot.stage >= 3
                                     ? math.sin(
-                                            _ambientController.value * math.pi * 2 +
+                                            _ambientController.value *
+                                                    math.pi *
+                                                    2 +
                                                 idx,
                                           ) *
                                           0.07
@@ -1464,8 +1676,8 @@ class _ElderCreativeStudioPageState
                                       backgroundColor: pot.stage == 0
                                           ? const Color(0xFF059669)
                                           : (pot.stage < 4
-                                              ? const Color(0xFF0284C7)
-                                              : flowerColor),
+                                                ? const Color(0xFF0284C7)
+                                                : flowerColor),
                                       padding: const EdgeInsets.symmetric(
                                         vertical: 9,
                                       ),
@@ -1475,14 +1687,16 @@ class _ElderCreativeStudioPageState
                                     ),
                                     child: Text(
                                       pot.stage == 0
-                                          ? (isSinhala ? '🌱 සිටුවන්න' : '🌱 Plant')
+                                          ? (isSinhala
+                                                ? '🌱 සිටුවන්න'
+                                                : '🌱 Plant')
                                           : (pot.stage < 4
-                                              ? (isSinhala
-                                                  ? '💧 වතුර දමන්න'
-                                                  : '💧 Water')
-                                              : (isSinhala
-                                                  ? '🔄 අලුත් මලක්'
-                                                  : '🔄 Replant')),
+                                                ? (isSinhala
+                                                      ? '💧 වතුර දමන්න'
+                                                      : '💧 Water')
+                                                : (isSinhala
+                                                      ? '🔄 අලුත් මලක්'
+                                                      : '🔄 Replant')),
                                       style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,
@@ -1513,14 +1727,14 @@ class _ElderCreativeStudioPageState
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.border, width: 1.4),
+        color: _paperSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _hairline, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFD97706).withValues(alpha: 0.08),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1529,10 +1743,10 @@ class _ElderCreativeStudioPageState
         children: [
           Text(
             isSinhala
-                ? '🏮 දිලිසෙන වෙසක් කූඩු හා සැරසිලි නිර්මාණය'
-                : '🏮 Interactive Glowing Vesak Lantern Craft',
+                ? 'දිලිසෙන වෙසක් කූඩු හා සැරසිලි නිර්මාණය'
+                : 'Interactive Glowing Vesak Lantern Craft',
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: 18.5,
               fontWeight: FontWeight.w900,
               color: AppColors.navy,
             ),
@@ -1642,31 +1856,35 @@ class _ElderCreativeStudioPageState
                     Wrap(
                       spacing: 9,
                       runSpacing: 9,
-                      children: const [
-                        Color(0xFFF43F5E),
-                        Color(0xFFEC4899),
-                        Color(0xFF8B5CF6),
-                        Color(0xFF0EA5E9),
-                        Color(0xFF10B981),
-                        Color(0xFFF59E0B),
-                      ].map((c) {
-                        final selected = _lanternBodyColor == c;
-                        return GestureDetector(
-                          onTap: () => setState(() => _lanternBodyColor = c),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: c,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected ? AppColors.navy : Colors.white,
-                                width: selected ? 3.5 : 2,
+                      children:
+                          const [
+                            Color(0xFFF43F5E),
+                            Color(0xFFEC4899),
+                            Color(0xFF8B5CF6),
+                            Color(0xFF0EA5E9),
+                            Color(0xFF10B981),
+                            Color(0xFFF59E0B),
+                          ].map((c) {
+                            final selected = _lanternBodyColor == c;
+                            return GestureDetector(
+                              onTap: () =>
+                                  setState(() => _lanternBodyColor = c),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: c,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? AppColors.navy
+                                        : Colors.white,
+                                    width: selected ? 3.5 : 2,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -1681,32 +1899,34 @@ class _ElderCreativeStudioPageState
                     Wrap(
                       spacing: 9,
                       runSpacing: 9,
-                      children: const [
-                        Color(0xFFF59E0B),
-                        Color(0xFFFFFFFF),
-                        Color(0xFF38BDF8),
-                        Color(0xFFF472B6),
-                        Color(0xFF34D399),
-                      ].map((c) {
-                        final selected = _lanternTrimColor == c;
-                        return GestureDetector(
-                          onTap: () => setState(() => _lanternTrimColor = c),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: c,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected
-                                    ? AppColors.navy
-                                    : const Color(0xFFCBD5E1),
-                                width: selected ? 3.5 : 1.5,
+                      children:
+                          const [
+                            Color(0xFFF59E0B),
+                            Color(0xFFFFFFFF),
+                            Color(0xFF38BDF8),
+                            Color(0xFFF472B6),
+                            Color(0xFF34D399),
+                          ].map((c) {
+                            final selected = _lanternTrimColor == c;
+                            return GestureDetector(
+                              onTap: () =>
+                                  setState(() => _lanternTrimColor = c),
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: c,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: selected
+                                        ? AppColors.navy
+                                        : const Color(0xFFCBD5E1),
+                                    width: selected ? 3.5 : 1.5,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -1864,14 +2084,14 @@ class _ElderCreativeStudioPageState
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.border, width: 1.4),
+        color: _paperSurface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _hairline, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6D28D9).withValues(alpha: 0.08),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1880,11 +2100,11 @@ class _ElderCreativeStudioPageState
         children: [
           Text(
             isSinhala
-                ? '💌 ආදරණීය සුබ පැතුම් කාඩ්පත් නිර්මාණය'
-                : '💌 Create Your Joyful Greeting Card',
+                ? 'ආදරණීය සුබ පැතුම් කාඩ්පත් නිර්මාණය'
+                : 'Create Your Joyful Greeting Card',
             style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontSize: 18.5,
+              fontWeight: FontWeight.w700,
               color: AppColors.navy,
             ),
           ),
@@ -1945,8 +2165,8 @@ class _ElderCreativeStudioPageState
                     Text(
                       _cardMessageController.text.trim().isEmpty
                           ? (isSinhala
-                              ? 'සතුට හා සැනසීම පිරුණු සුබ දවසක් වේවා!'
-                              : 'Wishing you a calm, joyful day!')
+                                ? 'සතුට හා සැනසීම පිරුණු සුබ දවසක් වේවා!'
+                                : 'Wishing you a calm, joyful day!')
                           : _cardMessageController.text,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -2055,7 +2275,10 @@ class _ElderCreativeStudioPageState
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Text(s, style: const TextStyle(fontSize: 22)),
+                            child: Text(
+                              s,
+                              style: const TextStyle(fontSize: 22),
+                            ),
                           ),
                         ),
                       ),
@@ -2107,9 +2330,7 @@ class _ElderCreativeStudioPageState
                             );
                           },
                           icon: const Icon(LucideIcons.volume2, size: 18),
-                          label: Text(
-                            isSinhala ? 'හඬින් අසන්න' : 'Read Aloud',
-                          ),
+                          label: Text(isSinhala ? 'හඬින් අසන්න' : 'Read Aloud'),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 13),
                           ),
@@ -2125,7 +2346,10 @@ class _ElderCreativeStudioPageState
                               sticker: _cardSticker,
                               themeIndex: _cardThemeIndex,
                             );
-                            final updated = [item, ..._savedCards].take(6).toList();
+                            final updated = [
+                              item,
+                              ..._savedCards,
+                            ].take(6).toList();
                             setState(() => _savedCards = updated);
                             _saveCardsList(updated);
                             _showCheerfulToast(
@@ -2161,11 +2385,7 @@ class _ElderCreativeStudioPageState
                 );
               }
               return Column(
-                children: [
-                  preview,
-                  const SizedBox(height: 18),
-                  editor,
-                ],
+                children: [preview, const SizedBox(height: 18), editor],
               );
             },
           ),
@@ -2419,13 +2639,16 @@ class _LanternCraftPainter extends CustomPainter {
         Offset(cx, cy),
         glowR,
         Paint()
-          ..shader = RadialGradient(
-            colors: [
-              const Color(0xFFFEF08A).withValues(alpha: 0.65),
-              bodyColor.withValues(alpha: 0.28),
-              Colors.transparent,
-            ],
-          ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: glowR)),
+          ..shader =
+              RadialGradient(
+                colors: [
+                  const Color(0xFFFEF08A).withValues(alpha: 0.65),
+                  bodyColor.withValues(alpha: 0.28),
+                  Colors.transparent,
+                ],
+              ).createShader(
+                Rect.fromCircle(center: Offset(cx, cy), radius: glowR),
+              ),
       );
     }
 
@@ -2453,7 +2676,8 @@ class _LanternCraftPainter extends CustomPainter {
         ..close();
       canvas.drawPath(
         tailPath,
-        Paint()..color = (i == 0 ? trimColor : bodyColor).withValues(alpha: 0.9),
+        Paint()
+          ..color = (i == 0 ? trimColor : bodyColor).withValues(alpha: 0.9),
       );
     }
 

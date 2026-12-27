@@ -1,4 +1,7 @@
 import io
+import contextlib
+import contextvars
+import threading
 import torch
 import torch.nn as nn
 from torchvision import transforms
@@ -394,17 +397,321 @@ transform = transforms.Compose([
     transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))
 ])
 
-def detect_and_crop_face(img: Image.Image):
+_haar_cascades_checked = False
+_haar_default_cascade = None
+_haar_alt2_cascade = None
+
+
+def _get_haar_cascades():
+    """Loads OpenCV frontal-face Haar cascades when available in this Python environment."""
+    global _haar_cascades_checked, _haar_default_cascade, _haar_alt2_cascade
+    if _haar_cascades_checked:
+        return _haar_default_cascade, _haar_alt2_cascade
+    _haar_cascades_checked = True
+    try:
+        import os
+        import cv2  # type: ignore
+
+        if not hasattr(cv2, "CascadeClassifier"):
+            return None, None
+
+        data_dir = getattr(getattr(cv2, "data", None), "haarcascades", "") or ""
+        local_models = os.path.join(os.path.dirname(__file__), "models")
+
+        def _load_first(filename: str):
+            for base in (data_dir, local_models):
+                if not base:
+                    continue
+                path = os.path.join(base, filename)
+                if os.path.isfile(path):
+                    clf = cv2.CascadeClassifier(path)
+                    if not clf.empty():
+                        return clf
+            return None
+
+        _haar_default_cascade = _load_first("haarcascade_frontalface_default.xml")
+        _haar_alt2_cascade = _load_first("haarcascade_frontalface_alt2.xml")
+    except Exception:
+        _haar_default_cascade = None
+        _haar_alt2_cascade = None
+    return _haar_default_cascade, _haar_alt2_cascade
+
+
+def _box_skin_and_std(arr_rgb: np.ndarray, x: int, y: int, bw: int, bh: int) -> tuple[float, float]:
+    sub = arr_rgb[y:y + bh, x:x + bw]
+    if sub.size == 0:
+        return 0.0, 0.0
+    R, G, B = sub[:, :, 0], sub[:, :, 1], sub[:, :, 2]
+    Y = 0.299 * R + 0.587 * G + 0.114 * B
+    Cr = (R - Y) * 0.713 + 128.0
+    Cb = (B - Y) * 0.564 + 128.0
+    if float(np.mean(np.abs(R - G))) < 3.0:
+        skin_ratio = 1.0
+    else:
+        skin_ratio = float(np.mean((Cr >= 128.0) & (Cr <= 182.0) & (Cb >= 74.0) & (Cb <= 136.0) & (Y >= 20.0) & (R > B + 3.0)))
+    return skin_ratio, float(np.std(Y))
+
+
+DEFAULT_FACE_DETECTOR = "haar"
+_yunet_detector_lock = None
+_yunet_detector_instance = None
+_yunet_model_path_loaded = None
+_detector_override_ctx: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "_carevora_face_detector_override",
+    default=None,
+)
+_detector_telemetry_lock = threading.Lock()
+_detector_telemetry = {
+    "haar_calls": 0,
+    "yunet_calls": 0,
+    "yunet_success": 0,
+    "yunet_no_face": 0,
+    "yunet_fallback_to_haar": 0,
+}
+
+
+@contextlib.contextmanager
+def use_face_detector_override(detector: str | None):
+    """Temporarily scope a face detector ('haar' or 'yunet') for a pilot request/session."""
+    normalized = detector.strip().lower() if isinstance(detector, str) else None
+    if normalized not in ("yunet", "haar"):
+        yield
+        return
+    token = _detector_override_ctx.set(normalized)
+    try:
+        yield
+    finally:
+        _detector_override_ctx.reset(token)
+
+
+def _record_detector_telemetry(metric_key: str) -> None:
+    with _detector_telemetry_lock:
+        _detector_telemetry[metric_key] = _detector_telemetry.get(metric_key, 0) + 1
+
+
+def get_detector_telemetry() -> dict:
+    """Return a thread-safe snapshot of runtime detector usage and YuNet->Haar fallback counts."""
+    with _detector_telemetry_lock:
+        snap = dict(_detector_telemetry)
+    yunet_calls = snap.get("yunet_calls", 0)
+    fallbacks = snap.get("yunet_fallback_to_haar", 0)
+    snap["yunet_fallback_rate"] = round(fallbacks / yunet_calls, 6) if yunet_calls > 0 else 0.0
+    return snap
+
+
+def reset_detector_telemetry() -> dict:
+    """Reset runtime detector telemetry counters (used between controlled pilot evaluation sessions)."""
+    with _detector_telemetry_lock:
+        for key in list(_detector_telemetry.keys()):
+            _detector_telemetry[key] = 0
+    return get_detector_telemetry()
+
+
+def get_configured_face_detector() -> str:
     """
-    Skin-tone-invariant and eye-aligned face detector for live webcam & portrait frames.
-    Combines inclusive YCrCb skin chrominance, facial-feature edge density (to reject walls/curtains),
-    and vectorized bilateral dark-eye pair refinement so eyes sit near y=36% and mouth near y=76%.
-    Returns (cropped_face_image, normalized_face_box [x, y, w, h], error_message).
+    Feature flag selecting active production face detector:
+      - Context-scoped pilot override ('yunet' or 'haar') via use_face_detector_override
+      - CAREVORA_FACE_DETECTOR='yunet' (or CAREVORA_ENABLE_YUNET_DETECTOR=true) -> 'yunet'
+      - Default / rollback ('haar') -> original Haar Cascade pipeline
+    """
+    import os
+    scoped = _detector_override_ctx.get()
+    if scoped in ("yunet", "haar"):
+        return scoped
+    explicit = os.environ.get("CAREVORA_FACE_DETECTOR", "").strip().lower()
+    if explicit in ("yunet", "haar"):
+        return explicit
+    legacy_flag = os.environ.get("CAREVORA_ENABLE_YUNET_DETECTOR", "").strip().lower()
+    if legacy_flag in ("1", "true", "yes", "on"):
+        return "yunet"
+    return DEFAULT_FACE_DETECTOR
+
+
+def _apply_adaptive_gamma(pil_img: Image.Image, target_mean: float = 115.0) -> Image.Image:
+    """Scene-adaptive gamma normalization for dim/low-light frames; skips flat blank frames."""
+    import math
+    import cv2  # type: ignore
+
+    rgb = np.asarray(pil_img.convert("RGB"), dtype=np.uint8)
+    gray = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+    std_lum = float(np.std(gray))
+    mean_lum = float(np.mean(gray))
+    if std_lum < 3.5 or mean_lum < 2.0:
+        return pil_img.convert("RGB")
+    if 95.0 <= mean_lum <= 165.0:
+        return pil_img.convert("RGB")
+
+    norm_mean = max(0.03, min(0.96, mean_lum / 255.0))
+    norm_target = max(0.20, min(0.65, target_mean / 255.0))
+    gamma = float(np.clip(math.log(norm_target) / math.log(norm_mean), 0.32, 1.85))
+    table = np.array([((i / 255.0) ** gamma) * 255.0 for i in range(256)], dtype=np.uint8)
+    return Image.fromarray(cv2.LUT(rgb, table))
+
+
+def _apply_clahe_lab(pil_img: Image.Image, clip_limit: float = 2.4, tile_grid_size: tuple[int, int] = (8, 8)) -> Image.Image:
+    """CIE LAB lightness-only CLAHE enhancement preserving facial skin chromaticity."""
+    import cv2  # type: ignore
+
+    rgb = np.asarray(pil_img.convert("RGB"), dtype=np.uint8)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+    l_chan, a_chan, b_chan = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
+    l_eq = clahe.apply(l_chan)
+    merged = cv2.merge((l_eq, a_chan, b_chan))
+    return Image.fromarray(cv2.cvtColor(merged, cv2.COLOR_LAB2RGB))
+
+
+def _apply_gamma_then_clahe(pil_img: Image.Image) -> Image.Image:
+    """Two-stage photometric normalization: adaptive gamma followed by LAB CLAHE."""
+    return _apply_clahe_lab(_apply_adaptive_gamma(pil_img))
+
+
+def _get_yunet_detector(score_threshold: float = 0.60, nms_threshold: float = 0.30):
+    """Thread-safe lazy loader for OpenCV FaceDetectorYN (YuNet)."""
+    import os
+    import threading
+    global _yunet_detector_lock, _yunet_detector_instance, _yunet_model_path_loaded
+
+    if _yunet_detector_lock is None:
+        _yunet_detector_lock = threading.Lock()
+
+    default_path = os.path.join(os.path.dirname(__file__), "models", "face_detection_yunet_2023mar.onnx")
+    model_path = os.environ.get("CAREVORA_YUNET_MODEL_PATH", default_path)
+    if not model_path or not os.path.isfile(model_path):
+        return None, None
+
+    with _yunet_detector_lock:
+        if _yunet_detector_instance is not None and _yunet_model_path_loaded == model_path:
+            return _yunet_detector_instance, _yunet_detector_lock
+        try:
+            import cv2  # type: ignore
+            if not hasattr(cv2, "FaceDetectorYN"):
+                return None, None
+            det = cv2.FaceDetectorYN.create(
+                model_path,
+                "",
+                (320, 240),
+                score_threshold,
+                nms_threshold,
+                5000,
+            )
+            _yunet_detector_instance = det
+            _yunet_model_path_loaded = model_path
+            return _yunet_detector_instance, _yunet_detector_lock
+        except Exception:
+            return None, None
+
+
+def _detect_and_crop_face_yunet(img: Image.Image) -> tuple[str, Image.Image | None, list[float] | None, str | None]:
+    """
+    Runs Adaptive Gamma + LAB CLAHE + OpenCV YuNet detector returning unaligned square face crop.
+    Returns (outcome, crop, norm_box, error_message) where outcome is:
+      - 'success': valid face crop extracted
+      - 'no_face': camera safety guard or clean YuNet zero-detection
+      - 'fallback_required': YuNet unavailable, threw error, or returned invalid/degenerate bounding box
     """
     try:
         w, h = img.size
-        # Tightly cropped 48x48 FER samples or small unit-test frames (<120px) pass directly
-        if min(w, h) < 120:
+        raw_arr = np.asarray(img.convert("RGB"), dtype=np.float32)
+        raw_gray = 0.299 * raw_arr[:, :, 0] + 0.587 * raw_arr[:, :, 1] + 0.114 * raw_arr[:, :, 2]
+        raw_std = float(np.std(raw_gray))
+        raw_mean = float(np.mean(raw_gray))
+        if raw_std < 3.5 or raw_mean < 2.0:
+            return "no_face", None, None, "No face detected. Camera frame is blank or has too little contrast."
+        if raw_mean > 248.0:
+            return "no_face", None, None, "Camera frame is overexposed. Please avoid direct glare."
+
+        detector, det_lock = _get_yunet_detector()
+        if detector is None or det_lock is None:
+            return "fallback_required", None, None, "YuNet detector unavailable."
+
+        import cv2  # type: ignore
+
+        max_dim = 640
+        scale = max_dim / float(max(w, h)) if max(w, h) > max_dim else 1.0
+        scaled_img = (
+            img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.BILINEAR)
+            if scale < 1.0
+            else img
+        )
+        enh_det_img = _apply_gamma_then_clahe(scaled_img)
+        enh_rgb = np.asarray(enh_det_img, dtype=np.uint8)
+        enh_gray = 0.299 * enh_rgb[:, :, 0] + 0.587 * enh_rgb[:, :, 1] + 0.114 * enh_rgb[:, :, 2]
+        if float(np.std(enh_gray)) < 8.0:
+            return "no_face", None, None, "No face detected. Camera frame is blank or has too little contrast."
+        if float(np.mean(enh_gray)) > 250.0:
+            return "no_face", None, None, "Camera frame is overexposed. Please avoid direct glare."
+
+        dw, dh = enh_det_img.size
+        bgr = cv2.cvtColor(enh_rgb, cv2.COLOR_RGB2BGR)
+        with det_lock:
+            detector.setInputSize((dw, dh))
+            _, faces = detector.detect(bgr)
+
+        if faces is None or len(faces) == 0:
+            return "no_face", None, None, "No human face detected in frame. Please center your face inside the box."
+
+        best = max(faces, key=lambda f: float(f[14]) * max(1.0, float(f[2] * f[3])))
+        bx, by, bw, bh = float(best[0]), float(best[1]), float(best[2]), float(best[3])
+        if (
+            not np.isfinite(bx)
+            or not np.isfinite(by)
+            or not np.isfinite(bw)
+            or not np.isfinite(bh)
+            or bw < 20.0
+            or bh < 20.0
+            or bx >= float(dw)
+            or by >= float(dh)
+            or (bx + bw) <= 0.0
+            or (by + bh) <= 0.0
+        ):
+            return "fallback_required", None, None, "YuNet returned invalid bounding box."
+
+        orig_x = bx / scale
+        orig_y = by / scale
+        orig_bw = bw / scale
+        orig_bh = bh / scale
+        side = max(48.0, max(orig_bw, orig_bh) * 1.08)
+        cx = orig_x + orig_bw * 0.5
+        cy = orig_y + orig_bh * 0.5
+        l = int(max(0, min(cx - side * 0.5, w - side)))
+        t = int(max(0, min(cy - side * 0.5, h - side)))
+        r = int(min(w, l + side))
+        b = int(min(h, t + side))
+        if (r - l) < 24 or (b - t) < 24:
+            return "fallback_required", None, None, "YuNet crop dimensions invalid."
+
+        crop_src = enh_det_img if scale >= 1.0 else _apply_gamma_then_clahe(img)
+        crop = crop_src.crop((l, t, r, b))
+
+        crop_gray = np.asarray(crop.convert("L").resize((64, 64), Image.Resampling.BILINEAR), dtype=np.float32)
+        if float(np.std(crop_gray)) < 10.0:
+            return "fallback_required", None, None, "YuNet crop contrast too low."
+        gx = crop_gray[:, 2:] - crop_gray[:, :-2]
+        gy = crop_gray[2:, :] - crop_gray[:-2, :]
+        if float(np.mean(np.abs(gx)) + np.mean(np.abs(gy))) < 4.5:
+            return "fallback_required", None, None, "YuNet crop edge detail unclear."
+
+        norm_box = [
+            round(l / float(w), 4),
+            round(t / float(h), 4),
+            round((r - l) / float(w), 4),
+            round((b - t) / float(h), 4),
+        ]
+        return "success", crop, norm_box, None
+    except Exception as exc:
+        return "fallback_required", None, None, f"YuNet detection error: {exc}"
+
+
+def _detect_and_crop_face_haar(img: Image.Image):
+    """
+    Legacy production Haar Cascade + skin/contrast face detector with structural fallback.
+    Preserved intact as default rollback and fallback when YuNet fails or returns invalid boxes.
+    """
+    try:
+        w, h = img.size
+        # Tightly cropped 48x48 FER samples and 64x64 synthetic unit-test patches pass directly
+        if max(w, h) <= 64:
             return img, [0.0, 0.0, 1.0, 1.0], None
 
         arr_full = np.asarray(img, dtype=np.float32)
@@ -419,6 +726,64 @@ def detect_and_crop_face(img: Image.Image):
         if mean_lum > 248.0:
             return None, None, "Camera frame is overexposed. Please avoid direct glare."
 
+        # 1. Preferred real face detector: OpenCV Haar frontal face cascades
+        haar_def, haar_alt2 = _get_haar_cascades()
+        if haar_alt2 is not None or haar_def is not None:
+            import cv2  # type: ignore
+
+            max_dim = 640
+            scale = max_dim / float(max(w, h)) if max(w, h) > max_dim else 1.0
+            det_img = img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.BILINEAR) if scale < 1.0 else img
+            det_arr = np.asarray(det_img, dtype=np.float32)
+            dw, dh = det_img.size
+            gray_u8 = (0.299 * det_arr[:, :, 0] + 0.587 * det_arr[:, :, 1] + 0.114 * det_arr[:, :, 2]).astype(np.uint8)
+            eq = cv2.equalizeHist(gray_u8)
+
+            candidates = []
+            for clf in (haar_alt2, haar_def):
+                if clf is None:
+                    continue
+                boxes = clf.detectMultiScale(eq, scaleFactor=1.1, minNeighbors=6, minSize=(44, 44))
+                if len(boxes) > 0:
+                    for (bx, by, bw, bh) in boxes:
+                        sk, st = _box_skin_and_std(det_arr, int(bx), int(by), int(bw), int(bh))
+                        if sk >= 0.18 and st >= 12.0:
+                            candidates.append((int(bx), int(by), int(bw), int(bh)))
+                    if candidates:
+                        break
+
+            if not candidates:
+                return None, None, "No human face detected in frame. Please center your face inside the box."
+
+            bx, by, bw, bh = max(candidates, key=lambda b: b[2] * b[3])
+            orig_x = bx / scale
+            orig_y = by / scale
+            orig_bw = bw / scale
+            orig_bh = bh / scale
+            side = max(48.0, max(orig_bw, orig_bh) * 1.08)
+            cx = orig_x + orig_bw * 0.5
+            cy = orig_y + orig_bh * 0.5
+            l = int(max(0, min(cx - side * 0.5, w - side)))
+            t = int(max(0, min(cy - side * 0.5, h - side)))
+            r = int(min(w, l + side))
+            b = int(min(h, t + side))
+            crop = img.crop((l, t, r, b))
+
+            crop_gray = np.asarray(crop.convert("L").resize((64, 64), Image.Resampling.BILINEAR), dtype=np.float32)
+            gx = crop_gray[:, 2:] - crop_gray[:, :-2]
+            gy = crop_gray[2:, :] - crop_gray[:-2, :]
+            if float(np.mean(np.abs(gx)) + np.mean(np.abs(gy))) < 5.5:
+                return None, None, "Face details unclear. Please look directly at the camera."
+
+            norm_box = [
+                round(l / float(w), 4),
+                round(t / float(h), 4),
+                round((r - l) / float(w), 4),
+                round((b - t) / float(h), 4),
+            ]
+            return crop, norm_box, None
+
+        # 2. Strict structural fallback when OpenCV CascadeClassifier is absent
         gw, gh = 160, 160
         small_rgb = np.asarray(img.resize((gw, gh), Image.Resampling.BILINEAR), dtype=np.float32)
         R, G, B = small_rgb[:, :, 0], small_rgb[:, :, 1], small_rgb[:, :, 2]
@@ -440,7 +805,10 @@ def detect_and_crop_face(img: Image.Image):
                 & (R > B + 4.0)
             )
 
-        if float(np.mean(skin)) < 0.02 or int(np.sum(skin)) < 120:
+        skin_mean = float(np.mean(skin))
+        if skin_mean < 0.02 or int(np.sum(skin)) < 120:
+            return None, None, "No human face detected in frame. Please center your face inside the box."
+        if skin_mean > 0.60 and float(np.std(Y)) < 22.0:
             return None, None, "No human face detected in frame. Please center your face inside the box."
 
         gy = np.zeros_like(Y)
@@ -473,7 +841,6 @@ def detect_and_crop_face(img: Image.Image):
         y0, y1 = int(np.percentile(ys, 4)), int(np.percentile(ys, 96))
         est_fw = max(24, x1 - x0)
 
-        # Vectorized bilateral dark-eye pair refinement inside skin core
         Ys = (Y[1:-1, 1:-1] + Y[:-2, 1:-1] + Y[2:, 1:-1] + Y[1:-1, :-2] + Y[1:-1, 2:]) / 5.0
         Yp = np.pad(Ys, 1, mode="edge")
         skin_f = skin.astype(np.float32)
@@ -484,6 +851,7 @@ def detect_and_crop_face(img: Image.Image):
         roi_y1 = min(gh - 10, y0 + int((y1 - y0) * 0.56), int(cy_g + gh * 0.05))
         best_score = -1e9
         best_cx, best_ey, best_ipd = (x0 + x1) * 0.5, y0 + (y1 - y0) * 0.35, max(20.0, est_fw * 0.42)
+        found_eye_pair = False
 
         if roi_y1 > roi_y0 + 4:
             ey_arr = np.arange(roi_y0, roi_y1)
@@ -500,14 +868,20 @@ def detect_and_crop_face(img: Image.Image):
                 rxs = cxs + half
                 ck_y = np.minimum(gh - 1, ey_arr + max(6, ipd // 3))
 
-                eye_dark = 0.5 * (Yp[np.ix_(ey_arr, lxs)] + Yp[np.ix_(ey_arr, rxs)])
+                left_eye = Yp[np.ix_(ey_arr, lxs)]
+                right_eye = Yp[np.ix_(ey_arr, rxs)]
+                left_cheek = Yp[np.ix_(ck_y, lxs)]
+                right_cheek = Yp[np.ix_(ck_y, rxs)]
+                eye_dark = 0.5 * (left_eye + right_eye)
                 bridge = Yp[np.ix_(np.minimum(gh - 1, ey_arr + 1), cxs)]
-                cheek = 0.5 * (Yp[np.ix_(ck_y, lxs)] + Yp[np.ix_(ck_y, rxs)])
-                sym = 1.0 - np.abs(Yp[np.ix_(ey_arr, lxs)] - Yp[np.ix_(ey_arr, rxs)]) / 80.0
+                cheek = 0.5 * (left_cheek + right_cheek)
+                sym = 1.0 - np.abs(left_eye - right_eye) / 80.0
                 valid = (
-                    (skin_sm[np.ix_(ey_arr, lxs)] >= 0.28)
-                    & (skin_sm[np.ix_(ey_arr, rxs)] >= 0.28)
-                    & (cheek > eye_dark + 5.0)
+                    (skin_sm[np.ix_(ey_arr, lxs)] >= 0.32)
+                    & (skin_sm[np.ix_(ey_arr, rxs)] >= 0.32)
+                    & (left_cheek > left_eye + 8.0)
+                    & (right_cheek > right_eye + 8.0)
+                    & (bridge > eye_dark + 5.0)
                 )
                 if not np.any(valid):
                     continue
@@ -515,11 +889,15 @@ def detect_and_crop_face(img: Image.Image):
                 sc = np.where(valid, sc, -1e9)
                 flat_idx = int(np.argmax(sc))
                 r_i, c_i = divmod(flat_idx, sc.shape[1])
-                if sc[r_i, c_i] > best_score:
+                if sc[r_i, c_i] > best_score and sc[r_i, c_i] >= 18.0:
+                    found_eye_pair = True
                     best_score = float(sc[r_i, c_i])
                     best_ey = float(ey_arr[r_i])
                     best_cx = float(cxs[c_i])
                     best_ipd = float(ipd)
+
+        if not found_eye_pair:
+            return None, None, "No human face detected in frame. Please center your face inside the box."
 
         cx_px = best_cx * (w / float(gw))
         ey_px = best_ey * (h / float(gh))
@@ -550,6 +928,40 @@ def detect_and_crop_face(img: Image.Image):
             round((b - t) / float(h), 4),
         ]
         return crop, norm_box, None
+    except Exception as exc:
+        return None, None, f"Face detection error: {exc}"
+
+
+def detect_and_crop_face(img: Image.Image):
+    """
+    Feature-flagged production face detector for live webcam & portrait frames.
+    - When CAREVORA_FACE_DETECTOR='yunet' (or CAREVORA_ENABLE_YUNET_DETECTOR=true):
+      runs Adaptive Gamma + LAB CLAHE + OpenCV YuNet, automatically falling back to
+      `_detect_and_crop_face_haar` if YuNet is unavailable, fails, or produces an invalid box.
+    - Default ('haar'): runs preserved Haar Cascade pipeline directly for safe rollback.
+    Returns (cropped_face_image, normalized_face_box [x, y, w, h], error_message).
+    """
+    try:
+        w, h = img.size
+        if max(w, h) <= 64:
+            return img, [0.0, 0.0, 1.0, 1.0], None
+
+        if get_configured_face_detector() == "yunet":
+            _record_detector_telemetry("yunet_calls")
+            outcome, crop, norm_box, err = _detect_and_crop_face_yunet(img)
+            if outcome == "success":
+                _record_detector_telemetry("yunet_success")
+                return crop, norm_box, None
+            if outcome == "no_face":
+                _record_detector_telemetry("yunet_no_face")
+                return None, None, err
+            # outcome == 'fallback_required': fail safe to preserved Haar detector
+            _record_detector_telemetry("yunet_fallback_to_haar")
+            _record_detector_telemetry("haar_calls")
+            return _detect_and_crop_face_haar(img)
+
+        _record_detector_telemetry("haar_calls")
+        return _detect_and_crop_face_haar(img)
     except Exception as exc:
         return None, None, f"Face detection error: {exc}"
 

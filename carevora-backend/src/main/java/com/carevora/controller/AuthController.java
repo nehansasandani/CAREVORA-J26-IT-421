@@ -7,6 +7,7 @@ import com.carevora.dto.auth.FacilityAccessRequest;
 import com.carevora.dto.auth.LoginRequest;
 import com.carevora.dto.auth.LoginResponse;
 import com.carevora.dto.auth.RegisterRequest;
+import com.carevora.dto.auth.UpdateAvatarRequest;
 import com.carevora.dto.elderhome.ElderHomeResponse;
 import com.carevora.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -58,6 +59,12 @@ public class AuthController {
     @Operation(summary = "Onboard and register an elder care facility community (Request Facility Access modal)")
     public ResponseEntity<ApiResponse<ElderHomeResponse>> requestFacilityAccess(@Valid @RequestBody FacilityAccessRequest request) {
         return ResponseEntity.ok(authService.requestFacilityAccess(request));
+    }
+
+    @PostMapping("/avatar")
+    @Operation(summary = "Update or remove profile picture for the currently authenticated Elder or Caregiver")
+    public ResponseEntity<ApiResponse<LoginResponse>> updateAvatar(@RequestBody UpdateAvatarRequest request) {
+        return ResponseEntity.ok(authService.updateCurrentUserAvatar(request));
     }
 
     @GetMapping("/me")
