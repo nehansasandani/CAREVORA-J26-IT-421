@@ -38,4 +38,10 @@ class AppConfig {
     'ENABLE_VOICE_PIPELINE_PILOT',
     defaultValue: false,
   );
+
+  /// Rollback-safe feature flag for Dual-Role Personalized Loneliness Interventions.
+  static const bool enableLonelinessInterventions = bool.fromEnvironment(
+    'ENABLE_LONELINESS_INTERVENTIONS',
+    defaultValue: true,
+  );
 }

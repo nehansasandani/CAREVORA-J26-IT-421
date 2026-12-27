@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/register_page.dart';
 import '../../features/landing/presentation/pages/landing_page.dart';
@@ -19,6 +20,7 @@ import '../../features/medicine/presentation/pages/medicine_history_page.dart';
 import '../../features/assessment/presentation/assessment_session_page.dart';
 import '../../features/assessment/presentation/emotional_wellness_page.dart';
 import '../../features/assessment/presentation/caregiver_loneliness_dashboard_page.dart';
+import '../../features/assessment/presentation/elder_loneliness_activities_page.dart';
 import '../../features/assessment/presentation/behaviour_patterns_page.dart';
 import '../../features/assessment/presentation/ai_behaviour_analysis_page.dart';
 import '../../features/assessment/presentation/caregiver_social_audit_dashboard_page.dart';
@@ -73,8 +75,18 @@ class AppRouter {
       if (state.uri.toString().contains('dana-bookings')) {
         return const DashboardShell(child: DanaManagementPage());
       }
+      if (state.uri.toString().contains('elder-loneliness-activities')) {
+        final resId = int.tryParse(
+          state.uri.queryParameters['residentId'] ?? '',
+        );
+        return DashboardShell(
+          child: ElderLonelinessActivitiesPage(residentId: resId),
+        );
+      }
       if (state.uri.toString().contains('loneliness-assessment')) {
-        final resId = int.tryParse(state.uri.queryParameters['residentId'] ?? '');
+        final resId = int.tryParse(
+          state.uri.queryParameters['residentId'] ?? '',
+        );
         final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0;
         return DashboardShell(
           child: LonelinessRoleRouterPage(residentId: resId, initialTab: tab),
@@ -84,7 +96,9 @@ class AppRouter {
         return const DashboardShell(child: ElderRecommendationsPage());
       }
       if (state.uri.toString().contains('recommendations')) {
-        final resId = int.tryParse(state.uri.queryParameters['residentId'] ?? '');
+        final resId = int.tryParse(
+          state.uri.queryParameters['residentId'] ?? '',
+        );
         return DashboardShell(
           child: CarePlansPage(initialResidentId: resId, initialDomain: 1),
         );
@@ -99,10 +113,7 @@ class AppRouter {
       );
     },
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const SplashPage(),
-      ),
+      GoRoute(path: '/', builder: (context, state) => const SplashPage()),
       GoRoute(
         path: '/landing',
         builder: (context, state) => const LandingPage(),
@@ -182,7 +193,9 @@ class AppRouter {
               final idParam = state.uri.queryParameters['residentId'];
               return MetabolicHealthPage(
                 key: ValueKey(state.uri.toString()),
-                initialResidentId: idParam != null ? int.tryParse(idParam) : null,
+                initialResidentId: idParam != null
+                    ? int.tryParse(idParam)
+                    : null,
                 startNew: state.uri.queryParameters['new'] == '1',
                 showHistory: state.uri.queryParameters['history'] == '1',
               );
@@ -202,7 +215,9 @@ class AppRouter {
               final idParam = state.uri.queryParameters['residentId'];
               final id = idParam != null ? int.tryParse(idParam) : null;
               final domainParam = state.uri.queryParameters['domain'];
-              final domain = domainParam != null ? int.tryParse(domainParam) : null;
+              final domain = domainParam != null
+                  ? int.tryParse(domainParam)
+                  : null;
               return CarePlansPage(
                 initialResidentId: id,
                 initialDomain: domain,
@@ -237,7 +252,8 @@ class AppRouter {
           ),
           GoRoute(
             path: '/dashboard/social-audit',
-            builder: (context, state) => const CaregiverSocialAuditDashboardPage(),
+            builder: (context, state) =>
+                const CaregiverSocialAuditDashboardPage(),
           ),
           GoRoute(
             path: '/dashboard/behaviour-patterns',
@@ -276,6 +292,24 @@ class AppRouter {
                 residentId: resId,
                 initialTab: tab,
               );
+            },
+          ),
+          GoRoute(
+            path: '/dashboard/elder-loneliness-activities',
+            builder: (context, state) {
+              final resId = int.tryParse(
+                state.uri.queryParameters['residentId'] ?? '',
+              );
+              return ElderLonelinessActivitiesPage(residentId: resId);
+            },
+          ),
+          GoRoute(
+            path: '/dashboard/caregiver-loneliness-activities',
+            builder: (context, state) {
+              final resId = int.tryParse(
+                state.uri.queryParameters['residentId'] ?? '',
+              );
+              return CaregiverLonelinessDashboardPage(initialResidentId: resId);
             },
           ),
           GoRoute(

@@ -16,6 +16,7 @@ import '../application/loneliness_assessment_service.dart';
 import '../application/social_audit_service.dart';
 import 'loneliness_assessment_page.dart';
 import 'widgets/caregiver_loneliness/caregiver_action_guidance_card.dart';
+import 'widgets/caregiver_loneliness/caregiver_loneliness_intervention_section.dart';
 import 'widgets/caregiver_loneliness/caregiver_loneliness_theme.dart';
 import 'widgets/caregiver_loneliness/daily_checkin_session_card.dart';
 import 'widgets/caregiver_loneliness/loneliness_welcome_banner.dart';
@@ -1208,6 +1209,22 @@ class _CaregiverLonelinessDashboardPageState
             isSinhala: isSinhala,
           ),
         ),
+
+        // 6. ADDITIVE PERSONALIZED ACTIVITY MANAGEMENT & DAILY CARE CYCLE HUB
+        if (AppConfig.enableLonelinessInterventions) ...[
+          const SizedBox(height: 18),
+          LonelinessSectionEntrance(
+            delayMs: 150,
+            child: CaregiverLonelinessInterventionSection(
+              residentId: entry.residentId,
+              residentName: entry.name,
+              selectedDateKey: selectedDateKey,
+              residentSummary: entry.summary,
+              isSinhala: isSinhala,
+              token: auth.token,
+            ),
+          ),
+        ],
       ],
     );
   }

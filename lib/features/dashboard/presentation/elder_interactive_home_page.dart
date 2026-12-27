@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/config/app_config.dart';
 import '../../../core/localization/app_language.dart';
 import '../../../core/localization/sinhala_name_transliterator.dart';
 import '../../../core/services/tts_service.dart';
@@ -75,8 +78,9 @@ class _ElderInteractiveHomePageState
     );
     _loadDailySessionStatus(syncBackend: true);
 
-    final isTestEnv =
-        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final isTestEnv = WidgetsBinding.instance.runtimeType.toString().contains(
+      'Test',
+    );
     if (!isTestEnv) {
       _clockTimer = Timer.periodic(const Duration(seconds: 20), (_) {
         if (mounted) {
@@ -191,9 +195,7 @@ class _ElderInteractiveHomePageState
   }
 
   String _formatElderHonorific(String name, bool isSinhala) {
-    return name
-        .replaceAll(RegExp(r'\s*(මහත්මිය|මහත්මයා|මහතා)\s*'), ' ')
-        .trim();
+    return name.replaceAll(RegExp(r'\s*(මහත්මිය|මහත්මයා|මහතා)\s*'), ' ').trim();
   }
 
   void _speakInitialGreeting(
@@ -205,20 +207,16 @@ class _ElderInteractiveHomePageState
     if (isSinhala) {
       switch (period) {
         case DayPeriod.morning:
-          greeting =
-              'සුබ උදෑසනක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
+          greeting = 'සුබ උදෑසනක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
           break;
         case DayPeriod.afternoon:
-          greeting =
-              'සුබ දහවලක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
+          greeting = 'සුබ දහවලක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
           break;
         case DayPeriod.evening:
-          greeting =
-              'සුබ සන්ධ්‍යාවක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
+          greeting = 'සුබ සන්ධ්‍යාවක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
           break;
         case DayPeriod.night:
-          greeting =
-              'සුබ රාත්‍රියක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
+          greeting = 'සුබ රාත්‍රියක්! ඔබගේ සුවබර දිනය අදත් හොඳින් ගතවෙනවාද? ඔබ ගැන අදත් හොඳින් සලකමු!';
           break;
       }
     } else {
@@ -227,7 +225,8 @@ class _ElderInteractiveHomePageState
           greeting = 'Good morning, $displayName! Wishing you a peaceful day.';
           break;
         case DayPeriod.afternoon:
-          greeting = 'Good afternoon, $displayName! Hope your day is going well.';
+          greeting =
+              'Good afternoon, $displayName! Hope your day is going well.';
           break;
         case DayPeriod.evening:
           greeting = 'Good evening, $displayName! Take time to unwind calmly.';
@@ -275,7 +274,8 @@ class _ElderInteractiveHomePageState
           ? 'carevora_${key}_r${residentId}_'
           : null;
       final int? legacyOwnerRid = prefs.getInt('carevora_${key}_owner_rid');
-      final bool allowLegacyFallback = scopedPrefix == null ||
+      final bool allowLegacyFallback =
+          scopedPrefix == null ||
           legacyOwnerRid == null ||
           legacyOwnerRid == residentId;
 
@@ -351,10 +351,13 @@ class _ElderInteractiveHomePageState
       );
 
       if (residentId != null && residentId > 0) {
-        for (final local in EmotionalAssessmentService.getLocalAssessments(residentId)) {
+        for (final local in EmotionalAssessmentService.getLocalAssessments(
+          residentId,
+        )) {
           final tsRaw = (local['timestamp'] ?? local['createdAt'])?.toString();
           final dt = tsRaw != null ? DateTime.tryParse(tsRaw)?.toLocal() : null;
-          if (dt != null && ElderActivityTelemetryService.dateKeyFor(dt) == key) {
+          if (dt != null &&
+              ElderActivityTelemetryService.dateKeyFor(dt) == key) {
             final slot = _getCurrentAssessmentSlot(dt);
             if (slot == DailyAssessmentSlot.morning) emMorning = true;
             if (slot == DailyAssessmentSlot.afternoon) emAfternoon = true;
@@ -376,8 +379,9 @@ class _ElderInteractiveHomePageState
         _waterGlassesCount = waterCount;
       });
 
-      final isTestEnv =
-          WidgetsBinding.instance.runtimeType.toString().contains('Test');
+      final isTestEnv = WidgetsBinding.instance.runtimeType.toString().contains(
+        'Test',
+      );
       if (syncBackend &&
           !isTestEnv &&
           residentId != null &&
@@ -583,6 +587,12 @@ class _ElderInteractiveHomePageState
                 _buildLeisureStudioSection(context, isSinhala),
                 const SizedBox(height: 18),
 
+                // 5B. Additive Personalized Joy & Connection Activities Portal
+                if (AppConfig.enableLonelinessInterventions) ...[
+                  _buildPersonalizedConnectionBanner(context, isSinhala),
+                  const SizedBox(height: 18),
+                ],
+
                 // 6. Calm Daily Affirmation & Breathing Prompt
                 _buildDailyAffirmationBanner(isSinhala),
                 const SizedBox(height: 12),
@@ -590,6 +600,110 @@ class _ElderInteractiveHomePageState
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPersonalizedConnectionBanner(
+    BuildContext context,
+    bool isSinhala,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF4F0FF), Color(0xFFFFFFFF)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.lilac, width: 1.3),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool wide = constraints.maxWidth >= 680;
+          final info = Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.lilac),
+                ),
+                child: const Icon(
+                  LucideIcons.heartHandshake,
+                  color: AppColors.primary,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isSinhala
+                          ? 'ඔබගේ සුහද ක්‍රියාකාරකම් සහ විනෝදාංශ'
+                          : 'Your Joy & Connection Activities',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      isSinhala
+                          ? 'ඔබ වෙනුවෙන් තෝරාගත් ක්‍රියාකාරකම් බලන්න, කැමති දෙයක් තෝරාගන්න සහ ඔබගේ අදහස් බෙදාගන්න.'
+                          : 'Explore warm activities chosen for your day, pick what you enjoy, and share how it felt.',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.body,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+
+          final cta = FilledButton.icon(
+            onPressed: () =>
+                context.go('/dashboard/elder-loneliness-activities'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(190, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(LucideIcons.arrowRight, size: 18),
+            label: Text(
+              isSinhala ? 'ක්‍රියාකාරකම් බලන්න' : 'View Activities',
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          );
+
+          if (wide) {
+            return Row(
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: 16),
+                cta,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [info, const SizedBox(height: 14), cta],
+          );
+        },
       ),
     );
   }
@@ -625,7 +739,9 @@ class _ElderInteractiveHomePageState
         greetingTitle = isSinhala
             ? 'සුබ දහවලක්, $honorific!'
             : 'Good Afternoon, $honorific!';
-        badgeText = isSinhala ? 'දහවල් සුවතා මධ්‍යස්ථානය' : 'AFTERNOON CARE HUB';
+        badgeText = isSinhala
+            ? 'දහවල් සුවතා මධ්‍යස්ථානය'
+            : 'AFTERNOON CARE HUB';
         subtitle = isSinhala
             ? 'සන්සුන් මනසකින් හා ප්‍රබෝධයෙන් දවසේ ඉතිරි කාලය ගත කරමු.'
             : 'Keep your mind fresh with gentle afternoon games and hydration.';
@@ -635,7 +751,9 @@ class _ElderInteractiveHomePageState
         greetingTitle = isSinhala
             ? 'සුබ සන්ධ්‍යාවක්, $honorific!'
             : 'Good Evening, $honorific!';
-        badgeText = isSinhala ? 'සන්ධ්‍යා සුවතා මධ්‍යස්ථානය' : 'EVENING CARE HUB';
+        badgeText = isSinhala
+            ? 'සන්ධ්‍යා සුවතා මධ්‍යස්ථානය'
+            : 'EVENING CARE HUB';
         subtitle = isSinhala
             ? 'සවස සිසිලස විඳිමින් මනස සැහැල්ලු කරන ක්‍රියාකාරකම් බලමු.'
             : 'Unwind peacefully with gentle music, reading, and evening reflection.';
@@ -676,10 +794,8 @@ class _ElderInteractiveHomePageState
       doneCount: doneCount,
       totalCount: totalCount,
       progress: progress,
-      onListenTap: () => _speak(
-        '$greetingTitle $subtitle',
-        isSinhala: isSinhala,
-      ),
+      onListenTap: () =>
+          _speak('$greetingTitle $subtitle', isSinhala: isSinhala),
       onMealsTap: () => context.go('/dashboard/elder-meal'),
     );
   }
@@ -700,8 +816,9 @@ class _ElderInteractiveHomePageState
             ? 'ආහාර සටහන් කිරීමට ඔබන්න'
             : 'Tap to log morning meal';
         restTitle = isSinhala ? 'උදෑසන විවේකය හොඳින්ද?' : 'Rested Well?';
-        restSubtitle =
-            isSinhala ? 'සුවපහසු නම් සලකුණු කරන්න' : 'Tap to mark morning rest';
+        restSubtitle = isSinhala
+            ? 'සුවපහසු නම් සලකුණු කරන්න'
+            : 'Tap to mark morning rest';
         break;
       case DayPeriod.afternoon:
         mealTitle = isSinhala ? 'දිවා ආහාරය ගත්තාද?' : 'Had Lunch?';
@@ -709,8 +826,9 @@ class _ElderInteractiveHomePageState
             ? 'දිවා ආහාර විස්තර බලන්න'
             : 'Tap to review afternoon meal';
         restTitle = isSinhala ? 'දහවල් විවේකයක් ගත්තාද?' : 'Afternoon Break?';
-        restSubtitle =
-            isSinhala ? 'කෙටි විවේකයක් ගත්තා නම් ඔබන්න' : 'Tap when refreshed';
+        restSubtitle = isSinhala
+            ? 'කෙටි විවේකයක් ගත්තා නම් ඔබන්න'
+            : 'Tap when refreshed';
         break;
       case DayPeriod.evening:
         mealTitle = isSinhala ? 'සවස තේ පැන් ගත්තාද?' : 'Evening Tea & Snack?';
@@ -723,15 +841,16 @@ class _ElderInteractiveHomePageState
             : 'Tap after relaxing outdoors';
         break;
       case DayPeriod.night:
-        mealTitle =
-            isSinhala ? 'රාත්‍රී ආහාර හා ඖෂධ?' : 'Dinner & Evening Meds?';
+        mealTitle = isSinhala
+            ? 'රාත්‍රී ආහාර හා ඖෂධ?'
+            : 'Dinner & Evening Meds?';
         mealSubtitle = isSinhala
             ? 'රාත්‍රී ආහාර සටහන බලන්න'
             : 'Tap to confirm dinner log';
-        restTitle =
-            isSinhala ? 'සුව නින්දට සූදානම්ද?' : 'Ready for Rest?';
-        restSubtitle =
-            isSinhala ? 'සැහැල්ලුවෙන් නින්දට යන්න' : 'Tap when winding down';
+        restTitle = isSinhala ? 'සුව නින්දට සූදානම්ද?' : 'Ready for Rest?';
+        restSubtitle = isSinhala
+            ? 'සැහැල්ලුවෙන් නින්දට යන්න'
+            : 'Tap when winding down';
         break;
     }
 
@@ -799,11 +918,11 @@ class _ElderInteractiveHomePageState
         _speak(
           _routineRestDone
               ? (isSinhala
-                  ? 'ඉතා හොඳයි! විවේකයෙන් ඔබේ සිරුරට හා මනසට සුවයක් ලැබේ.'
-                  : 'Wonderful! Taking gentle rest refreshes your body and mind.')
+                    ? 'ඉතා හොඳයි! විවේකයෙන් ඔබේ සිරුරට හා මනසට සුවයක් ලැබේ.'
+                    : 'Wonderful! Taking gentle rest refreshes your body and mind.')
               : (isSinhala
-                  ? 'කෙටි විවේකයක් ලබා ගැනීමට අමතක නොකරන්න.'
-                  : 'Remember to take a peaceful rest whenever you need.'),
+                    ? 'කෙටි විවේකයක් ලබා ගැනීමට අමතක නොකරන්න.'
+                    : 'Remember to take a peaceful rest whenever you need.'),
           isSinhala: isSinhala,
         );
       },
@@ -853,9 +972,7 @@ class _ElderInteractiveHomePageState
         color: isDone ? const Color(0xFFF0FDF4) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDone
-              ? const Color(0xFF86EFAC)
-              : const Color(0xFFE2E8F0),
+          color: isDone ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0),
           width: 1.0,
         ),
         boxShadow: [
@@ -917,8 +1034,10 @@ class _ElderInteractiveHomePageState
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: isDone
                         ? const Color(0xFF15803D)
@@ -953,9 +1072,7 @@ class _ElderInteractiveHomePageState
         color: isHydrated ? const Color(0xFFF0FDF4) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isHydrated
-              ? const Color(0xFF86EFAC)
-              : const Color(0xFFE2E8F0),
+          color: isHydrated ? const Color(0xFF86EFAC) : const Color(0xFFE2E8F0),
           width: 1.0,
         ),
         boxShadow: [
@@ -985,7 +1102,8 @@ class _ElderInteractiveHomePageState
                   residentId: auth.residentId,
                   residentName: auth.userName,
                   activityType: 'hydration',
-                  details: 'Water & Hydration ($_waterGlassesCount/$_waterGoal)',
+                  details:
+                      'Water & Hydration ($_waterGlassesCount/$_waterGoal)',
                   token: auth.token,
                 ),
               );
@@ -1012,7 +1130,9 @@ class _ElderInteractiveHomePageState
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: Icon(
-                    isHydrated ? LucideIcons.checkCircle2 : LucideIcons.droplets,
+                    isHydrated
+                        ? LucideIcons.checkCircle2
+                        : LucideIcons.droplets,
                     color: isHydrated
                         ? const Color(0xFF15803D)
                         : AppColors.primary,
@@ -1045,8 +1165,8 @@ class _ElderInteractiveHomePageState
                               decoration: BoxDecoration(
                                 color: filled
                                     ? (isHydrated
-                                        ? const Color(0xFF15803D)
-                                        : AppColors.primary)
+                                          ? const Color(0xFF15803D)
+                                          : AppColors.primary)
                                     : const Color(0xFFE2E8F0),
                                 borderRadius: BorderRadius.circular(999),
                               ),
@@ -1059,8 +1179,10 @@ class _ElderInteractiveHomePageState
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: isHydrated
                         ? const Color(0xFF15803D)
@@ -1095,121 +1217,124 @@ class _ElderInteractiveHomePageState
     final emotionalSlot = _selectedEmotionalSlot ?? currentSlot;
     final memorySlot = _selectedMemorySlot ?? currentSlot;
 
-    Widget buildEmotionalCard({required bool stretchHeight}) =>
-        _EditorialJourneyCard(
-          staggerIndex: 0,
+    Widget buildEmotionalCard({
+      required bool stretchHeight,
+    }) => _EditorialJourneyCard(
+      staggerIndex: 0,
+      isSinhala: isSinhala,
+      stretchHeight: stretchHeight,
+      activityKey: 'emotional',
+      imageAsset: 'assets/images/journey_emotional.jpg',
+      categoryTag: isSinhala ? '01 · හදවතට සමීප සුවය' : '01 · CALM & CARE',
+      title: isSinhala ? 'මානසික සුවතාවය' : 'Emotional Wellness',
+      subtitle: isSinhala
+          ? 'ඔබගේ හැඟීම් බෙදාගෙන සිත සැහැල්ලු කරගමු'
+          : 'Share your thoughts and calm your mind with AI companion',
+      icon: LucideIcons.heartHandshake,
+      selectedSlot: emotionalSlot,
+      currentSlot: currentSlot,
+      isSlotDone: (slot) => _isSlotDone('emotional', slot),
+      slotLabelBuilder: (slot) => _slotLabel(slot, isSinhala),
+      onSlotChanged: (slot) {
+        setState(() => _selectedEmotionalSlot = slot);
+        _speak(
+          '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මානසික සුවතා සැසිය' : 'emotional session'}',
           isSinhala: isSinhala,
-          stretchHeight: stretchHeight,
-          activityKey: 'emotional',
-          imageAsset: 'assets/images/journey_emotional.jpg',
-          categoryTag: isSinhala ? '01 · හදවතට සමීප සුවය' : '01 · CALM & CARE',
-          title: isSinhala ? 'මානසික සුවතාවය' : 'Emotional Wellness',
-          subtitle: isSinhala
-              ? 'ඔබගේ හැඟීම් බෙදාගෙන සිත සැහැල්ලු කරගමු'
-              : 'Share your thoughts and calm your mind with AI companion',
-          icon: LucideIcons.heartHandshake,
-          selectedSlot: emotionalSlot,
-          currentSlot: currentSlot,
-          isSlotDone: (slot) => _isSlotDone('emotional', slot),
-          slotLabelBuilder: (slot) => _slotLabel(slot, isSinhala),
-          onSlotChanged: (slot) {
-            setState(() => _selectedEmotionalSlot = slot);
-            _speak(
-              '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මානසික සුවතා සැසිය' : 'emotional session'}',
-              isSinhala: isSinhala,
-            );
-          },
-          slotTitle: _emotionalSlotTitle(emotionalSlot, isSinhala),
-          slotTime: _slotTimeRange(emotionalSlot, isSinhala),
-          activities: _emotionalActivities(emotionalSlot, isSinhala),
-          primaryButtonText: _isSlotDone('emotional', emotionalSlot)
-              ? (isSinhala
-                  ? 'සම්පූර්ණයි (${_nextSlotInfo(emotionalSlot, true)}) ✓'
-                  : 'Completed (${_nextSlotInfo(emotionalSlot, false)}) ✓')
-              : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Wellness Session'),
-          onPrimaryTap: () {
-            if (_isSlotDone('emotional', emotionalSlot)) {
-              _showSessionAlreadyCompletedDialog(
-                context: context,
-                activityTitle:
-                    isSinhala ? 'මානසික ක්‍රියාකාරකම්' : 'Emotional Wellness',
-                slot: emotionalSlot,
-                isSinhala: isSinhala,
-                onContinueAnyway: () => context.go('/dashboard/emotional'),
-              );
-            } else {
-              _markSessionCompleted('emotional', emotionalSlot);
-              _speak(
-                isSinhala
-                    ? 'මානසික සුවතා කතාබහ වෙත පිවිසෙමු.'
-                    : 'Opening emotional wellness check-in.',
-                isSinhala: isSinhala,
-              );
-              context.go('/dashboard/emotional');
-            }
-          },
-          footerHintText: isSinhala
-              ? 'හඬින් හෝ අතින් පහසුවෙන් කතා කරන්න'
-              : 'Voice-friendly calm AI companion',
         );
+      },
+      slotTitle: _emotionalSlotTitle(emotionalSlot, isSinhala),
+      slotTime: _slotTimeRange(emotionalSlot, isSinhala),
+      activities: _emotionalActivities(emotionalSlot, isSinhala),
+      primaryButtonText: _isSlotDone('emotional', emotionalSlot)
+          ? (isSinhala
+                ? 'සම්පූර්ණයි (${_nextSlotInfo(emotionalSlot, true)}) ✓'
+                : 'Completed (${_nextSlotInfo(emotionalSlot, false)}) ✓')
+          : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Wellness Session'),
+      onPrimaryTap: () {
+        if (_isSlotDone('emotional', emotionalSlot)) {
+          _showSessionAlreadyCompletedDialog(
+            context: context,
+            activityTitle: isSinhala
+                ? 'මානසික ක්‍රියාකාරකම්'
+                : 'Emotional Wellness',
+            slot: emotionalSlot,
+            isSinhala: isSinhala,
+            onContinueAnyway: () => context.go('/dashboard/emotional'),
+          );
+        } else {
+          _markSessionCompleted('emotional', emotionalSlot);
+          _speak(
+            isSinhala
+                ? 'මානසික සුවතා කතාබහ වෙත පිවිසෙමු.'
+                : 'Opening emotional wellness check-in.',
+            isSinhala: isSinhala,
+          );
+          context.go('/dashboard/emotional');
+        }
+      },
+      footerHintText: isSinhala
+          ? 'හඬින් හෝ අතින් පහසුවෙන් කතා කරන්න'
+          : 'Voice-friendly calm AI companion',
+    );
 
-    Widget buildMemoryCard({required bool stretchHeight}) =>
-        _EditorialJourneyCard(
-          staggerIndex: 1,
+    Widget buildMemoryCard({
+      required bool stretchHeight,
+    }) => _EditorialJourneyCard(
+      staggerIndex: 1,
+      isSinhala: isSinhala,
+      stretchHeight: stretchHeight,
+      activityKey: 'memory',
+      imageAsset: 'assets/images/journey_memory.jpg',
+      categoryTag: isSinhala ? '02 · මනස ප්‍රබෝධය' : '02 · BRAIN BOOST',
+      title: isSinhala ? 'මතක ශක්තිය හා ක්‍රීඩා' : 'Memory & Mind Games',
+      subtitle: isSinhala
+          ? 'මතකය සහ අවධානය සතුටින් වර්ධනය කරන ක්‍රීඩා'
+          : 'Fun puzzles & recall challenges to keep your mind sharp',
+      icon: LucideIcons.brainCircuit,
+      selectedSlot: memorySlot,
+      currentSlot: currentSlot,
+      isSlotDone: (slot) => _isSlotDone('memory', slot),
+      slotLabelBuilder: (slot) => _slotLabel(slot, isSinhala),
+      onSlotChanged: (slot) {
+        setState(() => _selectedMemorySlot = slot);
+        _speak(
+          '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මනස ක්‍රීඩා සැසිය' : 'memory session'}',
           isSinhala: isSinhala,
-          stretchHeight: stretchHeight,
-          activityKey: 'memory',
-          imageAsset: 'assets/images/journey_memory.jpg',
-          categoryTag: isSinhala ? '02 · මනස ප්‍රබෝධය' : '02 · BRAIN BOOST',
-          title: isSinhala ? 'මතක ශක්තිය හා ක්‍රීඩා' : 'Memory & Mind Games',
-          subtitle: isSinhala
-              ? 'මතකය සහ අවධානය සතුටින් වර්ධනය කරන ක්‍රීඩා'
-              : 'Fun puzzles & recall challenges to keep your mind sharp',
-          icon: LucideIcons.brainCircuit,
-          selectedSlot: memorySlot,
-          currentSlot: currentSlot,
-          isSlotDone: (slot) => _isSlotDone('memory', slot),
-          slotLabelBuilder: (slot) => _slotLabel(slot, isSinhala),
-          onSlotChanged: (slot) {
-            setState(() => _selectedMemorySlot = slot);
-            _speak(
-              '${_slotLabel(slot, isSinhala)} ${isSinhala ? 'මනස ක්‍රීඩා සැසිය' : 'memory session'}',
-              isSinhala: isSinhala,
-            );
-          },
-          slotTitle: _memorySlotTitle(memorySlot, isSinhala),
-          slotTime: _slotTimeRange(memorySlot, isSinhala),
-          activities: _memoryActivities(memorySlot, isSinhala),
-          primaryButtonText: _isSlotDone('memory', memorySlot)
-              ? (isSinhala
-                  ? 'සම්පූර්ණයි (${_nextSlotInfo(memorySlot, true)}) ✓'
-                  : 'Completed (${_nextSlotInfo(memorySlot, false)}) ✓')
-              : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Memory Session'),
-          onPrimaryTap: () {
-            if (_isSlotDone('memory', memorySlot)) {
-              _showSessionAlreadyCompletedDialog(
-                context: context,
-                activityTitle:
-                    isSinhala ? 'මතක පරීක්ෂාව' : 'Memory Assessment',
-                slot: memorySlot,
-                isSinhala: isSinhala,
-                onContinueAnyway: () => context.go('/dashboard/cognitive/session'),
-              );
-            } else {
-              _markSessionCompleted('memory', memorySlot);
-              _speak(
-                isSinhala
-                    ? 'මතක පරීක්ෂාව වෙත පිවිසෙමු.'
-                    : 'Opening memory assessment.',
-                isSinhala: isSinhala,
-              );
-              context.go('/dashboard/cognitive/session');
-            }
-          },
-          secondaryActionText:
-              isSinhala ? 'මතක පරීක්ෂාව කරන්න' : 'Take Memory Check',
-          onSecondaryTap: () => context.go('/dashboard/cognitive/session'),
         );
+      },
+      slotTitle: _memorySlotTitle(memorySlot, isSinhala),
+      slotTime: _slotTimeRange(memorySlot, isSinhala),
+      activities: _memoryActivities(memorySlot, isSinhala),
+      primaryButtonText: _isSlotDone('memory', memorySlot)
+          ? (isSinhala
+                ? 'සම්පූර්ණයි (${_nextSlotInfo(memorySlot, true)}) ✓'
+                : 'Completed (${_nextSlotInfo(memorySlot, false)}) ✓')
+          : (isSinhala ? 'මෙම සැසිය ආරම්භ කරන්න' : 'Open Memory Session'),
+      onPrimaryTap: () {
+        if (_isSlotDone('memory', memorySlot)) {
+          _showSessionAlreadyCompletedDialog(
+            context: context,
+            activityTitle: isSinhala ? 'මතක පරීක්ෂාව' : 'Memory Assessment',
+            slot: memorySlot,
+            isSinhala: isSinhala,
+            onContinueAnyway: () => context.go('/dashboard/cognitive/session'),
+          );
+        } else {
+          _markSessionCompleted('memory', memorySlot);
+          _speak(
+            isSinhala
+                ? 'මතක පරීක්ෂාව වෙත පිවිසෙමු.'
+                : 'Opening memory assessment.',
+            isSinhala: isSinhala,
+          );
+          context.go('/dashboard/cognitive/session');
+        }
+      },
+      secondaryActionText: isSinhala
+          ? 'මතක පරීක්ෂාව කරන්න'
+          : 'Take Memory Check',
+      onSecondaryTap: () => context.go('/dashboard/cognitive/session'),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1218,9 +1343,7 @@ class _ElderInteractiveHomePageState
           icon: LucideIcons.calendarHeart,
           iconColor: AppColors.primary,
           iconBg: AppColors.primarySoft,
-          title: isSinhala
-              ? 'අද දින සුවතා ගමන'
-              : "Today's Guided Care Journey",
+          title: isSinhala ? 'අද දින සුවතා ගමන' : "Today's Guided Care Journey",
           badgeText: isSinhala ? 'දිනකට සැසි 3ක්' : '3 Sessions Daily',
           badgeColor: AppColors.primary,
           badgeBg: AppColors.primarySoft,
@@ -1654,7 +1777,10 @@ class _ElderInteractiveHomePageState
             ),
             const SizedBox(width: 12),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4.5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: 4.5,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(999),
@@ -1886,18 +2012,14 @@ class _EditorialLeisureCardState extends State<_EditorialLeisureCard>
       parent: _enterController,
       curve: Curves.easeOutCubic,
     );
-    _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.07),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _enterController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.07), end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _enterController, curve: Curves.easeOutCubic),
+        );
 
-    final isTestEnv =
-        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final isTestEnv = WidgetsBinding.instance.runtimeType.toString().contains(
+      'Test',
+    );
     if (isTestEnv || widget.staggerIndex == 0) {
       _enterController.forward();
     } else {
@@ -2231,18 +2353,14 @@ class _EditorialJourneyCardState extends State<_EditorialJourneyCard>
       parent: _enterController,
       curve: Curves.easeOutCubic,
     );
-    _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.06),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _enterController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _enterController, curve: Curves.easeOutCubic),
+        );
 
-    final isTestEnv =
-        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    final isTestEnv = WidgetsBinding.instance.runtimeType.toString().contains(
+      'Test',
+    );
     if (isTestEnv || widget.staggerIndex == 0) {
       _enterController.forward();
     } else {
@@ -2407,8 +2525,8 @@ class _EditorialJourneyCardState extends State<_EditorialJourneyCard>
                               slot == DailyAssessmentSlot.morning
                                   ? LucideIcons.sunrise
                                   : (slot == DailyAssessmentSlot.afternoon
-                                      ? LucideIcons.sun
-                                      : LucideIcons.moon),
+                                        ? LucideIcons.sun
+                                        : LucideIcons.moon),
                               size: 13.5,
                               color: selected ? _logoViolet : AppColors.muted,
                             ),
@@ -2603,18 +2721,19 @@ class _EditorialJourneyCardState extends State<_EditorialJourneyCard>
                       colors: isCurrentSelectedDone
                           ? const [Color(0xFF059669), Color(0xFF047857)]
                           : (_isBtnHovered
-                              ? const [_logoDeepViolet, _logoOrchid]
-                              : const [_logoViolet, _logoDeepViolet]),
+                                ? const [_logoDeepViolet, _logoOrchid]
+                                : const [_logoViolet, _logoDeepViolet]),
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                     ),
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: [
                       BoxShadow(
-                        color: (isCurrentSelectedDone
-                                ? const Color(0xFF059669)
-                                : _logoViolet)
-                            .withValues(alpha: _isBtnHovered ? 0.34 : 0.22),
+                        color:
+                            (isCurrentSelectedDone
+                                    ? const Color(0xFF059669)
+                                    : _logoViolet)
+                                .withValues(alpha: _isBtnHovered ? 0.34 : 0.22),
                         blurRadius: _isBtnHovered ? 14 : 9,
                         offset: Offset(0, _isBtnHovered ? 5 : 3),
                       ),
@@ -2672,7 +2791,8 @@ class _EditorialJourneyCardState extends State<_EditorialJourneyCard>
           SizedBox(
             height: 36,
             child: Center(
-              child: (widget.secondaryActionText != null &&
+              child:
+                  (widget.secondaryActionText != null &&
                       widget.onSecondaryTap != null)
                   ? TextButton.icon(
                       onPressed: widget.onSecondaryTap,
@@ -2867,15 +2987,10 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
       parent: _enterController,
       curve: Curves.easeOutCubic,
     );
-    _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.04),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _enterController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    _slideAnim = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _enterController, curve: Curves.easeOutCubic),
+        );
     _enterController.forward();
   }
 
@@ -2941,9 +3056,8 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                 fit: BoxFit.cover,
                                 alignment: Alignment.center,
                                 filterQuality: FilterQuality.high,
-                                errorBuilder: (_, _, _) => Container(
-                                  color: AppColors.lavenderBg,
-                                ),
+                                errorBuilder: (_, _, _) =>
+                                    Container(color: AppColors.lavenderBg),
                               ),
                             ),
                           ),
@@ -3031,8 +3145,9 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                           ),
                                           decoration: BoxDecoration(
                                             color: AppColors.lavenderBg,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
                                             border: Border.all(
                                               color: const Color(0xFFE9E1FF),
                                             ),
@@ -3092,11 +3207,11 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                                   : LucideIcons.volume2,
                                               label: widget.isSinhala
                                                   ? (widget.isSpeakingVoice
-                                                      ? 'කියවමින් පවතී...'
-                                                      : 'සවන් දෙන්න')
+                                                        ? 'කියවමින් පවතී...'
+                                                        : 'සවන් දෙන්න')
                                                   : (widget.isSpeakingVoice
-                                                      ? 'Speaking...'
-                                                      : 'Listen'),
+                                                        ? 'Speaking...'
+                                                        : 'Listen'),
                                               onTap: widget.onListenTap,
                                             ),
                                             _EditorialHeroPillButton(
@@ -3127,16 +3242,16 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                     vertical: 16,
                                   ),
                                   decoration: BoxDecoration(
-                                    color:
-                                        Colors.white.withValues(alpha: 0.94),
+                                    color: Colors.white.withValues(alpha: 0.94),
                                     borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
                                       color: const Color(0xFFE9E1FF),
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.10),
+                                        color: Colors.black.withValues(
+                                          alpha: 0.10,
+                                        ),
                                         blurRadius: 16,
                                         offset: const Offset(0, 6),
                                       ),
@@ -3163,8 +3278,7 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                               builder: (context, val, _) {
                                                 return CustomPaint(
                                                   size: const Size(78, 78),
-                                                  painter:
-                                                      _RingProgressPainter(
+                                                  painter: _RingProgressPainter(
                                                     progress: val,
                                                   ),
                                                 );
@@ -3177,8 +3291,7 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                                   '${widget.doneCount}/${widget.totalCount}',
                                                   style: const TextStyle(
                                                     fontSize: 19,
-                                                    fontWeight:
-                                                        FontWeight.w700,
+                                                    fontWeight: FontWeight.w700,
                                                     color: AppColors.navy,
                                                   ),
                                                 ),
@@ -3188,8 +3301,7 @@ class _EditorialHeroPortalState extends State<_EditorialHeroPortal>
                                                       : 'DONE',
                                                   style: const TextStyle(
                                                     fontSize: 9.5,
-                                                    fontWeight:
-                                                        FontWeight.w600,
+                                                    fontWeight: FontWeight.w600,
                                                     color: AppColors.muted,
                                                     letterSpacing: 0.4,
                                                   ),
