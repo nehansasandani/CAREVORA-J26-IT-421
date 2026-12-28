@@ -1,4 +1,5 @@
 import 'package:carevora/core/localization/app_language.dart';
+import 'package:carevora/core/services/url_launcher_service.dart';
 import 'package:carevora/features/assessment/application/loneliness_assessment_service.dart';
 import 'package:carevora/features/assessment/application/loneliness_intervention_service.dart';
 import 'package:carevora/features/assessment/presentation/elder_loneliness_activities_page.dart';
@@ -6,6 +7,7 @@ import 'package:carevora/features/auth/application/auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _TestLanguageNotifier extends LanguageNotifier {
@@ -38,6 +40,7 @@ void main() {
   });
 
   tearDown(() {
+    UrlLauncherService.debugOnLaunchWhatsAppContacts = null;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
   });
@@ -168,7 +171,7 @@ void main() {
   );
 
   testWidgets(
-    'ElderLonelinessActivitiesPage renders cleanly in Sinhala on narrow mobile (375px) and allows choosing an activity independently',
+    'ElderLonelinessActivitiesPage renders cleanly in Sinhala on narrow mobile (375px) and displays ONLY Caregiver-recommended activities without self-picker catalogue',
     (tester) async {
       tester.view.physicalSize = const Size(375, 812);
       tester.view.devicePixelRatio = 1.0;
@@ -176,6 +179,20 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
       });
+
+      final todayKey = LonelinessAssessmentService.dateKeyFor(DateTime.now());
+      // Self-chosen item should be excluded, while Caregiver-scheduled item is displayed
+      await LonelinessInterventionService.elderChooseActivity(
+        residentId: 88,
+        catalogActivityId: 9, // Gentle Gardening (ELDER_CHOSEN)
+        dateKey: todayKey,
+      );
+      await LonelinessInterventionService.caregiverScheduleActivity(
+        residentId: 88,
+        catalogActivityId: 10, // Favourite Music (CAREGIVER_ASSIGNED)
+        scheduledDate: todayKey,
+        timeSlot: LonelinessTimeSlot.morning,
+      );
 
       await tester.pumpWidget(
         ProviderScope(
@@ -203,17 +220,148 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('අද ඔබ වෙනුවෙන් තෝරාගත් ක්‍රියාකාරකම්'), findsOneWidget);
-      expect(find.text('ඔබ කැමති ක්‍රියාකාරකමක් තෝරාගන්න'), findsOneWidget);
+      // Self-picker catalogue is removed
+      expect(find.text('ඔබ කැමති ක්‍රියාකාරකමක් තෝරාගන්න'), findsNothing);
+      expect(find.textContaining('අද දවසට එක් කරන්න'), findsNothing);
+      // ELDER_CHOSEN item is excluded, Caregiver-recommended item is shown
+      expect(
+        find.text('මල් සහ ගස්වැල් රැකබලා ගැනීමේ උද්‍යාන කටයුතු'),
+        findsNothing,
+      );
+      expect(
+        find.text('ඔබ කැමතිම ගීත සහ සන්සුන් සංගීතයට සවන් දෙන්න'),
+        findsOneWidget,
+      );
+      expect(find.text('ඔව්, මම කැමතියි'), findsOneWidget);
+    },
+  );
 
-      // Tap first "Choose for Today" button in Sinhala
-      final chooseFinder = find.textContaining('අද දවසට එක් කරන්න').first;
-      await tester.ensureVisible(chooseFinder);
-      await tester.pumpAndSettle();
-      await tester.tap(chooseFinder);
+  testWidgets(
+    "Clicking Yes, I'd Like This on a phone/friend call activity directly opens WhatsApp contact picker and marks activity In Progress",
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      int whatsAppLaunchCount = 0;
+      UrlLauncherService.debugOnLaunchWhatsAppContacts = () {
+        whatsAppLaunchCount++;
+      };
+
+      final todayKey = LonelinessAssessmentService.dateKeyFor(DateTime.now());
+      await LonelinessInterventionService.caregiverScheduleActivity(
+        residentId: 91,
+        catalogActivityId: 7, // FAMILY_FRIEND_CALL: Talk with a Dear Friend
+        scheduledDate: todayKey,
+        timeSlot: LonelinessTimeSlot.night,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(
+              (ref) => _TestAuthNotifier(
+                const AuthState(
+                  isAuthenticated: true,
+                  role: UserRole.elder,
+                  residentId: 91,
+                  userName: 'Kumara',
+                ),
+              ),
+            ),
+            languageProvider.overrideWith(
+              (ref) => _TestLanguageNotifier(AppLanguage.english),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: ElderLonelinessActivitiesPage(residentId: 91)),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.text('ආරම්භ කරන්න'), findsOneWidget);
+      expect(find.text('Talk with a Dear Friend'), findsWidgets);
+      expect(find.text("Yes, I'd Like This"), findsOneWidget);
+
+      await tester.tap(find.text("Yes, I'd Like This"));
+      await tester.pumpAndSettle();
+
+      expect(whatsAppLaunchCount, 1);
+      expect(find.text('Finish Activity ✓'), findsOneWidget);
+      expect(find.text('Call via WhatsApp'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    "Clicking Yes, I'd Like This on Play a Friendly Board or Memory Game Together navigates directly to /dashboard/memory-games",
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final todayKey = LonelinessAssessmentService.dateKeyFor(DateTime.now());
+      await LonelinessInterventionService.caregiverScheduleActivity(
+        residentId: 92,
+        catalogActivityId: 1, // SOCIAL_BOARD_GAME: Play a Friendly Board or Memory Game Together
+        scheduledDate: todayKey,
+        timeSlot: LonelinessTimeSlot.night,
+      );
+
+      final router = GoRouter(
+        initialLocation: '/dashboard/elder-loneliness-activities',
+        routes: [
+          GoRoute(
+            path: '/dashboard/elder-loneliness-activities',
+            builder: (context, state) => const Scaffold(
+              body: ElderLonelinessActivitiesPage(residentId: 92),
+            ),
+          ),
+          GoRoute(
+            path: '/dashboard/memory-games',
+            builder: (context, state) =>
+                const Scaffold(body: Center(child: Text('MEMORY_GAMES_DEST'))),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(
+              (ref) => _TestAuthNotifier(
+                const AuthState(
+                  isAuthenticated: true,
+                  role: UserRole.elder,
+                  residentId: 92,
+                  userName: 'Kumara',
+                ),
+              ),
+            ),
+            languageProvider.overrideWith(
+              (ref) => _TestLanguageNotifier(AppLanguage.english),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Play a Friendly Board or Memory Game Together'),
+        findsWidgets,
+      );
+      expect(find.text("Yes, I'd Like This"), findsOneWidget);
+
+      await tester.tap(find.text("Yes, I'd Like This"));
+      await tester.pumpAndSettle();
+
+      expect(find.text('MEMORY_GAMES_DEST'), findsOneWidget);
     },
   );
 }

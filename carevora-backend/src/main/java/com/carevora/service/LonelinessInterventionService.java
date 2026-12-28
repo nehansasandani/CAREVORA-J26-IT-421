@@ -114,11 +114,13 @@ public class LonelinessInterventionService {
 
         List<ElderScheduledActivityDto> todayDtos = todayItems.stream()
                 .filter(s -> !"SKIPPED".equals(s.getActivityStatus()))
+                .filter(s -> !"ELDER_CHOSEN".equals(s.getOriginType()))
                 .map(this::toElderScheduledDto)
                 .toList();
 
         List<ElderScheduledActivityDto> completedHistory = allItems.stream()
                 .filter(s -> "COMPLETED".equals(s.getActivityStatus()))
+                .filter(s -> !"ELDER_CHOSEN".equals(s.getOriginType()))
                 .limit(12)
                 .map(this::toElderScheduledDto)
                 .toList();

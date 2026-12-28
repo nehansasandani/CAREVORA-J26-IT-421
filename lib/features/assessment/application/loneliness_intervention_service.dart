@@ -1070,7 +1070,12 @@ class LonelinessInterventionService {
     };
 
     final todayItems = scheduled
-        .where((s) => s.scheduledDate == dateKey && !s.isSkipped)
+        .where(
+          (s) =>
+              s.scheduledDate == dateKey &&
+              !s.isSkipped &&
+              s.originType != 'ELDER_CHOSEN',
+        )
         .map((s) {
           final cat = defaultCatalogue.firstWhere(
             (c) => c.id == s.catalogActivityId,
@@ -1080,15 +1085,17 @@ class LonelinessInterventionService {
         })
         .toList();
 
-    final completedHist = scheduled.where((s) => s.isCompleted).take(12).map((
-      s,
-    ) {
-      final cat = defaultCatalogue.firstWhere(
-        (c) => c.id == s.catalogActivityId,
-        orElse: () => defaultCatalogue.first,
-      );
-      return _toElderScheduledFromCaregiver(s, cat);
-    }).toList();
+    final completedHist = scheduled
+        .where((s) => s.isCompleted && s.originType != 'ELDER_CHOSEN')
+        .take(12)
+        .map((s) {
+          final cat = defaultCatalogue.firstWhere(
+            (c) => c.id == s.catalogActivityId,
+            orElse: () => defaultCatalogue.first,
+          );
+          return _toElderScheduledFromCaregiver(s, cat);
+        })
+        .toList();
 
     final elderCat = defaultCatalogue
         .map(
