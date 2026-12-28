@@ -942,7 +942,9 @@ class _ElderLonelinessActivitiesPageState
                   ),
                   label: Text(
                     item.isInProgress
-                        ? (isSi ? 'අවසන් කළා ✓' : 'Finish Activity ✓')
+                        ? (isSi
+                              ? 'අවසන් කර අදහස දෙන්න'
+                              : 'Finish Activity & Give Feedback')
                         : (isSi ? 'ආරම්භ කරන්න' : 'Start Activity'),
                     style: const TextStyle(
                       fontSize: 15.5,

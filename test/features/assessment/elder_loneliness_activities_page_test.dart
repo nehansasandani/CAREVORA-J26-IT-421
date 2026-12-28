@@ -134,12 +134,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Start Activity'), findsOneWidget);
 
-      // 2. Start Activity -> Finish Activity -> 5-option feedback dialog
+      // 2. Start Activity -> Finish Activity & Give Feedback -> 5-option feedback dialog
       await tester.tap(find.text('Start Activity'));
       await tester.pumpAndSettle();
-      expect(find.text('Finish Activity ✓'), findsOneWidget);
+      expect(find.text('Finish Activity & Give Feedback'), findsOneWidget);
 
-      await tester.tap(find.text('Finish Activity ✓'));
+      await tester.tap(find.text('Finish Activity & Give Feedback'));
       await tester.pumpAndSettle();
 
       expect(find.text('How Did This Activity Feel for You?'), findsOneWidget);
@@ -290,7 +290,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(whatsAppLaunchCount, 1);
-      expect(find.text('Finish Activity ✓'), findsOneWidget);
+      expect(find.text('Finish Activity & Give Feedback'), findsOneWidget);
       expect(find.text('Call via WhatsApp'), findsOneWidget);
     },
   );
