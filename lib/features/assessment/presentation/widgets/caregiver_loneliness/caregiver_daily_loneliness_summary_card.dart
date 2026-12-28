@@ -68,9 +68,136 @@ class _CaregiverDailyLonelinessSummaryCardState
     super.dispose();
   }
 
-  Widget _metricPill(String label, String value) {
+  IconData _iconForKey(String key) {
+    switch (key) {
+      case 'games':
+        return LucideIcons.gamepad2;
+      case 'group':
+        return LucideIcons.users;
+      case 'caregiver':
+        return LucideIcons.heartHandshake;
+      case 'phone':
+        return LucideIcons.phoneCall;
+      case 'video':
+        return LucideIcons.video;
+      case 'memories':
+        return LucideIcons.bookHeart;
+      case 'garden':
+        return LucideIcons.flower2;
+      case 'music':
+        return LucideIcons.music;
+      case 'creative':
+        return LucideIcons.palette;
+      case 'reading':
+        return LucideIcons.bookOpen;
+      default:
+        return LucideIcons.sparkles;
+    }
+  }
+
+  ({Color fg, Color bg, Color border}) _tierColors(String tier) {
+    switch (tier.toUpperCase()) {
+      case 'HIGH':
+      case 'LONELY':
+        return (
+          fg: CaregiverLonelinessTheme.highRiskFg,
+          bg: CaregiverLonelinessTheme.highRiskBg,
+          border: CaregiverLonelinessTheme.highRiskBorder,
+        );
+      case 'MODERATE':
+        return (
+          fg: CaregiverLonelinessTheme.moderateRiskFg,
+          bg: CaregiverLonelinessTheme.moderateRiskBg,
+          border: CaregiverLonelinessTheme.moderateRiskBorder,
+        );
+      case 'LOW':
+      case 'NOT_LONELY':
+        return (
+          fg: CaregiverLonelinessTheme.lowRiskFg,
+          bg: CaregiverLonelinessTheme.lowRiskBg,
+          border: CaregiverLonelinessTheme.lowRiskBorder,
+        );
+      default:
+        return (
+          fg: CaregiverLonelinessTheme.pendingFg,
+          bg: CaregiverLonelinessTheme.surface,
+          border: CaregiverLonelinessTheme.border,
+        );
+    }
+  }
+
+  Widget _assessmentKpiTile({
+    required String label,
+    required String value,
+    String? badgeText,
+    required String tier,
+  }) {
+    final palette = _tierColors(tier);
+    final bool isPending = tier.toUpperCase() == 'PENDING';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      constraints: const BoxConstraints(minWidth: 108),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: CaregiverLonelinessTheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isPending ? CaregiverLonelinessTheme.border : palette.border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: CaregiverLonelinessTheme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: isPending
+                  ? CaregiverLonelinessTheme.textSecondary
+                  : CaregiverLonelinessTheme.textPrimary,
+            ),
+          ),
+          if (badgeText != null) ...[
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: palette.bg,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                badgeText,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: palette.fg,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _outcomeKpiTile({
+    required String label,
+    required int count,
+    required Color valueColor,
+  }) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 92),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
         color: CaregiverLonelinessTheme.surface,
         borderRadius: BorderRadius.circular(12),
@@ -88,17 +215,78 @@ class _CaregiverDailyLonelinessSummaryCardState
               color: CaregiverLonelinessTheme.textSecondary,
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 5),
           Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14.5,
+            '$count',
+            style: TextStyle(
+              fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: CaregiverLonelinessTheme.textPrimary,
+              color: valueColor,
+              height: 1.05,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _labeledField({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    int maxLines = 1,
+    int minLines = 1,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.2,
+            fontWeight: FontWeight.w700,
+            color: CaregiverLonelinessTheme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          maxLines: maxLines,
+          minLines: minLines,
+          style: const TextStyle(
+            fontSize: 13,
+            color: CaregiverLonelinessTheme.textPrimary,
+            height: 1.4,
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(
+              fontSize: 12.5,
+              color: CaregiverLonelinessTheme.textSecondary,
+            ),
+            filled: true,
+            fillColor: CaregiverLonelinessTheme.surfaceSubtle,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 13,
+              vertical: 11,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(
+                color: CaregiverLonelinessTheme.border,
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(
+                color: CaregiverLonelinessTheme.primaryTeal,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -107,21 +295,16 @@ class _CaregiverDailyLonelinessSummaryCardState
     final isSi = widget.isSinhala;
     final s = widget.hub.dailySummary;
 
-    String fmtSlot(int? score, String tier) {
-      if (score == null) return isSi ? 'තවම නැත' : 'Pending';
-      return '$score / 6 ($tier)';
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. TWO CLEARLY SEPARATED PANELS: ASSESSMENT RESULTS vs ACTIVITY OUTCOMES
+        // A & B. TWO CLEARLY SEPARATED PANELS: ASSESSMENT RESULTS vs ACTIVITY OUTCOMES
         LayoutBuilder(
           builder: (context, constraints) {
-            final bool twoCol = constraints.maxWidth >= 760;
+            final bool twoCol = constraints.maxWidth >= 820;
 
             final assessmentBox = Container(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: CaregiverLonelinessTheme.surfaceSubtle,
                 borderRadius: BorderRadius.circular(15),
@@ -132,19 +315,27 @@ class _CaregiverDailyLonelinessSummaryCardState
                 children: [
                   Row(
                     children: [
-                      const Icon(
-                        LucideIcons.activity,
-                        size: 16,
-                        color: CaregiverLonelinessTheme.primaryTeal,
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: CaregiverLonelinessTheme.primaryTealTint,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          LucideIcons.activity,
+                          size: 15,
+                          color: CaregiverLonelinessTheme.primaryTeal,
+                        ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           isSi
                               ? '1. දෛනික තනිකම ඇගයීම් ප්‍රතිඵල (Read-Only)'
                               : '1. Loneliness Assessment Results (Read-Only)',
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 13.2,
                             fontWeight: FontWeight.w800,
                             color: CaregiverLonelinessTheme.textPrimary,
                           ),
@@ -152,34 +343,62 @@ class _CaregiverDailyLonelinessSummaryCardState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 11),
+                  const SizedBox(height: 12),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 9,
+                    runSpacing: 9,
                     children: [
-                      _metricPill(
-                        isSi ? 'උදෑසන' : 'Morning',
-                        fmtSlot(s.morningScore, s.morningRiskTier),
-                      ),
-                      _metricPill(
-                        isSi ? 'දහවල්' : 'Afternoon',
-                        fmtSlot(s.afternoonScore, s.afternoonRiskTier),
-                      ),
-                      _metricPill(
-                        isSi ? 'රාත්‍රී' : 'Night',
-                        fmtSlot(s.nightScore, s.nightRiskTier),
-                      ),
-                      _metricPill(
-                        isSi ? 'දෛනික සාමාන්‍යය' : 'Daily Avg',
-                        s.dailyAvgPercent != null
-                            ? '${s.dailyAvgPercent!.toStringAsFixed(1)}% (${s.dailyRiskTier})'
+                      _assessmentKpiTile(
+                        label: isSi ? 'උදෑසන' : 'Morning',
+                        value: s.morningScore != null
+                            ? '${s.morningScore} / 6'
                             : (isSi ? 'තවම නැත' : 'Pending'),
+                        badgeText: s.morningScore != null
+                            ? s.morningRiskTier
+                            : null,
+                        tier: s.morningRiskTier,
                       ),
-                      _metricPill(
-                        'Formal UCLA-3',
-                        s.ucla3RawScore != null
-                            ? '${s.ucla3RawScore} / 9 (${s.ucla3Category})'
+                      _assessmentKpiTile(
+                        label: isSi ? 'දහවල්' : 'Afternoon',
+                        value: s.afternoonScore != null
+                            ? '${s.afternoonScore} / 6'
+                            : (isSi ? 'තවම නැත' : 'Pending'),
+                        badgeText: s.afternoonScore != null
+                            ? s.afternoonRiskTier
+                            : null,
+                        tier: s.afternoonRiskTier,
+                      ),
+                      _assessmentKpiTile(
+                        label: isSi ? 'රාත්‍රී' : 'Night',
+                        value: s.nightScore != null
+                            ? '${s.nightScore} / 6'
+                            : (isSi ? 'තවම නැත' : 'Pending'),
+                        badgeText: s.nightScore != null
+                            ? s.nightRiskTier
+                            : null,
+                        tier: s.nightRiskTier,
+                      ),
+                      _assessmentKpiTile(
+                        label: isSi ? 'දෛනික සාමාන්‍යය' : 'Daily Avg',
+                        value: s.dailyAvgPercent != null
+                            ? '${s.dailyAvgPercent!.toStringAsFixed(1)}%'
+                            : (isSi ? 'තවම නැත' : 'Pending'),
+                        badgeText: s.dailyAvgPercent != null
+                            ? s.dailyRiskTier
+                            : null,
+                        tier: s.dailyRiskTier,
+                      ),
+                      _assessmentKpiTile(
+                        label: 'Formal UCLA-3',
+                        value: s.ucla3RawScore != null
+                            ? '${s.ucla3RawScore} / 9'
                             : (isSi ? 'තවම නැත' : 'Not Assessed'),
+                        badgeText: s.ucla3RawScore != null
+                            ? s.ucla3Category
+                            : null,
+                        tier: s.ucla3RawScore != null
+                            ? s.ucla3Category
+                            : 'PENDING',
                       ),
                     ],
                   ),
@@ -188,7 +407,7 @@ class _CaregiverDailyLonelinessSummaryCardState
             );
 
             final activityOutcomeBox = Container(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: CaregiverLonelinessTheme.surfaceSubtle,
                 borderRadius: BorderRadius.circular(15),
@@ -199,19 +418,27 @@ class _CaregiverDailyLonelinessSummaryCardState
                 children: [
                   Row(
                     children: [
-                      const Icon(
-                        LucideIcons.heartHandshake,
-                        size: 16,
-                        color: CaregiverLonelinessTheme.primaryTeal,
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: CaregiverLonelinessTheme.primaryTealTint,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          LucideIcons.heartHandshake,
+                          size: 15,
+                          color: CaregiverLonelinessTheme.primaryTeal,
+                        ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           isSi
                               ? '2. ක්‍රියාකාරකම් සහ ප්‍රතිචාර සාරාංශය (වෙනම සටහන)'
                               : '2. Activity & Feedback Outcomes (Separate)',
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 13.2,
                             fontWeight: FontWeight.w800,
                             color: CaregiverLonelinessTheme.textPrimary,
                           ),
@@ -219,30 +446,35 @@ class _CaregiverDailyLonelinessSummaryCardState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 11),
+                  const SizedBox(height: 12),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 9,
+                    runSpacing: 9,
                     children: [
-                      _metricPill(
-                        isSi ? 'නිර්දේශිත' : 'Recommended',
-                        '${s.activitiesRecommendedCount}',
+                      _outcomeKpiTile(
+                        label: isSi ? 'නිර්දේශිත' : 'Recommended',
+                        count: s.activitiesRecommendedCount,
+                        valueColor: CaregiverLonelinessTheme.textPrimary,
                       ),
-                      _metricPill(
-                        isSi ? 'වැඩිහිටියා පිළිගත්' : 'Accepted',
-                        '${s.activitiesAcceptedCount}',
+                      _outcomeKpiTile(
+                        label: isSi ? 'වැඩිහිටියා පිළිගත්' : 'Accepted',
+                        count: s.activitiesAcceptedCount,
+                        valueColor: CaregiverLonelinessTheme.primaryTeal,
                       ),
-                      _metricPill(
-                        isSi ? 'සම්පූර්ණ කළ' : 'Completed',
-                        '${s.activitiesCompletedCount}',
+                      _outcomeKpiTile(
+                        label: isSi ? 'සම්පූර්ණ කළ' : 'Completed',
+                        count: s.activitiesCompletedCount,
+                        valueColor: CaregiverLonelinessTheme.lowRiskFg,
                       ),
-                      _metricPill(
-                        isSi ? 'ප්‍රතික්ෂේප කළ' : 'Declined',
-                        '${s.activitiesDeclinedCount}',
+                      _outcomeKpiTile(
+                        label: isSi ? 'ප්‍රතික්ෂේප කළ' : 'Declined',
+                        count: s.activitiesDeclinedCount,
+                        valueColor: CaregiverLonelinessTheme.moderateRiskFg,
                       ),
-                      _metricPill(
-                        isSi ? 'මඟ හැරුණු' : 'Skipped',
-                        '${s.activitiesSkippedCount}',
+                      _outcomeKpiTile(
+                        label: isSi ? 'මඟ හැරුණු' : 'Skipped',
+                        count: s.activitiesSkippedCount,
+                        valueColor: CaregiverLonelinessTheme.textSecondary,
                       ),
                     ],
                   ),
@@ -254,9 +486,9 @@ class _CaregiverDailyLonelinessSummaryCardState
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: assessmentBox),
+                  Expanded(flex: 6, child: assessmentBox),
                   const SizedBox(width: 14),
-                  Expanded(child: activityOutcomeBox),
+                  Expanded(flex: 5, child: activityOutcomeBox),
                 ],
               );
             }
@@ -273,201 +505,330 @@ class _CaregiverDailyLonelinessSummaryCardState
 
         const SizedBox(height: 14),
 
-        // 2. NON-CAUSAL OBSERVATIONAL SUMMARY BANNER
+        // C. DAILY CARE INSIGHT (NON-CAUSAL OBSERVATIONAL BANNER)
         Container(
-          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: CaregiverLonelinessTheme.primaryTealTint,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
               color: CaregiverLonelinessTheme.primaryTealBorder,
             ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                LucideIcons.info,
-                size: 17,
-                color: CaregiverLonelinessTheme.primaryTealDark,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  s.narrative(isSinhala: isSi),
-                  style: const TextStyle(
-                    fontSize: 12.8,
-                    fontWeight: FontWeight.w600,
-                    color: CaregiverLonelinessTheme.textPrimary,
-                    height: 1.45,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 4,
+                    color: CaregiverLonelinessTheme.primaryTeal,
                   ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(
+                              LucideIcons.info,
+                              size: 16,
+                              color: CaregiverLonelinessTheme.primaryTealDark,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              s.narrative(isSinhala: isSi),
+                              style: const TextStyle(
+                                fontSize: 12.6,
+                                fontWeight: FontWeight.w600,
+                                color: CaregiverLonelinessTheme.textPrimary,
+                                height: 1.48,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // D & E. CAREGIVER DAILY REVIEW FORM & NEXT-DAY CARE PLAN
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: CaregiverLonelinessTheme.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: CaregiverLonelinessTheme.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    LucideIcons.notebookPen,
+                    size: 16,
+                    color: CaregiverLonelinessTheme.primaryTeal,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    isSi
+                        ? 'දෛනික සත්කාර සටහන් සහ හෙට දින සැලැස්ම'
+                        : 'Caregiver Daily Review & Next-Day Plan',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: CaregiverLonelinessTheme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _labeledField(
+                label: isSi
+                    ? 'භාරකරුගේ දෛනික නිරීක්ෂණ සටහන්'
+                    : 'Caregiver Daily Review Notes',
+                controller: _notesCtrl,
+                hint: isSi
+                    ? 'අද දවසේ වැඩිහිටියාගේ මනෝභාවය සහ ක්‍රියාකාරකම් පිළිබඳ කෙටි සටහනක්...'
+                    : 'Summarize mood observations, participation highlights, or comfort notes...',
+                minLines: 2,
+                maxLines: 3,
+              ),
+              const SizedBox(height: 13),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool wide = constraints.maxWidth >= 680;
+                  final followField = _labeledField(
+                    label: isSi
+                        ? 'යෝජිත පසු විපරම (Suggested Follow-up)'
+                        : 'Suggested Follow-up Action',
+                    controller: _followUpCtrl,
+                    hint: isSi
+                        ? 'උදා: හෙට උදෑසන සුහද කතාබහක්...'
+                        : 'e.g., Check in tomorrow morning before tea...',
+                  );
+                  final nextNotesField = _labeledField(
+                    label: isSi
+                        ? 'හෙට දින සත්කාර සැලසුම් සටහන'
+                        : 'Next-Day Care Plan Note',
+                    controller: _nextDayNotesCtrl,
+                    hint: isSi
+                        ? 'හෙට දිනට වැදගත් උපදෙසක්...'
+                        : 'e.g., Arrange video call with family after lunch...',
+                  );
+                  if (wide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: followField),
+                        const SizedBox(width: 14),
+                        Expanded(child: nextNotesField),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      followField,
+                      const SizedBox(height: 12),
+                      nextNotesField,
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: CaregiverLonelinessTheme.border),
+              const SizedBox(height: 14),
+              Text(
+                isSi
+                    ? 'හෙට දින සත්කාර සැලැස්මට එක් කිරීමට ක්‍රියාකාරකම් තෝරන්න (විකල්ප):'
+                    : 'Prepare Next-Day Care Plan Activities (Optional):',
+                style: const TextStyle(
+                  fontSize: 12.6,
+                  fontWeight: FontWeight.w700,
+                  color: CaregiverLonelinessTheme.textPrimary,
                 ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: widget.hub.catalogue.take(6).map((cat) {
+                  final alreadyTomorrow = widget.hub.nextDayScheduledActivities
+                      .any((n) => n.catalogActivityId == cat.id);
+                  final selected =
+                      alreadyTomorrow ||
+                      _selectedNextDayCatIds.contains(cat.id);
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: alreadyTomorrow
+                        ? null
+                        : () {
+                            setState(() {
+                              if (selected) {
+                                _selectedNextDayCatIds.remove(cat.id);
+                              } else {
+                                _selectedNextDayCatIds.add(cat.id);
+                              }
+                            });
+                          },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? CaregiverLonelinessTheme.primaryTealTint
+                            : CaregiverLonelinessTheme.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected
+                              ? CaregiverLonelinessTheme.primaryTeal
+                              : CaregiverLonelinessTheme.border,
+                          width: selected ? 1.3 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            selected
+                                ? LucideIcons.circleCheck
+                                : _iconForKey(cat.iconKey),
+                            size: 14,
+                            color: selected
+                                ? CaregiverLonelinessTheme.primaryTeal
+                                : CaregiverLonelinessTheme.textSecondary,
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              cat.title(isSinhala: isSi),
+                              style: TextStyle(
+                                fontSize: 12.1,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: selected
+                                    ? CaregiverLonelinessTheme.primaryTealDark
+                                    : CaregiverLonelinessTheme.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    _selectedNextDayCatIds.isEmpty
+                        ? (isSi
+                              ? 'හෙට දින සැලැස්මට අලුතින් තේරීම් කර නැත'
+                              : 'No new activities selected for tomorrow')
+                        : (isSi
+                              ? 'හෙට දිනට ක්‍රියාකාරකම් ${_selectedNextDayCatIds.length}ක් තෝරා ඇත'
+                              : '${_selectedNextDayCatIds.length} activity item(s) selected for tomorrow'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: CaregiverLonelinessTheme.textSecondary,
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            final messenger = ScaffoldMessenger.maybeOf(
+                              context,
+                            );
+                            setState(() => _saving = true);
+                            await LonelinessInterventionService.caregiverSaveDailySummary(
+                              residentId: widget.hub.residentId,
+                              summaryDate: widget.hub.date,
+                              caregiverNotes: _notesCtrl.text,
+                              suggestedFollowUp: _followUpCtrl.text,
+                              nextDayPlanNotes: _nextDayNotesCtrl.text,
+                              nextDayCatalogActivityIds: _selectedNextDayCatIds
+                                  .toList(),
+                              token: widget.token,
+                            );
+                            if (mounted) {
+                              setState(() {
+                                _saving = false;
+                                _selectedNextDayCatIds.clear();
+                              });
+                              messenger?.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isSi
+                                        ? 'දෛනික සත්කාර සාරාංශය සහ හෙට දින සැලැස්ම සුරැකිණි.'
+                                        : 'End-of-Day Care Summary & Next-Day Plan saved.',
+                                  ),
+                                ),
+                              );
+                            }
+                            widget.onSaved();
+                          },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CaregiverLonelinessTheme.primaryTeal,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                    ),
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(LucideIcons.save, size: 15),
+                    label: Text(
+                      isSi
+                          ? 'දෛනික සාරාංශය සහ හෙට සැලැස්ම සුරකින්න'
+                          : 'Save Daily Summary & Next-Day Plan',
+                      style: const TextStyle(
+                        fontSize: 12.8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // 3. CAREGIVER REVIEW NOTES, FOLLOW-UP & NEXT-DAY CARE PLAN BUILDER
-        TextField(
-          controller: _notesCtrl,
-          maxLines: 2,
-          decoration: InputDecoration(
-            labelText: isSi
-                ? 'භාරකරුගේ දෛනික නිරීක්ෂණ සටහන්'
-                : 'Caregiver Daily Review Notes',
-            filled: true,
-            fillColor: CaregiverLonelinessTheme.surface,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final bool wide = constraints.maxWidth >= 680;
-            final followField = TextField(
-              controller: _followUpCtrl,
-              decoration: InputDecoration(
-                labelText: isSi
-                    ? 'යෝජිත පසු විපරම (Suggested Follow-up)'
-                    : 'Suggested Follow-up Action',
-                filled: true,
-                fillColor: CaregiverLonelinessTheme.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            );
-            final nextNotesField = TextField(
-              controller: _nextDayNotesCtrl,
-              decoration: InputDecoration(
-                labelText: isSi
-                    ? 'හෙට දින සත්කාර සැලසුම් සටහන'
-                    : 'Next-Day Care Plan Note',
-                filled: true,
-                fillColor: CaregiverLonelinessTheme.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            );
-            if (wide) {
-              return Row(
-                children: [
-                  Expanded(child: followField),
-                  const SizedBox(width: 12),
-                  Expanded(child: nextNotesField),
-                ],
-              );
-            }
-            return Column(
-              children: [
-                followField,
-                const SizedBox(height: 12),
-                nextNotesField,
-              ],
-            );
-          },
-        ),
-
-        const SizedBox(height: 14),
-        Text(
-          isSi
-              ? 'හෙට දින සත්කාර සැලැස්මට එක් කිරීමට ක්‍රියාකාරකම් තෝරන්න (විකල්ප):'
-              : 'Prepare Next-Day Care Plan Activities (Optional):',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: CaregiverLonelinessTheme.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: widget.hub.catalogue.take(6).map((cat) {
-            final alreadyTomorrow = widget.hub.nextDayScheduledActivities.any(
-              (n) => n.catalogActivityId == cat.id,
-            );
-            final selected =
-                alreadyTomorrow || _selectedNextDayCatIds.contains(cat.id);
-            return FilterChip(
-              selected: selected,
-              onSelected: alreadyTomorrow
-                  ? null
-                  : (v) {
-                      setState(() {
-                        if (v) {
-                          _selectedNextDayCatIds.add(cat.id);
-                        } else {
-                          _selectedNextDayCatIds.remove(cat.id);
-                        }
-                      });
-                    },
-              selectedColor: CaregiverLonelinessTheme.primaryTealTint,
-              checkmarkColor: CaregiverLonelinessTheme.primaryTeal,
-              label: Text(
-                cat.title(isSinhala: isSi),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton.icon(
-            onPressed: _saving
-                ? null
-                : () async {
-                    final messenger = ScaffoldMessenger.maybeOf(context);
-                    setState(() => _saving = true);
-                    await LonelinessInterventionService.caregiverSaveDailySummary(
-                      residentId: widget.hub.residentId,
-                      summaryDate: widget.hub.date,
-                      caregiverNotes: _notesCtrl.text,
-                      suggestedFollowUp: _followUpCtrl.text,
-                      nextDayPlanNotes: _nextDayNotesCtrl.text,
-                      nextDayCatalogActivityIds: _selectedNextDayCatIds
-                          .toList(),
-                      token: widget.token,
-                    );
-                    if (mounted) {
-                      setState(() {
-                        _saving = false;
-                        _selectedNextDayCatIds.clear();
-                      });
-                      messenger?.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            isSi
-                                ? 'දෛනික සත්කාර සාරාංශය සහ හෙට දින සැලැස්ම සුරැකිණි.'
-                                : 'End-of-Day Care Summary & Next-Day Plan saved.',
-                          ),
-                        ),
-                      );
-                    }
-                    widget.onSaved();
-                  },
-            style: FilledButton.styleFrom(
-              backgroundColor: CaregiverLonelinessTheme.primaryTeal,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(LucideIcons.save, size: 16),
-            label: Text(
-              isSi
-                  ? 'දෛනික සාරාංශය සහ හෙට සැලැස්ම සුරකින්න'
-                  : 'Save Daily Summary & Next-Day Plan',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
           ),
         ),
       ],
