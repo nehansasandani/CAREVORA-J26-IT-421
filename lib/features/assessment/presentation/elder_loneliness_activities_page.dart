@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/localization/app_language.dart';
+import '../../../core/services/url_launcher_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/loneliness_assessment_service.dart';
@@ -37,7 +38,6 @@ class _ElderLonelinessActivitiesPageState
     extends ConsumerState<ElderLonelinessActivitiesPage> {
   ElderActivitiesFeed? _feed;
   bool _loading = true;
-  LonelinessActivityDomain? _selectedDomainFilter;
 
   int _resolveResidentId() {
     if (widget.residentId != null && widget.residentId! > 0) {
@@ -78,6 +78,60 @@ class _ElderLonelinessActivitiesPageState
   void _bumpAndReload() {
     ref.read(lonelinessInterventionRevisionProvider).bump();
     _loadFeed();
+  }
+
+  bool _isWhatsAppCallActivity(String activityCode, String iconKey) {
+    final code = activityCode.trim().toUpperCase();
+    final icon = iconKey.trim().toLowerCase();
+    return code == 'FAMILY_PHONE_CALL' ||
+        code == 'FAMILY_VIDEO_CALL' ||
+        code == 'FAMILY_FRIEND_CALL' ||
+        icon == 'phone' ||
+        icon == 'video' ||
+        icon == 'friend';
+  }
+
+  bool _isMemoryGameActivity(String activityCode, String iconKey) {
+    final code = activityCode.trim().toUpperCase();
+    final icon = iconKey.trim().toLowerCase();
+    return code == 'SOCIAL_BOARD_GAME' || icon == 'games';
+  }
+
+  void _navigateToMemoryGames() {
+    if (!mounted) return;
+    GoRouter.maybeOf(context)?.go('/dashboard/memory-games');
+  }
+
+  void _openWhatsAppContactPicker(bool isSi) {
+    UrlLauncherService.launchWhatsAppContacts();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(LucideIcons.phoneCall, size: 18, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isSi
+                      ? 'WhatsApp විවෘත වෙමින් පවතී — ඇමතුම ලබා ගැනීමට අවශ්‍ය කෙනා තෝරන්න...'
+                      : 'Opening WhatsApp — select the person you would like to call...',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF15803D),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   IconData _iconForKey(String key) {
@@ -313,7 +367,7 @@ class _ElderLonelinessActivitiesPageState
                     ),
                   )
                 else ...[
-                  // 1. TODAY'S SCHEDULED & RECOMMENDED ACTIVITIES
+                  // 1. TODAY'S CAREGIVER-RECOMMENDED ACTIVITIES
                   _buildSectionHeader(
                     icon: LucideIcons.sparkles,
                     title: isSi
@@ -330,24 +384,7 @@ class _ElderLonelinessActivitiesPageState
                       _buildElderScheduledCard(feed.todayActivities[i], isSi),
                     ],
 
-                  const SizedBox(height: 28),
-
-                  // 2. INDEPENDENT ACTIVITY PICKER ("CHOOSE AN ACTIVITY YOU LIKE")
-                  _buildSectionHeader(
-                    icon: LucideIcons.heart,
-                    title: isSi
-                        ? 'ඔබ කැමති ක්‍රියාකාරකමක් තෝරාගන්න'
-                        : 'Choose an Activity You Enjoy',
-                    subtitle: isSi
-                        ? 'ඔබ කැමති ඕනෑම ක්‍රියාකාරකමක් අද දවසට එක් කරගැනීමට හෝ කැමැත්ත සලකුණු කිරීමට හැකිය.'
-                        : 'Pick any activity that brings you joy and add it to your day.',
-                  ),
-                  const SizedBox(height: 12),
-                  _buildDomainFilterBar(isSi),
-                  const SizedBox(height: 14),
-                  _buildCatalogueGrid(feed.catalogue, isSi),
-
-                  // 3. COMPLETED ACTIVITIES SECTION
+                  // 2. COMPLETED ACTIVITIES SECTION
                   if (feed.completedHistory.isNotEmpty) ...[
                     const SizedBox(height: 28),
                     _buildSectionHeader(
@@ -587,8 +624,8 @@ class _ElderLonelinessActivitiesPageState
       ),
       child: Text(
         isSi
-            ? 'අද සඳහා තවම විශේෂ කාලසටහනක් එක් කර නැත — පහතින් ඔබ කැමති ඕනෑම ක්‍රියාකාරකමක් තෝරා අද දවසට එක් කරගන්න!'
-            : 'No activities scheduled yet for today — feel free to pick any activity you enjoy from the list below!',
+            ? 'අද දවස සඳහා ඔබගේ භාරකරු විසින් තවම ක්‍රියාකාරකම් නිර්දේශ කර නොමැත — නිර්දේශ කළ විට ඒවා මෙහි දිස්වනු ඇත.'
+            : 'No activities have been recommended for today yet — when your caregiver shares an activity for you, it will appear right here.',
         style: const TextStyle(
           fontSize: 15.5,
           fontWeight: FontWeight.w600,
@@ -736,6 +773,15 @@ class _ElderLonelinessActivitiesPageState
             ],
           );
 
+          final isCallActivity = _isWhatsAppCallActivity(
+            item.activityCode,
+            item.iconKey,
+          );
+          final isMemoryGame = _isMemoryGameActivity(
+            item.activityCode,
+            item.iconKey,
+          );
+
           final buttonsCol = Column(
             crossAxisAlignment: wide
                 ? CrossAxisAlignment.end
@@ -744,13 +790,27 @@ class _ElderLonelinessActivitiesPageState
               if (item.isAwaitingChoice) ...[
                 FilledButton.icon(
                   onPressed: () async {
+                    if (isCallActivity) {
+                      _openWhatsAppContactPicker(isSi);
+                    }
                     await LonelinessInterventionService.elderRespondToActivity(
                       residentId: resId,
                       scheduledId: item.id,
                       accept: true,
                       token: auth.token,
                     );
+                    if (isCallActivity || isMemoryGame) {
+                      await LonelinessInterventionService.elderUpdateActivityProgress(
+                        residentId: resId,
+                        scheduledId: item.id,
+                        complete: false,
+                        token: auth.token,
+                      );
+                    }
                     _bumpAndReload();
+                    if (isMemoryGame) {
+                      _navigateToMemoryGames();
+                    }
                   },
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -800,13 +860,27 @@ class _ElderLonelinessActivitiesPageState
               ] else if (item.isDeclined) ...[
                 OutlinedButton.icon(
                   onPressed: () async {
+                    if (isCallActivity) {
+                      _openWhatsAppContactPicker(isSi);
+                    }
                     await LonelinessInterventionService.elderRespondToActivity(
                       residentId: resId,
                       scheduledId: item.id,
                       accept: true,
                       token: auth.token,
                     );
+                    if (isCallActivity || isMemoryGame) {
+                      await LonelinessInterventionService.elderUpdateActivityProgress(
+                        residentId: resId,
+                        scheduledId: item.id,
+                        complete: false,
+                        token: auth.token,
+                      );
+                    }
                     _bumpAndReload();
+                    if (isMemoryGame) {
+                      _navigateToMemoryGames();
+                    }
                   },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
@@ -829,6 +903,9 @@ class _ElderLonelinessActivitiesPageState
                 FilledButton.icon(
                   onPressed: () async {
                     final finishing = item.isInProgress;
+                    if (!finishing && isCallActivity) {
+                      _openWhatsAppContactPicker(isSi);
+                    }
                     final updated =
                         await LonelinessInterventionService.elderUpdateActivityProgress(
                           residentId: resId,
@@ -837,6 +914,10 @@ class _ElderLonelinessActivitiesPageState
                           token: auth.token,
                         );
                     _bumpAndReload();
+                    if (!finishing && isMemoryGame) {
+                      _navigateToMemoryGames();
+                      return;
+                    }
                     if (finishing && mounted) {
                       await _openFeedbackDialog(updated, isSi);
                     }
@@ -854,7 +935,9 @@ class _ElderLonelinessActivitiesPageState
                   icon: Icon(
                     item.isInProgress
                         ? LucideIcons.circleCheck
-                        : LucideIcons.play,
+                        : (isCallActivity
+                              ? LucideIcons.phoneCall
+                              : LucideIcons.play),
                     size: 18,
                   ),
                   label: Text(
@@ -867,7 +950,28 @@ class _ElderLonelinessActivitiesPageState
                     ),
                   ),
                 ),
-                if (item.inAppRoute != null &&
+                if (isCallActivity) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _openWhatsAppContactPicker(isSi),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF15803D),
+                      minimumSize: const Size(195, 46),
+                      side: const BorderSide(color: Color(0xFF86EFAC)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(LucideIcons.phoneCall, size: 17),
+                    label: Text(
+                      isSi ? 'WhatsApp හරහා අමතන්න' : 'Call via WhatsApp',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ] else if (item.inAppRoute != null &&
                     item.inAppRoute!.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -941,194 +1045,6 @@ class _ElderLonelinessActivitiesPageState
           );
         },
       ),
-    );
-  }
-
-  Widget _buildDomainFilterBar(bool isSi) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        ChoiceChip(
-          selected: _selectedDomainFilter == null,
-          onSelected: (_) => setState(() => _selectedDomainFilter = null),
-          selectedColor: AppColors.primary,
-          labelStyle: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: _selectedDomainFilter == null
-                ? Colors.white
-                : AppColors.navy,
-          ),
-          label: Text(isSi ? 'සියල්ල' : 'All Activities'),
-        ),
-        ...LonelinessActivityDomain.values.map((dom) {
-          final sel = _selectedDomainFilter == dom;
-          return ChoiceChip(
-            selected: sel,
-            onSelected: (_) => setState(() => _selectedDomainFilter = dom),
-            selectedColor: AppColors.primary,
-            labelStyle: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: sel ? Colors.white : AppColors.navy,
-            ),
-            label: Text(dom.elderLabel(isSinhala: isSi)),
-          );
-        }),
-      ],
-    );
-  }
-
-  Widget _buildCatalogueGrid(List<ElderActivityCatalogItem> items, bool isSi) {
-    final filtered = _selectedDomainFilter == null
-        ? items
-        : items.where((c) => c.domain == _selectedDomainFilter).toList();
-    final auth = ref.read(authProvider).state;
-    final resId = _resolveResidentId();
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final double w = constraints.maxWidth;
-        final int cols = w >= 980 ? 3 : (w >= 620 ? 2 : 1);
-        const double gap = 14;
-        final double cardW = (w - gap * (cols - 1)) / cols;
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: filtered.map((cat) {
-            final bool loved =
-                cat.preferenceLevel == ActivityPreferenceLevel.enjoys;
-            return SizedBox(
-              width: cardW,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: loved ? AppColors.primary : AppColors.border,
-                    width: loved ? 1.6 : 1.1,
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(19),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 148,
-                        child: cat.imageAssetPath != null
-                            ? Image.asset(
-                                cat.imageAssetPath!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    _photoFallback(cat.iconKey),
-                              )
-                            : _photoFallback(cat.iconKey),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    cat.domain.elderLabel(isSinhala: isSi),
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: isSi
-                                      ? 'මම කැමතියි'
-                                      : 'Mark as Favourite',
-                                  onPressed: () async {
-                                    await LonelinessInterventionService.elderSavePreference(
-                                      residentId: resId,
-                                      catalogActivityId: cat.id,
-                                      preferenceLevel: loved
-                                          ? ActivityPreferenceLevel.openToTry
-                                          : ActivityPreferenceLevel.enjoys,
-                                      token: auth.token,
-                                    );
-                                    _bumpAndReload();
-                                  },
-                                  icon: Icon(
-                                    LucideIcons.heart,
-                                    size: 20,
-                                    color: loved
-                                        ? const Color(0xFFE11D48)
-                                        : AppColors.muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              cat.title(isSinhala: isSi),
-                              style: const TextStyle(
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              cat.description(isSinhala: isSi),
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                color: AppColors.body,
-                                height: 1.38,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                onPressed: () async {
-                                  await LonelinessInterventionService.elderChooseActivity(
-                                    residentId: resId,
-                                    catalogActivityId: cat.id,
-                                    token: auth.token,
-                                  );
-                                  _bumpAndReload();
-                                },
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  minimumSize: const Size.fromHeight(48),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                                icon: const Icon(LucideIcons.plus, size: 18),
-                                label: Text(
-                                  isSi
-                                      ? 'අද දවසට එක් කරන්න (${cat.defaultDurationMinutes} min)'
-                                      : 'Choose for Today (${cat.defaultDurationMinutes} min)',
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        );
-      },
     );
   }
 
