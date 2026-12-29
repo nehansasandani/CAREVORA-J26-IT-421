@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/mock/mock_carevora_data.dart';
 import '../../../data/models/carevora_models.dart';
 import '../../assessment/application/cognitive_assessment_service.dart';
+import '../../assessment/application/loneliness_assessment_service.dart';
 import '../../auth/application/auth_controller.dart';
 
 /// Shared real-time clinical alert synchronizer used by both the top-bar bell
@@ -59,8 +60,10 @@ class ClinicalAlertsSync {
       } catch (_) {}
 
       if (residents.isNotEmpty) {
-        // Rebuild the real cognitive alerts list cleanly for this care home
-        MockCarevoraData.alerts.removeWhere((a) => a.id.startsWith('ALT-COG'));
+        // Rebuild the real cognitive & loneliness alerts cleanly for this care home
+        MockCarevoraData.alerts.removeWhere(
+          (a) => a.id.startsWith('ALT-COG') || a.id.startsWith('ALT-LON-'),
+        );
 
         for (final res in residents) {
           // Scope strictly to the signed-in staff member's elder home when known
@@ -69,6 +72,109 @@ class ClinicalAlertsSync {
               res.elderHomeId != caregiverHomeId) {
             continue;
           }
+
+          // --- 1. Loneliness High-Risk Alerts (Morning, Afternoon, Night & Formal UCLA-3) ---
+          try {
+            final lonSummary =
+                await LonelinessAssessmentService.fetchResidentSummary(
+                  residentId: res.id,
+                  token: token,
+                );
+            final resName = res.name.trim().isNotEmpty
+                ? res.name.trim()
+                : 'Resident #${res.id}';
+            final roomNo = res.roomNumber.trim();
+            final roomSuffix = roomNo.isNotEmpty ? ' in Room $roomNo' : '';
+
+            for (final slot in LonelinessTimeSlot.values) {
+              final checkIn = lonSummary.todayCheckIns[slot];
+              if (checkIn == null ||
+                  !checkIn.isCompleted ||
+                  (checkIn.totalScore ?? 0) < 5) {
+                continue;
+              }
+              final slotLabel = slot.label(isSinhala: false);
+              final pct = checkIn.normalizedScore?.toStringAsFixed(0) ??
+                  (((checkIn.totalScore ?? 0) / 6.0) * 100).toStringAsFixed(0);
+              String timeStr = 'Today';
+              if (checkIn.updatedAt != null &&
+                  checkIn.updatedAt!.trim().isNotEmpty) {
+                final parsed = DateTime.tryParse(checkIn.updatedAt!)?.toLocal();
+                if (parsed != null) {
+                  final hh = parsed.hour.toString().padLeft(2, '0');
+                  final mm = parsed.minute.toString().padLeft(2, '0');
+                  timeStr = 'Today, $hh:$mm';
+                }
+              }
+              MockCarevoraData.alerts.insert(
+                0,
+                AlertItem(
+                  id: 'ALT-LON-DAILY-${res.id}-${slot.apiValue}-${checkIn.checkInDate}',
+                  title: 'High Loneliness Risk ($slotLabel): $resName',
+                  description:
+                      '$slotLabel loneliness check-in recorded a High Risk score of ${checkIn.totalScore}/6 ($pct%) for $resName$roomSuffix. Prompt warm 1-on-1 caregiver companionship and follow-up recommended.',
+                  severity: 'High',
+                  timestamp: timeStr,
+                  residentName: resName,
+                  roomNo: roomNo.isNotEmpty ? roomNo : null,
+                  residentAge: (res.age != null && res.age! > 0)
+                      ? res.age
+                      : null,
+                  residentGender:
+                      (res.gender != null && res.gender!.trim().isNotEmpty)
+                      ? res.gender!.trim()
+                      : null,
+                  currentStatus: 'High Loneliness Risk ($slotLabel)',
+                ),
+              );
+            }
+
+            final ucla = lonSummary.latestFormalUcla3;
+            if (ucla != null &&
+                ucla.isCompleted &&
+                (ucla.rawScore ?? 0) >= 6) {
+              final pct = ucla.normalizedIndicator?.toStringAsFixed(0) ??
+                  ((((ucla.rawScore ?? 3) - 3) / 6.0) * 100).toStringAsFixed(0);
+              String uclaTime = ucla.assessedDate;
+              if (ucla.assessedAt != null &&
+                  ucla.assessedAt!.trim().isNotEmpty) {
+                final local = DateTime.tryParse(ucla.assessedAt!)?.toLocal();
+                if (local != null) {
+                  final now = DateTime.now();
+                  final isToday =
+                      local.year == now.year &&
+                      local.month == now.month &&
+                      local.day == now.day;
+                  final hh = local.hour.toString().padLeft(2, '0');
+                  final mm = local.minute.toString().padLeft(2, '0');
+                  uclaTime = isToday
+                      ? 'Today, $hh:$mm'
+                      : '${local.day}/${local.month}/${local.year}, $hh:$mm';
+                }
+              }
+              MockCarevoraData.alerts.insert(
+                0,
+                AlertItem(
+                  id: 'ALT-LON-UCLA3-${res.id}-${ucla.assessedDate}',
+                  title: 'High Formal UCLA-3 Loneliness: $resName',
+                  description:
+                      'Formal UCLA-3 assessment recorded ${ucla.rawScore}/9 ($pct% — Lonely) for $resName$roomSuffix. Prompt caregiver companionship and care-plan review recommended.',
+                  severity: 'High',
+                  timestamp: uclaTime,
+                  residentName: resName,
+                  roomNo: roomNo.isNotEmpty ? roomNo : null,
+                  residentAge: (res.age != null && res.age! > 0)
+                      ? res.age
+                      : null,
+                  residentGender:
+                      (res.gender != null && res.gender!.trim().isNotEmpty)
+                      ? res.gender!.trim()
+                      : null,
+                  currentStatus: 'High Loneliness Risk (UCLA-3)',
+                ),
+              );
+            }
+          } catch (_) {}
 
           List<CognitiveSubmissionResult> history = [];
           try {

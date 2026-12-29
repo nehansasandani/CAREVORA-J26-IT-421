@@ -10,6 +10,7 @@ import '../../../../data/models/carevora_models.dart';
 import '../../../../shared/widgets/carevora_avatar.dart';
 import '../../application/emotional_assessment_service.dart';
 import '../../application/social_audit_service.dart';
+import 'caregiver_emotional_recommendations_card.dart';
 import 'caregiver_social_audit_dialog.dart';
 import 'consent_clinical_governance_dialog.dart';
 import 'resident_loneliness_indicator_card.dart';
@@ -724,6 +725,23 @@ class _CaregiverWeeklyEmotionalWellnessViewState
                 activeMonday: activeMonday,
                 selectedDay: selectedDay,
               ).animate().fadeIn(delay: 320.ms, duration: 360.ms),
+
+              const SizedBox(height: 20),
+              Builder(
+                builder: (context) {
+                  final DateTime selectedDate = activeMonday.add(
+                    Duration(days: selectedDay),
+                  );
+                  final String dateLabel =
+                      '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+                  return CaregiverEmotionalRecommendationsCard(
+                    residentName: activeResident.name,
+                    selectedDateLabel: dateLabel,
+                    daySummaries: dayBuckets[selectedDay],
+                    isSinhala: widget.isSinhala,
+                  );
+                },
+              ).animate().fadeIn(delay: 360.ms, duration: 360.ms),
             ],
           ),
             ),

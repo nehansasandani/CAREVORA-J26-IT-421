@@ -68,6 +68,7 @@ class _ElderRecommendationsPageState
 
     await EmotionalAssessmentService.loadElderAssessmentSummaries();
     final logs = await ElderReasonRecommendationService.loadActivityLogs();
+    await ElderReasonRecommendationService.loadApprovedKeys();
     final auth = ref.read(authProvider).state;
 
     final Map<int, String> fallbackNames = {};
@@ -348,9 +349,13 @@ class _ElderRecommendationsPageState
     final auth = ref.watch(authProvider).state;
     final now = DateTime.now();
 
-    return ValueListenableBuilder<List<Map<String, dynamic>>>(
-      valueListenable: EmotionalAssessmentService.liveElderSummariesNotifier,
-      builder: (context, rawSummaries, _) {
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: ElderReasonRecommendationService.approvedKeysNotifier,
+      builder: (context, approvedKeys, _) {
+        return ValueListenableBuilder<List<Map<String, dynamic>>>(
+          valueListenable:
+              EmotionalAssessmentService.liveElderSummariesNotifier,
+          builder: (context, rawSummaries, _) {
         final elderSummaries =
             rawSummaries
                 .where((s) => _belongsToElder(s, auth))
@@ -378,7 +383,7 @@ class _ElderRecommendationsPageState
             : (elderSummaries.isNotEmpty ? elderSummaries.first : null);
         final bool isFromToday = todaySummaries.isNotEmpty;
 
-        final List<CaregiverReasonRecommendation> recs = activeSummary != null
+        final List<CaregiverReasonRecommendation> allRecs = activeSummary != null
             ? ElderReasonRecommendationService.generateFromSummary(
                 activeSummary,
               )
@@ -387,6 +392,11 @@ class _ElderRecommendationsPageState
         final String summaryKey =
             activeSummary?['summaryKey']?.toString() ??
             'elder_${auth.residentId ?? 'guest'}';
+        final List<CaregiverReasonRecommendation> recs = allRecs
+            .where((r) => approvedKeys.contains('$summaryKey::${r.id}'))
+            .toList();
+        final bool awaitingCaregiverApproval =
+            allRecs.isNotEmpty && recs.isEmpty;
         final DateTime anchorTime =
             _parseTs(activeSummary?['timestamp']?.toString()) ?? now;
 
@@ -448,7 +458,11 @@ class _ElderRecommendationsPageState
                       if (recs.isEmpty)
                         _RecEntrance(
                           delayMs: 120,
-                          child: _buildAllGoodTodayCard(isSinhala: isSinhala),
+                          child: awaitingCaregiverApproval
+                              ? _buildAwaitingCaregiverApprovalCard(
+                                  isSinhala: isSinhala,
+                                )
+                              : _buildAllGoodTodayCard(isSinhala: isSinhala),
                         )
                       else ...[
                         if (completedCount == recs.length) ...[
@@ -498,6 +512,74 @@ class _ElderRecommendationsPageState
           ),
         );
       },
+    );
+      },
+    );
+  }
+
+  Widget _buildAwaitingCaregiverApprovalCard({required bool isSinhala}) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: _WellnessPalette.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _WellnessPalette.cardBorder, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: _WellnessPalette.deepNavy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: _WellnessPalette.softLavender,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: _WellnessPalette.lavenderBorder),
+            ),
+            child: const Icon(
+              LucideIcons.clock,
+              color: _WellnessPalette.deepPurple,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isSinhala
+                      ? 'ඔබේ භාරකරු අද නිර්දේශ පරීක්ෂා කරමින් සිටී'
+                      : 'Your Caregiver Is Reviewing Today’s Activities',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: _WellnessPalette.deepNavy,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  isSinhala
+                      ? 'ඔබගේ තක්සේරු ප්‍රතිඵල අනුව සුදුසුම ක්‍රියාකාරකම් භාරකරු අනුමත කළ පසු ඒවා මෙහි දිස්වනු ඇත.'
+                      : 'Once your caregiver approves the activities chosen for your wellness today, they will appear right here for you.',
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    color: _WellnessPalette.bodyText,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

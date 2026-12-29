@@ -50,6 +50,7 @@ class _CaregiverRecommendationsPageState
 
   List<Resident> _residents = <Resident>[];
   Set<String> _completedRecKeys = <String>{};
+  Set<String> _approvedRecKeys = <String>{};
   Map<String, RecommendationActivityLog> _activityLogs =
       <String, RecommendationActivityLog>{};
 
@@ -71,6 +72,7 @@ class _CaregiverRecommendationsPageState
     await EmotionalAssessmentService.loadElderAssessmentSummaries();
     final logs = await ElderReasonRecommendationService.loadActivityLogs();
     final completed = await ElderReasonRecommendationService.loadCompletedKeys();
+    final approved = await ElderReasonRecommendationService.loadApprovedKeys();
 
     final token = ref.read(authProvider).state.token;
     List<Resident> fetchedResidents = List<Resident>.from(_residents);
@@ -120,6 +122,7 @@ class _CaregiverRecommendationsPageState
       _residents = fetchedResidents;
       _activityLogs = logs;
       _completedRecKeys = completed;
+      _approvedRecKeys = approved;
       if (widget.initialResidentId != null &&
           widget.initialResidentId!.trim().isNotEmpty) {
         _selectedElderKey = 'id:${widget.initialResidentId!.trim()}';
@@ -310,6 +313,16 @@ class _CaregiverRecommendationsPageState
     setState(() {
       _completedRecKeys = updated;
       _activityLogs = updatedLogs;
+    });
+  }
+
+  Future<void> _toggleApproved(String summaryKey, String recId) async {
+    final composite = '$summaryKey::$recId';
+    final updated =
+        await ElderReasonRecommendationService.toggleApprovedKey(composite);
+    if (!mounted) return;
+    setState(() {
+      _approvedRecKeys = updated;
     });
   }
 
@@ -1349,6 +1362,51 @@ class _CaregiverRecommendationsPageState
                                     color: rec.accentColor,
                                   ),
                                 ),
+                              ),
+                              const SizedBox(width: 8),
+                              Builder(
+                                builder: (context) {
+                                  final isApproved = _approvedRecKeys.contains(
+                                    '$summaryKey::${rec.id}',
+                                  );
+                                  return FilledButton.icon(
+                                    onPressed: () =>
+                                        _toggleApproved(summaryKey, rec.id),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: isApproved
+                                          ? const Color(0xFF15803D)
+                                          : AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 6,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    icon: Icon(
+                                      isApproved
+                                          ? LucideIcons.circleCheck
+                                          : LucideIcons.send,
+                                      size: 13.5,
+                                    ),
+                                    label: Text(
+                                      isApproved
+                                          ? (isSinhala
+                                                ? 'අනුමතයි ✓'
+                                                : 'Approved ✓')
+                                          : (isSinhala
+                                                ? 'වැඩිහිටියාට අනුමත කරන්න'
+                                                : 'Approve for Elder'),
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
