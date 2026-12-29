@@ -52,6 +52,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     EmotionalAssessmentService.liveElderSummariesNotifier.value = [];
     ElderReasonRecommendationService.activityLogsNotifier.value = {};
+    ElderReasonRecommendationService.approvedKeysNotifier.value =
+        const <String>{};
   });
 
   tearDown(() {
@@ -110,17 +112,23 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      EmotionalAssessmentService.liveElderSummariesNotifier.value = [
-        {
-          'summaryKey': 'elder_1_redesign_test',
-          'residentId': 1,
-          'residentName': 'Kumara Perera',
-          'wellnessScore': 42.0,
-          'lonelinessRisk': 58.0,
-          'timestamp': DateTime.now().toIso8601String(),
-          'negativeReasons': {'1': 'Miss Family\nFeeling Sad'},
-        },
-      ];
+      final summary = {
+        'summaryKey': 'elder_1_redesign_test',
+        'residentId': 1,
+        'residentName': 'Kumara Perera',
+        'wellnessScore': 42.0,
+        'lonelinessRisk': 58.0,
+        'timestamp': DateTime.now().toIso8601String(),
+        'negativeReasons': {'1': 'Miss Family\nFeeling Sad'},
+      };
+      EmotionalAssessmentService.liveElderSummariesNotifier.value = [summary];
+      for (final r in ElderReasonRecommendationService.generateFromSummary(
+        summary,
+      )) {
+        await ElderReasonRecommendationService.approveKey(
+          'elder_1_redesign_test::${r.id}',
+        );
+      }
 
       await tester.pumpWidget(_buildRecsApp(language: AppLanguage.english));
       await tester.pump(const Duration(milliseconds: 500));
@@ -161,19 +169,25 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      EmotionalAssessmentService.liveElderSummariesNotifier.value = [
-        {
-          'summaryKey': 'elder_1_sinhala_flow',
-          'residentId': 1,
-          'residentName': 'Kumara Perera',
-          'wellnessScore': 35.0,
-          'lonelinessRisk': 65.0,
-          'timestamp': DateTime.now().toIso8601String(),
-          'negativeReasons': {
-            '1': '👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)',
-          },
+      final summary = {
+        'summaryKey': 'elder_1_sinhala_flow',
+        'residentId': 1,
+        'residentName': 'Kumara Perera',
+        'wellnessScore': 35.0,
+        'lonelinessRisk': 65.0,
+        'timestamp': DateTime.now().toIso8601String(),
+        'negativeReasons': {
+          '1': '👨‍👩‍👧‍👦 දරුවන් සහ පවුල මතක් වෙනවා (Miss Family)',
         },
-      ];
+      };
+      EmotionalAssessmentService.liveElderSummariesNotifier.value = [summary];
+      for (final r in ElderReasonRecommendationService.generateFromSummary(
+        summary,
+      )) {
+        await ElderReasonRecommendationService.approveKey(
+          'elder_1_sinhala_flow::${r.id}',
+        );
+      }
 
       await tester.pumpWidget(_buildRecsApp(language: AppLanguage.sinhala));
       await tester.pump(const Duration(milliseconds: 500));
@@ -218,20 +232,27 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      EmotionalAssessmentService.liveElderSummariesNotifier.value = [
-        {
-          'summaryKey': 'elder_1_mobile375',
-          'residentId': 1,
-          'residentName': 'Kumara Perera',
-          'wellnessScore': 48.0,
-          'lonelinessRisk': 52.0,
-          'timestamp': DateTime.now().toIso8601String(),
-          'negativeReasons': {
-            '1': 'Hesitant to join',
-            '2': 'AI-generated Notification sent to Dr. Nimal Fernando for Room 101',
-          },
+      final summary = {
+        'summaryKey': 'elder_1_mobile375',
+        'residentId': 1,
+        'residentName': 'Kumara Perera',
+        'wellnessScore': 48.0,
+        'lonelinessRisk': 52.0,
+        'timestamp': DateTime.now().toIso8601String(),
+        'negativeReasons': {
+          '1': 'Hesitant to join',
+          '2':
+              'AI-generated Notification sent to Dr. Nimal Fernando for Room 101',
         },
-      ];
+      };
+      EmotionalAssessmentService.liveElderSummariesNotifier.value = [summary];
+      for (final r in ElderReasonRecommendationService.generateFromSummary(
+        summary,
+      )) {
+        await ElderReasonRecommendationService.approveKey(
+          'elder_1_mobile375::${r.id}',
+        );
+      }
 
       await tester.pumpWidget(_buildRecsApp(language: AppLanguage.english));
       await tester.pump(const Duration(milliseconds: 500));

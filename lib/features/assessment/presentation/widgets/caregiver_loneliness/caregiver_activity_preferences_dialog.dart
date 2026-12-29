@@ -6,6 +6,110 @@ import '../../../application/loneliness_intervention_service.dart';
 import '../../../domain/loneliness_intervention_models.dart';
 import 'caregiver_loneliness_theme.dart';
 
+InputDecoration _cleanInputDecoration({required String label, String? hint}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    labelStyle: const TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: CaregiverLonelinessTheme.textSecondary,
+    ),
+    hintStyle: const TextStyle(
+      fontSize: 12.5,
+      color: CaregiverLonelinessTheme.textSecondary,
+    ),
+    filled: true,
+    fillColor: CaregiverLonelinessTheme.surfaceSubtle,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: CaregiverLonelinessTheme.border),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(
+        color: CaregiverLonelinessTheme.primaryTeal,
+        width: 1.5,
+      ),
+    ),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)),
+  );
+}
+
+Widget _dialogHeader({
+  required IconData icon,
+  required String title,
+  String? subtitle,
+  required VoidCallback onClose,
+}) {
+  return Container(
+    padding: const EdgeInsets.fromLTRB(20, 16, 12, 15),
+    decoration: const BoxDecoration(
+      color: CaregiverLonelinessTheme.surfaceSubtle,
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      border: Border(
+        bottom: BorderSide(color: CaregiverLonelinessTheme.border),
+      ),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: CaregiverLonelinessTheme.primaryTealTint,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: CaregiverLonelinessTheme.primaryTealBorder,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: CaregiverLonelinessTheme.primaryTeal,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: CaregiverLonelinessTheme.textPrimary,
+                ),
+              ),
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: CaregiverLonelinessTheme.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: onClose,
+          icon: const Icon(
+            LucideIcons.x,
+            size: 18,
+            color: CaregiverLonelinessTheme.textSecondary,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Modal dialog allowing caregivers to review and record explicit resident
 /// activity preferences without inventing or assuming preferences.
 Future<void> showCaregiverActivityPreferencesDialog({
@@ -39,59 +143,15 @@ Future<void> showCaregiverActivityPreferencesDialog({
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 14, 16),
-                    decoration: const BoxDecoration(
-                      color: CaregiverLonelinessTheme.primaryTealTint,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(20),
-                      ),
-                      border: Border(
-                        bottom: BorderSide(
-                          color: CaregiverLonelinessTheme.border,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          LucideIcons.heart,
-                          size: 20,
-                          color: CaregiverLonelinessTheme.primaryTeal,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isSinhala
-                                    ? 'වැඩිහිටියාගේ ක්‍රියාකාරකම් රුචිකත්වයන් — $residentName'
-                                    : 'Resident Activity Preferences — $residentName',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: CaregiverLonelinessTheme.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                isSinhala
-                                    ? 'වැඩිහිටියා ප්‍රකාශ කළ හෝ නිරීක්ෂණය කළ සැබෑ කැමැත්ත පමණක් සටහන් කරන්න'
-                                    : 'Record only explicitly observed or resident-stated preferences',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: CaregiverLonelinessTheme.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          icon: const Icon(LucideIcons.x, size: 18),
-                        ),
-                      ],
-                    ),
+                  _dialogHeader(
+                    icon: LucideIcons.heart,
+                    title: isSinhala
+                        ? 'වැඩිහිටියාගේ ක්‍රියාකාරකම් රුචිකත්වයන් — $residentName'
+                        : 'Resident Activity Preferences — $residentName',
+                    subtitle: isSinhala
+                        ? 'වැඩිහිටියා ප්‍රකාශ කළ හෝ නිරීක්ෂණය කළ සැබෑ කැමැත්ත පමණක් සටහන් කරන්න'
+                        : 'Record only explicitly observed or resident-stated preferences',
+                    onClose: () => Navigator.of(dialogContext).pop(),
                   ),
                   Flexible(
                     child: ListView.separated(
@@ -102,10 +162,12 @@ Future<void> showCaregiverActivityPreferencesDialog({
                         final item = catalogue[idx];
                         final current = selectedLevels[item.id];
                         return Container(
-                          padding: const EdgeInsets.all(13),
+                          padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: CaregiverLonelinessTheme.surfaceSubtle,
-                            borderRadius: BorderRadius.circular(14),
+                            color: current != null
+                                ? CaregiverLonelinessTheme.surfaceSubtle
+                                : CaregiverLonelinessTheme.surface,
+                            borderRadius: BorderRadius.circular(13),
                             border: Border.all(
                               color: current != null
                                   ? CaregiverLonelinessTheme.primaryTealBorder
@@ -118,32 +180,32 @@ Future<void> showCaregiverActivityPreferencesDialog({
                               Text(
                                 item.title(isSinhala: isSinhala),
                                 style: const TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: 13.6,
                                   fontWeight: FontWeight.w700,
                                   color: CaregiverLonelinessTheme.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 item.domain.caregiverLabel(
                                   isSinhala: isSinhala,
                                 ),
                                 style: const TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 11.4,
                                   fontWeight: FontWeight.w600,
                                   color: CaregiverLonelinessTheme.primaryTeal,
                                 ),
                               ),
-                              const SizedBox(height: 9),
+                              const SizedBox(height: 10),
                               Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
+                                spacing: 7,
+                                runSpacing: 7,
                                 children: ActivityPreferenceLevel.values.map((
                                   lvl,
                                 ) {
                                   final selected = current == lvl;
                                   return InkWell(
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: BorderRadius.circular(9),
                                     onTap: saving
                                         ? null
                                         : () async {
@@ -164,19 +226,20 @@ Future<void> showCaregiverActivityPreferencesDialog({
                                             }
                                             onSaved();
                                           },
-                                    child: Container(
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 150,
+                                      ),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 11,
-                                        vertical: 6,
+                                        vertical: 6.5,
                                       ),
                                       decoration: BoxDecoration(
                                         color: selected
                                             ? CaregiverLonelinessTheme
                                                   .primaryTeal
-                                            : Colors.white,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
+                                            : CaregiverLonelinessTheme.surface,
+                                        borderRadius: BorderRadius.circular(9),
                                         border: Border.all(
                                           color: selected
                                               ? CaregiverLonelinessTheme
@@ -211,6 +274,10 @@ Future<void> showCaregiverActivityPreferencesDialog({
                       vertical: 12,
                     ),
                     decoration: const BoxDecoration(
+                      color: CaregiverLonelinessTheme.surfaceSubtle,
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(20),
+                      ),
                       border: Border(
                         top: BorderSide(color: CaregiverLonelinessTheme.border),
                       ),
@@ -222,8 +289,16 @@ Future<void> showCaregiverActivityPreferencesDialog({
                         style: FilledButton.styleFrom(
                           backgroundColor: CaregiverLonelinessTheme.primaryTeal,
                           foregroundColor: Colors.white,
+                          elevation: 0,
+                          minimumSize: const Size(110, 40),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
-                        child: Text(isSinhala ? 'වසන්න' : 'Done'),
+                        child: Text(
+                          isSinhala ? 'වසන්න' : 'Done',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ),
@@ -319,193 +394,196 @@ class _CaregiverManualScheduleDialogState
       backgroundColor: CaregiverLonelinessTheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    LucideIcons.calendarPlus,
-                    size: 20,
-                    color: CaregiverLonelinessTheme.primaryTeal,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      isSinhala
-                          ? 'ක්‍රියාකාරකමක් පවරන්න / කාලසටහන් කරන්න'
-                          : 'Assign & Schedule Activity',
-                      style: const TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w800,
-                        color: CaregiverLonelinessTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(LucideIcons.x, size: 18),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<int>(
-                initialValue: _selectedCatId,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: isSinhala ? 'ක්‍රියාකාරකම' : 'Activity',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                items: widget.catalogue
-                    .map(
-                      (c) => DropdownMenuItem<int>(
-                        value: c.id,
-                        child: Text(
-                          c.title(isSinhala: isSinhala),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (val) {
-                  if (val == null) return;
-                  final cat = widget.catalogue.firstWhere((c) => c.id == val);
-                  setState(() {
-                    _selectedCatId = val;
-                    _durationMinutes = cat.defaultDurationMinutes;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ChoiceChip(
-                    label: Text(
-                      isSinhala
-                          ? 'තෝරාගත් දිනය (${widget.selectedDateKey})'
-                          : 'Selected Date (${widget.selectedDateKey})',
-                    ),
-                    selected: !_forTomorrow,
-                    onSelected: (_) => setState(() => _forTomorrow = false),
-                  ),
-                  ChoiceChip(
-                    label: Text(
-                      isSinhala ? 'ඊළඟ දින සැලැස්ම' : 'Next-Day Care Plan',
-                    ),
-                    selected: _forTomorrow,
-                    onSelected: (_) => setState(() => _forTomorrow = true),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: LonelinessTimeSlot.values.map((slot) {
-                  final sel = _selectedSlot == slot;
-                  return ChoiceChip(
-                    label: Text(slot.label(isSinhala: isSinhala)),
-                    selected: sel,
-                    onSelected: (_) => setState(() => _selectedSlot = slot),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _timeLabelCtrl,
-                      decoration: InputDecoration(
-                        labelText: isSinhala
-                            ? 'සැලසුම් කළ වේලාව'
-                            : 'Planned Time',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      initialValue:
-                          const [
-                            10,
-                            15,
-                            20,
-                            25,
-                            30,
-                            45,
-                            60,
-                          ].contains(_durationMinutes)
-                          ? _durationMinutes
-                          : 20,
+        constraints: const BoxConstraints(maxWidth: 580),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _dialogHeader(
+              icon: LucideIcons.calendarPlus,
+              title: isSinhala
+                  ? 'ක්‍රියාකාරකමක් පවරන්න / කාලසටහන් කරන්න'
+                  : 'Assign & Schedule Activity',
+              subtitle: isSinhala
+                  ? 'තෝරාගත් දිනයට හෝ හෙට දින සැලැස්මට එක් කරන්න'
+                  : 'Schedule for the selected date or queue for tomorrow',
+              onClose: () => Navigator.of(context).pop(),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<int>(
+                      initialValue: _selectedCatId,
                       isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: isSinhala
-                            ? 'කාලය (මිනිත්තු)'
-                            : 'Duration (min)',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                      decoration: _cleanInputDecoration(
+                        label: isSinhala ? 'ක්‍රියාකාරකම' : 'Activity',
                       ),
-                      items: const [10, 15, 20, 25, 30, 45, 60]
+                      items: widget.catalogue
                           .map(
-                            (m) => DropdownMenuItem<int>(
-                              value: m,
+                            (c) => DropdownMenuItem<int>(
+                              value: c.id,
                               child: Text(
-                                '$m min',
+                                c.title(isSinhala: isSinhala),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           )
                           .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          setState(() => _durationMinutes = v);
-                        }
+                      onChanged: (val) {
+                        if (val == null) return;
+                        final cat = widget.catalogue.firstWhere(
+                          (c) => c.id == val,
+                        );
+                        setState(() {
+                          _selectedCatId = val;
+                          _durationMinutes = cat.defaultDurationMinutes;
+                        });
                       },
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _elderNoteCtrl,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: isSinhala
-                      ? 'වැඩිහිටියාට පෙන්වන සුහද පණිවිඩය (වෛද්‍ය වචන රහිතව)'
-                      : 'Friendly Note for Resident (non-clinical)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                    const SizedBox(height: 14),
+                    Text(
+                      isSinhala ? 'දිනය සහ වේලාව' : 'Schedule Date & Time Slot',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: CaregiverLonelinessTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: Text(
+                            isSinhala
+                                ? 'තෝරාගත් දිනය (${widget.selectedDateKey})'
+                                : 'Selected Date (${widget.selectedDateKey})',
+                          ),
+                          selected: !_forTomorrow,
+                          onSelected: (_) =>
+                              setState(() => _forTomorrow = false),
+                        ),
+                        ChoiceChip(
+                          label: Text(
+                            isSinhala
+                                ? 'ඊළඟ දින සැලැස්ම'
+                                : 'Next-Day Care Plan',
+                          ),
+                          selected: _forTomorrow,
+                          onSelected: (_) =>
+                              setState(() => _forTomorrow = true),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: LonelinessTimeSlot.values.map((slot) {
+                        final sel = _selectedSlot == slot;
+                        return ChoiceChip(
+                          label: Text(slot.label(isSinhala: isSinhala)),
+                          selected: sel,
+                          onSelected: (_) =>
+                              setState(() => _selectedSlot = slot),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _timeLabelCtrl,
+                            decoration: _cleanInputDecoration(
+                              label: isSinhala
+                                  ? 'සැලසුම් කළ වේලාව'
+                                  : 'Planned Time',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            initialValue:
+                                const [
+                                  10,
+                                  15,
+                                  20,
+                                  25,
+                                  30,
+                                  45,
+                                  60,
+                                ].contains(_durationMinutes)
+                                ? _durationMinutes
+                                : 20,
+                            isExpanded: true,
+                            decoration: _cleanInputDecoration(
+                              label: isSinhala
+                                  ? 'කාලය (මිනිත්තු)'
+                                  : 'Duration (min)',
+                            ),
+                            items: const [10, 15, 20, 25, 30, 45, 60]
+                                .map(
+                                  (m) => DropdownMenuItem<int>(
+                                    value: m,
+                                    child: Text(
+                                      '$m min',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setState(() => _durationMinutes = v);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _elderNoteCtrl,
+                      maxLines: 2,
+                      decoration: _cleanInputDecoration(
+                        label: isSinhala
+                            ? 'වැඩිහිටියාට පෙන්වන සුහද පණිවිඩය (වෛද්‍ය වචන රහිතව)'
+                            : 'Friendly Note for Resident (non-clinical)',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _staffNoteCtrl,
+                      maxLines: 2,
+                      decoration: _cleanInputDecoration(
+                        label: isSinhala
+                            ? 'කාර්ය මණ්ඩල සටහන (Caregiver පමණි)'
+                            : 'Caregiver Facilitation Note (Staff Only)',
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _staffNoteCtrl,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: isSinhala
-                      ? 'කාර්ය මණ්ඩල සටහන (Caregiver පමණි)'
-                      : 'Caregiver Facilitation Note (Staff Only)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+              decoration: const BoxDecoration(
+                color: CaregiverLonelinessTheme.surfaceSubtle,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(20),
+                ),
+                border: Border(
+                  top: BorderSide(color: CaregiverLonelinessTheme.border),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
@@ -548,18 +626,24 @@ class _CaregiverManualScheduleDialogState
                     style: FilledButton.styleFrom(
                       backgroundColor: CaregiverLonelinessTheme.primaryTeal,
                       foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size(0, 42),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     icon: const Icon(LucideIcons.check, size: 16),
                     label: Text(
                       isSinhala
                           ? 'අනුමත කර කාලසටහන් කරන්න'
                           : 'Approve & Schedule',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -656,97 +740,191 @@ class _CaregiverRecordOutcomeDialogState
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    LucideIcons.clipboardCheck,
-                    size: 20,
-                    color: CaregiverLonelinessTheme.primaryTeal,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      isSinhala
-                          ? 'ක්‍රියාකාරකමේ ප්‍රතිඵලය සටහන් කරන්න'
-                          : 'Record Activity Outcome & Feedback',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: CaregiverLonelinessTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(LucideIcons.x, size: 18),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.activity.title(isSinhala: isSinhala),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: CaregiverLonelinessTheme.primaryTealDark,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                children: [
-                  ChoiceChip(
-                    label: Text(isSinhala ? 'සම්පූර්ණ කළා' : 'Completed'),
-                    selected: !_markSkipped,
-                    onSelected: (_) => setState(() => _markSkipped = false),
-                  ),
-                  ChoiceChip(
-                    label: Text(isSinhala ? 'මඟ හැරුණා (Skipped)' : 'Skipped'),
-                    selected: _markSkipped,
-                    onSelected: (_) => setState(() => _markSkipped = true),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (!_markSkipped) ...[
-                Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _dialogHeader(
+              icon: LucideIcons.clipboardCheck,
+              title: isSinhala
+                  ? 'ක්‍රියාකාරකමේ ප්‍රතිඵලය සටහන් කරන්න'
+                  : 'Record Activity Outcome & Feedback',
+              subtitle: widget.activity.title(isSinhala: isSinhala),
+              onClose: () => Navigator.of(context).pop(),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        initialValue:
-                            const [
-                              5,
-                              10,
-                              15,
-                              20,
-                              25,
-                              30,
-                              45,
-                              60,
-                            ].contains(_actualDuration)
-                            ? _actualDuration
-                            : 20,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: isSinhala
-                              ? 'සැබෑ කාලය (මිනිත්තු)'
-                              : 'Actual Duration (min)',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        ChoiceChip(
+                          label: Text(isSinhala ? 'සම්පූර්ණ කළා' : 'Completed'),
+                          selected: !_markSkipped,
+                          onSelected: (_) =>
+                              setState(() => _markSkipped = false),
                         ),
-                        items: const [5, 10, 15, 20, 25, 30, 45, 60]
+                        ChoiceChip(
+                          label: Text(
+                            isSinhala ? 'මඟ හැරුණා (Skipped)' : 'Skipped',
+                          ),
+                          selected: _markSkipped,
+                          onSelected: (_) =>
+                              setState(() => _markSkipped = true),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (!_markSkipped) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<int>(
+                              initialValue:
+                                  const [
+                                    5,
+                                    10,
+                                    15,
+                                    20,
+                                    25,
+                                    30,
+                                    45,
+                                    60,
+                                  ].contains(_actualDuration)
+                                  ? _actualDuration
+                                  : 20,
+                              isExpanded: true,
+                              decoration: _cleanInputDecoration(
+                                label: isSinhala
+                                    ? 'සැබෑ කාලය (මිනිත්තු)'
+                                    : 'Actual Duration (min)',
+                              ),
+                              items: const [5, 10, 15, 20, 25, 30, 45, 60]
+                                  .map(
+                                    (m) => DropdownMenuItem<int>(
+                                      value: m,
+                                      child: Text(
+                                        '$m min',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _actualDuration = v);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue:
+                                  const [
+                                    'FULL',
+                                    'MODERATE',
+                                    'BRIEF',
+                                    'ASSISTED',
+                                  ].contains(_participationLevel)
+                                  ? _participationLevel
+                                  : 'FULL',
+                              isExpanded: true,
+                              decoration: _cleanInputDecoration(
+                                label: isSinhala
+                                    ? 'සහභාගීත්ව මට්ටම'
+                                    : 'Participation Level',
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'FULL',
+                                  child: Text(
+                                    'Full Engagement',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'MODERATE',
+                                  child: Text(
+                                    'Moderate',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'BRIEF',
+                                  child: Text(
+                                    'Brief',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'ASSISTED',
+                                  child: Text(
+                                    'Assisted by Staff',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() => _participationLevel = v);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<ElderActivityFeedbackOption?>(
+                        initialValue: _feedbackOption,
+                        isExpanded: true,
+                        decoration: _cleanInputDecoration(
+                          label: isSinhala
+                              ? 'වැඩිහිටියාගේ ප්‍රතිචාරය (වෙනම සටහන් කෙරේ)'
+                              : 'Resident Feedback (Stored Separately from Scores)',
+                        ),
+                        items: [
+                          DropdownMenuItem<ElderActivityFeedbackOption?>(
+                            value: null,
+                            child: Text(
+                              isSinhala
+                                  ? 'තවම සටහන් කර නැත'
+                                  : 'Not recorded yet',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          ...ElderActivityFeedbackOption.values.map(
+                            (opt) =>
+                                DropdownMenuItem<ElderActivityFeedbackOption?>(
+                                  value: opt,
+                                  child: Text(
+                                    opt.label(isSinhala: isSinhala),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => _feedbackOption = v),
+                      ),
+                    ] else ...[
+                      DropdownButtonFormField<ActivitySkipReason>(
+                        initialValue: _skipReason,
+                        isExpanded: true,
+                        decoration: _cleanInputDecoration(
+                          label: isSinhala
+                              ? 'මඟ හැරීමට හේතුව'
+                              : 'Skipped Reason',
+                        ),
+                        items: ActivitySkipReason.values
                             .map(
-                              (m) => DropdownMenuItem<int>(
-                                value: m,
+                              (r) => DropdownMenuItem<ActivitySkipReason>(
+                                value: r,
                                 child: Text(
-                                  '$m min',
+                                  r.label(isSinhala: isSinhala),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -754,158 +932,46 @@ class _CaregiverRecordOutcomeDialogState
                             .toList(),
                         onChanged: (v) {
                           if (v != null) {
-                            setState(() => _actualDuration = v);
+                            setState(() => _skipReason = v);
                           }
                         },
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue:
-                            const [
-                              'FULL',
-                              'MODERATE',
-                              'BRIEF',
-                              'ASSISTED',
-                            ].contains(_participationLevel)
-                            ? _participationLevel
-                            : 'FULL',
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: isSinhala
-                              ? 'සහභාගීත්ව මට්ටම'
-                              : 'Participation Level',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _skipDetailCtrl,
+                        decoration: _cleanInputDecoration(
+                          label: isSinhala
+                              ? 'අමතර විස්තරය'
+                              : 'Skipped Details (Optional)',
                         ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'FULL',
-                            child: Text(
-                              'Full Engagement',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'MODERATE',
-                            child: Text(
-                              'Moderate',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'BRIEF',
-                            child: Text(
-                              'Brief',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'ASSISTED',
-                            child: Text(
-                              'Assisted by Staff',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) {
-                            setState(() => _participationLevel = v);
-                          }
-                        },
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _obsCtrl,
+                      maxLines: 2,
+                      decoration: _cleanInputDecoration(
+                        label: isSinhala
+                            ? 'භාරකරුගේ නිරීක්ෂණ (Caregiver පමණි)'
+                            : 'Caregiver Observations (Staff Only)',
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<ElderActivityFeedbackOption?>(
-                  initialValue: _feedbackOption,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: isSinhala
-                        ? 'වැඩිහිටියාගේ ප්‍රතිචාරය (වෙනම සටහන් කෙරේ)'
-                        : 'Resident Feedback (Stored Separately from Scores)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  items: [
-                    DropdownMenuItem<ElderActivityFeedbackOption?>(
-                      value: null,
-                      child: Text(
-                        isSinhala ? 'තවම සටහන් කර නැත' : 'Not recorded yet',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ...ElderActivityFeedbackOption.values.map(
-                      (opt) => DropdownMenuItem<ElderActivityFeedbackOption?>(
-                        value: opt,
-                        child: Text(
-                          opt.label(isSinhala: isSinhala),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => _feedbackOption = v),
-                ),
-              ] else ...[
-                DropdownButtonFormField<ActivitySkipReason>(
-                  initialValue: _skipReason,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: isSinhala ? 'මඟ හැරීමට හේතුව' : 'Skipped Reason',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  items: ActivitySkipReason.values
-                      .map(
-                        (r) => DropdownMenuItem<ActivitySkipReason>(
-                          value: r,
-                          child: Text(
-                            r.label(isSinhala: isSinhala),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _skipReason = v);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _skipDetailCtrl,
-                  decoration: InputDecoration(
-                    labelText: isSinhala
-                        ? 'අමතර විස්තරය'
-                        : 'Skipped Details (Optional)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: _obsCtrl,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: isSinhala
-                      ? 'භාරකරුගේ නිරීක්ෂණ (Caregiver පමණි)'
-                      : 'Caregiver Observations (Staff Only)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+              decoration: const BoxDecoration(
+                color: CaregiverLonelinessTheme.surfaceSubtle,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(20),
+                ),
+                border: Border(
+                  top: BorderSide(color: CaregiverLonelinessTheme.border),
+                ),
+              ),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
@@ -945,14 +1011,22 @@ class _CaregiverRecordOutcomeDialogState
                     style: FilledButton.styleFrom(
                       backgroundColor: CaregiverLonelinessTheme.primaryTeal,
                       foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size(0, 42),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     icon: const Icon(LucideIcons.save, size: 16),
-                    label: Text(isSinhala ? 'සුරකින්න' : 'Save Outcome'),
+                    label: Text(
+                      isSinhala ? 'සුරකින්න' : 'Save Outcome',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

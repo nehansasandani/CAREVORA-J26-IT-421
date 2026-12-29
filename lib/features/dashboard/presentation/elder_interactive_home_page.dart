@@ -589,6 +589,21 @@ class _ElderInteractiveHomePageState
 
                 // 5B. Additive Personalized Joy & Connection Activities Portal
                 if (AppConfig.enableLonelinessInterventions) ...[
+                  const SizedBox(height: 4),
+                  _buildSectionHeader(
+                    icon: LucideIcons.heartHandshake,
+                    iconColor: AppColors.primary,
+                    iconBg: AppColors.lavenderBg,
+                    title: isSinhala
+                        ? 'භාරකරුගේ නිර්දේශ'
+                        : 'Caregiver Recommendations',
+                    badgeText: isSinhala
+                        ? 'ඔබ වෙනුවෙන්ම'
+                        : 'Recommended for You',
+                    badgeColor: AppColors.primaryDeep,
+                    badgeBg: AppColors.lavenderBg,
+                  ),
+                  const SizedBox(height: 14),
                   _buildPersonalizedConnectionBanner(context, isSinhala),
                   const SizedBox(height: 18),
                 ],
@@ -608,59 +623,132 @@ class _ElderInteractiveHomePageState
     BuildContext context,
     bool isSinhala,
   ) {
+    final int hour = DateTime.now().hour;
+    final bool isMorning = hour < 12;
+    final bool isAfternoon = hour >= 12 && hour < 18;
+
+    final IconData slotIcon = isMorning
+        ? LucideIcons.sunrise
+        : (isAfternoon ? LucideIcons.sun : LucideIcons.moon);
+
+    final String slotBadge = isMorning
+        ? (isSinhala ? 'උදෑසන සැසිය' : 'Morning Session')
+        : (isAfternoon
+              ? (isSinhala ? 'දහවල් සැසිය' : 'Afternoon Session')
+              : (isSinhala ? 'රාත්‍රී සැසිය' : 'Night Session'));
+
+    final String titleText = isMorning
+        ? (isSinhala
+              ? 'කරුණාකර උදෑසන තනිකම අවම කිරීමේ නිර්දේශිත ක්‍රියාකාරකම් සිදු කරන්න'
+              : 'Please Do Morning Loneliness Recommendation Activities')
+        : (isAfternoon
+              ? (isSinhala
+                    ? 'කරුණාකර දහවල් තනිකම අවම කිරීමේ නිර්දේශිත ක්‍රියාකාරකම් සිදු කරන්න'
+                    : 'Please Do Afternoon Loneliness Recommendation Activities')
+              : (isSinhala
+                    ? 'කරුණාකර රාත්‍රී තනිකම අවම කිරීමේ නිර්දේශිත ක්‍රියාකාරකම් සිදු කරන්න'
+                    : 'Please Do Night Loneliness Recommendation Activities'));
+
+    final String subtitleText = isSinhala
+        ? 'ඔබ වෙනුවෙන් නිර්දේශ කර ඇති සුහද ක්‍රියාකාරකම් බලන්න, කැමති දෙයක් තෝරාගෙන ඔබගේ අදහස් බෙදාගන්න.'
+        : 'Explore warm activities recommended for this time of day, enjoy what you like, and share how it felt.';
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFF4F0FF), Color(0xFFFFFFFF)],
+          colors: [Color(0xFFF3EEFF), Color(0xFFFAF8FF), Color(0xFFFFFFFF)],
+          stops: [0.0, 0.55, 1.0],
         ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.lilac, width: 1.3),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.lilac, width: 1.4),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final bool wide = constraints.maxWidth >= 680;
           final info = Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 54,
+                height: 54,
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.lilac),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF7B4FE0), AppColors.primary],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: const Icon(
-                  LucideIcons.heartHandshake,
-                  color: AppColors.primary,
-                  size: 24,
-                ),
+                child: Icon(slotIcon, color: Colors.white, size: 25),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      isSinhala
-                          ? 'ඔබගේ සුහද ක්‍රියාකාරකම් සහ විනෝදාංශ'
-                          : 'Your Joy & Connection Activities',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.lilac),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(slotIcon, size: 13, color: AppColors.primary),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              slotBadge,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryDeep,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 8),
                     Text(
-                      isSinhala
-                          ? 'ඔබ වෙනුවෙන් තෝරාගත් ක්‍රියාකාරකම් බලන්න, කැමති දෙයක් තෝරාගන්න සහ ඔබගේ අදහස් බෙදාගන්න.'
-                          : 'Explore warm activities chosen for your day, pick what you enjoy, and share how it felt.',
+                      titleText,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitleText,
+                      style: const TextStyle(
+                        fontSize: 13.8,
                         color: AppColors.body,
+                        height: 1.4,
                       ),
                     ),
                   ],
@@ -675,9 +763,11 @@ class _ElderInteractiveHomePageState
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              minimumSize: const Size(190, 48),
+              elevation: 0,
+              minimumSize: const Size(196, 50),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(15),
               ),
             ),
             icon: const Icon(LucideIcons.arrowRight, size: 18),

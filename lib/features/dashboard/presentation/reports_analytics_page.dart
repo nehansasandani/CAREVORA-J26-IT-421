@@ -18,6 +18,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/carevora_avatar.dart';
 import '../../assessment/application/cognitive_assessment_service.dart';
 import '../../assessment/application/emotional_assessment_service.dart';
+import '../../assessment/application/loneliness_assessment_service.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../metabolic/application/metabolic_risk_service.dart';
 
@@ -282,7 +283,7 @@ class _CognitiveScoresSnapshot {
   });
 }
 
-enum _AnalyticsLens { all, cognitive, emotional, metabolic }
+enum _AnalyticsLens { all, cognitive, emotional, metabolic, loneliness }
 
 class ReportsAnalyticsPage extends ConsumerStatefulWidget {
   const ReportsAnalyticsPage({super.key});
@@ -298,6 +299,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   String? _errorMessage;
   String? _lastFetchedToken;
   List<_ResidentAnalyticsRow> _residents = [];
+  final Map<int, double?> _lonelinessScoreByResident = {};
+  final Map<int, String> _lonelinessTierByResident = {};
   _AnalyticsLens _lens = _AnalyticsLens.all;
   String _matrixFilter = 'ALL'; // ALL | HIGH | MODERATE | LOW | NEEDS_META
   String _searchQuery = '';
@@ -678,6 +681,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             _isLoadingMetabolic = false;
             _lastUpdatedAt = DateTime.now();
           });
+          _loadLonelinessMetricsForResidents(enriched, token);
         }
       }
     } catch (e) {
@@ -756,6 +760,9 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
           tier = mt == null
               ? 'UNSCREENED'
               : (mt == 'high' ? 'HIGH' : (mt == 'watch' ? 'MODERATE' : 'LOW'));
+          break;
+        case _AnalyticsLens.loneliness:
+          tier = _lonelinessTierByResident[r.id] ?? 'UNSCREENED';
           break;
       }
       if (tier == 'HIGH') {
@@ -1294,6 +1301,11 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         label: isSi ? 'ශරීර සෞඛ්‍යය' : 'Metabolic',
         icon: LucideIcons.activity,
       ),
+      (
+        lens: _AnalyticsLens.loneliness,
+        label: isSi ? 'තනිකම' : 'Loneliness',
+        icon: LucideIcons.heartHandshake,
+      ),
     ];
 
     return Container(
@@ -1363,6 +1375,65 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         },
       ),
     );
+  }
+
+  Future<void> _loadLonelinessMetricsForResidents(
+    List<_ResidentAnalyticsRow> rows,
+    String? token,
+  ) async {
+    final Map<int, double?> scores = {};
+    final Map<int, String> tiers = {};
+    for (final r in rows) {
+      try {
+        final s = await LonelinessAssessmentService.fetchResidentSummary(
+          residentId: r.id,
+          token: token,
+        );
+        final done = s.todayCheckIns.values
+            .where((c) => c.isCompleted && c.totalScore != null)
+            .toList();
+        double? lonelinessPct;
+        if (done.isNotEmpty) {
+          final sum = done.fold<int>(0, (acc, c) => acc + (c.totalScore ?? 0));
+          lonelinessPct = (sum / (done.length * 6.0)) * 100.0;
+        } else if (s.latestFormalUcla3 != null &&
+            s.latestFormalUcla3!.isCompleted &&
+            s.latestFormalUcla3!.rawScore != null) {
+          lonelinessPct = ((s.latestFormalUcla3!.rawScore! - 3) / 6.0) * 100.0;
+        }
+
+        if (lonelinessPct != null) {
+          // Convert to 0..100 wellness scale (higher = healthier) to match Emotional chart & colors
+          scores[r.id] = (100.0 - lonelinessPct).clamp(0.0, 100.0);
+          final bool uclaLonely =
+              s.latestFormalUcla3 != null &&
+              s.latestFormalUcla3!.isCompleted &&
+              (s.latestFormalUcla3!.rawScore ?? 0) >= 6;
+          if (lonelinessPct > 65.0 || uclaLonely) {
+            tiers[r.id] = 'HIGH';
+          } else if (lonelinessPct > 35.0) {
+            tiers[r.id] = 'MODERATE';
+          } else {
+            tiers[r.id] = 'LOW';
+          }
+        } else {
+          scores[r.id] = null;
+          tiers[r.id] = 'UNSCREENED';
+        }
+      } catch (_) {
+        scores[r.id] = null;
+        tiers[r.id] = 'UNSCREENED';
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _lonelinessScoreByResident
+        ..clear()
+        ..addAll(scores);
+      _lonelinessTierByResident
+        ..clear()
+        ..addAll(tiers);
+    });
   }
 
   // ============================================================================
@@ -5595,6 +5666,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         isSi
             ? 'නේවාසිකයින්ගේ ශරීර සෞඛ්‍ය ලකුණු (%)'
             : 'Metabolic Health Scores by Resident (%)',
+      _AnalyticsLens.loneliness =>
+        isSi ? 'නේවාසිකයින්ගේ තනිකම වාර්තාව' : 'Resident Loneliness Report',
     };
 
     final String chartSub = switch (_lens) {
@@ -5612,6 +5685,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             : 'Latest mood & social wellness scores',
       _AnalyticsLens.metabolic =>
         isSi ? 'දියවැඩියාව, හෘද රෝග සහ අක්මාවේ සාමාන්‍ය සෞඛ්‍ය ලකුණු' : 'Based on Diabetes, Heart & Fatty Liver checkups (higher is healthier)',
+      _AnalyticsLens.loneliness =>
+        isSi
+            ? 'දෛනික තනිකම පරීක්ෂණ සහ UCLA-3 සාරාංශය'
+            : 'Daily loneliness check-ins and Formal UCLA-3 overview',
     };
 
     return Container(
@@ -5841,12 +5918,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                           _AnalyticsLens.emotional => r.emotionalScore,
                           _AnalyticsLens.metabolic => r.metabolicHealthScore,
                           _AnalyticsLens.all => r.compositeHealthScore,
+                          _AnalyticsLens.loneliness =>
+                            _lonelinessScoreByResident[r.id],
                         };
                         final Color baseAccent = switch (_lens) {
                           _AnalyticsLens.cognitive => _cogColor,
                           _AnalyticsLens.emotional => _emoColor,
                           _AnalyticsLens.metabolic => _metaColor,
                           _AnalyticsLens.all => _cogColor,
+                          _AnalyticsLens.loneliness => AppColors.primary,
                         };
                         final Color rodColor = singleVal == null
                             ? const Color(0xFFCBD5E1)
@@ -5890,6 +5970,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         isSi ? 'මානසික අවදානම් සාරාංශය' : 'Emotional Risk Summary',
       _AnalyticsLens.metabolic =>
         isSi ? 'ශරීර සෞඛ්‍ය සාරාංශය' : 'Metabolic Risk Summary',
+      _AnalyticsLens.loneliness =>
+        isSi ? 'තනිකම අවදානම් සාරාංශය' : 'Loneliness Risk Summary',
     };
 
     return _buildEmotionalRiskDonutCard(

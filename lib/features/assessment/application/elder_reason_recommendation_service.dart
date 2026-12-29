@@ -186,12 +186,17 @@ class ElderReasonRecommendationService {
       'carevora_caregiver_completed_reason_recs_v1';
   static const String _activityLogsPrefsKey =
       'carevora_recommendation_activity_logs_v1';
+  static const String _approvedPrefsKey =
+      'carevora_caregiver_approved_reason_recs_v1';
 
   static final ValueNotifier<Map<String, RecommendationActivityLog>>
       activityLogsNotifier =
       ValueNotifier<Map<String, RecommendationActivityLog>>(
     <String, RecommendationActivityLog>{},
   );
+
+  static final ValueNotifier<Set<String>> approvedKeysNotifier =
+      ValueNotifier<Set<String>>(const <String>{});
 
   static const List<_ReasonMappingRule> _rules = [
     _ReasonMappingRule(
@@ -810,6 +815,51 @@ class ElderReasonRecommendationService {
     } catch (_) {
       return <String>{};
     }
+  }
+
+  /// Loads caregiver-approved `(summaryKey::recId)` keys that are visible to the elder.
+  static Future<Set<String>> loadApprovedKeys() async {
+    Set<String> result = <String>{};
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_approvedPrefsKey);
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw) as List?;
+        if (list != null) {
+          result = list.map((e) => e.toString()).toSet();
+        }
+      }
+    } catch (_) {}
+    approvedKeysNotifier.value = Set<String>.unmodifiable(result);
+    return result;
+  }
+
+  static Future<void> _saveApprovedKeys(Set<String> keys) async {
+    approvedKeysNotifier.value = Set<String>.unmodifiable(keys);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_approvedPrefsKey, jsonEncode(keys.toList()));
+    } catch (_) {}
+  }
+
+  /// Marks a `(summaryKey::recId)` recommendation as caregiver-approved for the elder.
+  static Future<Set<String>> approveKey(String compositeKey) async {
+    final keys = Set<String>.from(await loadApprovedKeys());
+    keys.add(compositeKey);
+    await _saveApprovedKeys(keys);
+    return keys;
+  }
+
+  /// Toggles caregiver approval of a `(summaryKey::recId)` recommendation for the elder.
+  static Future<Set<String>> toggleApprovedKey(String compositeKey) async {
+    final keys = Set<String>.from(await loadApprovedKeys());
+    if (keys.contains(compositeKey)) {
+      keys.remove(compositeKey);
+    } else {
+      keys.add(compositeKey);
+    }
+    await _saveApprovedKeys(keys);
+    return keys;
   }
 
   /// Loads per-activity start/finish logs and merges any legacy completed keys.
