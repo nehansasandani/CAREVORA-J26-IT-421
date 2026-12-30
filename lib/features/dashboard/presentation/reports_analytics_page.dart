@@ -947,7 +947,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                 else if (_errorMessage != null)
                   _buildErrorCard(isSi)
                 else ...[
-                  if (_lens != _AnalyticsLens.loneliness) ...[
+                  if (_lens != _AnalyticsLens.loneliness &&
+                      _lens != _AnalyticsLens.emotional) ...[
                     _buildKpiBentoRow(isSi),
                     const SizedBox(height: 32),
                   ],
