@@ -947,8 +947,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                 else if (_errorMessage != null)
                   _buildErrorCard(isSi)
                 else ...[
-                  _buildKpiBentoRow(isSi),
-                  const SizedBox(height: 32),
+                  if (_lens != _AnalyticsLens.loneliness) ...[
+                    _buildKpiBentoRow(isSi),
+                    const SizedBox(height: 32),
+                  ],
                   if (_lens == _AnalyticsLens.loneliness)
                     _buildLonelinessChartsRow(isSi)
                   else
@@ -2093,6 +2095,210 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       ),
     );
 
+    // Compute this week's 7-day (Mon..Sun) daily loneliness score average %
+    const dayLabelsEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const dayLabelsSi = ['සඳු', 'අඟ', 'බදා', 'බ්‍රහ', 'සිකු', 'සෙන', 'ඉරි'];
+    final List<({String label, String dateKey, double? avgPct, int count})>
+    sevenDayBars = List.generate(7, (idx) {
+      final d = thisWeekStart.add(Duration(days: idx));
+      final dateKey =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final List<double> pcts = [];
+      for (final entry in _lonelinessSummariesByResident.entries) {
+        final s = entry.value;
+        final seen = <String>{};
+        final allRecords = <DailyLonelinessCheckInRecord>[
+          ...s.dailyCheckInHistory,
+          ...s.todayCheckIns.values,
+        ];
+        for (final rec in allRecords) {
+          if (!rec.isCompleted || rec.totalScore == null) continue;
+          if (rec.checkInDate != dateKey) continue;
+          final key = '${entry.key}_${rec.checkInDate}_${rec.timeSlot.apiValue}';
+          if (!seen.add(key)) continue;
+          pcts.add(((rec.totalScore! / 6.0) * 100.0).clamp(0.0, 100.0));
+        }
+      }
+      final double? avg = pcts.isEmpty
+          ? null
+          : pcts.reduce((a, b) => a + b) / pcts.length;
+      return (
+        label: isSi ? dayLabelsSi[idx] : dayLabelsEn[idx],
+        dateKey: dateKey,
+        avgPct: avg,
+        count: pcts.length,
+      );
+    });
+
+    final sevenDayCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isSi
+                ? 'මෙම සතියේ දින 7හි දෛනික තනිකම ප්‍රස්ථාරය'
+                : 'This Week — 7-Day Daily Loneliness Bar Chart',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isSi
+                ? 'සඳුදා සිට ඉරිදා දක්වා එක් එක් දිනයේ දෛනික පරීක්ෂණ සාමාන්‍යය (0% – 100% | අඩු ප්‍රතිශතය වඩා හොඳයි)'
+                : 'Daily loneliness check-in average from Monday to Sunday (0% – 100% | Lower is better)',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.body),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              legendDot(
+                const Color(0xFF15803D),
+                isSi ? 'අවම අවදානම (0–35%)' : 'Low Risk (0–35%)',
+              ),
+              legendDot(
+                const Color(0xFFD97706),
+                isSi ? 'මධ්‍යම අවදානම (36–65%)' : 'Moderate (36–65%)',
+              ),
+              legendDot(
+                const Color(0xFFDC2626),
+                isSi ? 'ඉහළ අවදානම (66–100%)' : 'High Risk (66–100%)',
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 240,
+            child: BarChart(
+              BarChartData(
+                maxY: 100,
+                minY: 0,
+                gridData: FlGridData(
+                  show: true,
+                  horizontalInterval: 25,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (v) => FlLine(
+                    color: const Color(0xFFECE8F7),
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 25,
+                      reservedSize: 38,
+                      getTitlesWidget: (v, _) => Text(
+                        '${v.toInt()}%',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 34,
+                      getTitlesWidget: (v, _) {
+                        final idx = v.toInt();
+                        if (idx < 0 || idx >= sevenDayBars.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            sevenDayBars[idx].label,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final item = sevenDayBars[group.x];
+                      final valText = item.avgPct != null
+                          ? '${item.avgPct!.toStringAsFixed(1)}% (${item.count} ${isSi ? 'පරීක්ෂණ' : 'check-ins'})'
+                          : (isSi ? 'දත්ත නොමැත' : 'No data');
+                      return BarTooltipItem(
+                        '${item.label} (${item.dateKey})\n$valText',
+                        const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                barGroups: List.generate(sevenDayBars.length, (i) {
+                  final avg = sevenDayBars[i].avgPct;
+                  final Color rodColor = avg == null
+                      ? const Color(0xFFCBD5E1)
+                      : (avg > 65.0
+                            ? const Color(0xFFDC2626)
+                            : (avg > 35.0
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF15803D)));
+                  return BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: avg ?? 0,
+                        color: rodColor,
+                        width: 26,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(8),
+                        ),
+                        backDrawRodData: BackgroundBarChartRodData(
+                          show: true,
+                          toY: 100,
+                          color: rodColor.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2116,6 +2322,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         ),
         const SizedBox(height: 18),
         weeklyCard,
+        const SizedBox(height: 18),
+        sevenDayCard,
       ],
     );
   }
