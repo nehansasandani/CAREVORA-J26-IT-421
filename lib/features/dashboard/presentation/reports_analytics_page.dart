@@ -301,6 +301,7 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   List<_ResidentAnalyticsRow> _residents = [];
   final Map<int, double?> _lonelinessScoreByResident = {};
   final Map<int, String> _lonelinessTierByResident = {};
+  final Map<int, ResidentLonelinessSummary> _lonelinessSummariesByResident = {};
   _AnalyticsLens _lens = _AnalyticsLens.all;
   String _matrixFilter = 'ALL'; // ALL | HIGH | MODERATE | LOW | NEEDS_META
   String _searchQuery = '';
@@ -948,7 +949,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                 else ...[
                   _buildKpiBentoRow(isSi),
                   const SizedBox(height: 32),
-                  _buildChartsRow(isSi),
+                  if (_lens == _AnalyticsLens.loneliness)
+                    _buildLonelinessChartsRow(isSi)
+                  else
+                    _buildChartsRow(isSi),
                   if (_lens == _AnalyticsLens.all ||
                       _lens == _AnalyticsLens.metabolic) ...[
                     const SizedBox(height: 20),
@@ -1383,12 +1387,14 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   ) async {
     final Map<int, double?> scores = {};
     final Map<int, String> tiers = {};
+    final Map<int, ResidentLonelinessSummary> summaries = {};
     for (final r in rows) {
       try {
         final s = await LonelinessAssessmentService.fetchResidentSummary(
           residentId: r.id,
           token: token,
         );
+        summaries[r.id] = s;
         final done = s.todayCheckIns.values
             .where((c) => c.isCompleted && c.totalScore != null)
             .toList();
@@ -1433,7 +1439,685 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       _lonelinessTierByResident
         ..clear()
         ..addAll(tiers);
+      _lonelinessSummariesByResident
+        ..clear()
+        ..addAll(summaries);
     });
+  }
+
+  // ============================================================================
+  // 2B. LONELINESS DEDICATED 2-CHART ROW (DAILY 3-SLOT BAR + FORMAL UCLA-3)
+  // ============================================================================
+  Widget _buildLonelinessChartsRow(bool isSi) {
+    final chartRows = _residents.take(8).toList();
+
+    Widget legendDot(Color color, String label) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.body,
+            ),
+          ),
+        ],
+      );
+    }
+
+    final dailyCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isSi
+                ? 'දෛනික තනිකම පරීක්ෂණ (උදෑසන • දහවල් • රාත්‍රී)'
+                : 'Daily Loneliness Check-ins (Morning • Afternoon • Night)',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isSi
+                ? 'සෑම නේවාසිකයෙකුගේම දවසේ වේල් 3හි ලකුණු (0 – 6 | අඩු අගය වඩා හොඳයි)'
+                : 'Each resident’s 3 daily check-in scores (0 – 6 | Lower is better)',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.body),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              legendDot(
+                const Color(0xFFF59E0B),
+                isSi ? 'උදෑසන (AM)' : 'Morning',
+              ),
+              legendDot(
+                const Color(0xFF0EA5E9),
+                isSi ? 'දහවල් (PM)' : 'Afternoon',
+              ),
+              legendDot(
+                AppColors.primary,
+                isSi ? 'රාත්‍රී (Night)' : 'Night',
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 260,
+            child: chartRows.isEmpty
+                ? Center(
+                    child: Text(
+                      isSi ? 'දත්ත නොමැත' : 'No data available',
+                      style: const TextStyle(color: AppColors.body),
+                    ),
+                  )
+                : BarChart(
+                    BarChartData(
+                      maxY: 6,
+                      minY: 0,
+                      gridData: FlGridData(
+                        show: true,
+                        horizontalInterval: 2,
+                        drawVerticalLine: false,
+                        getDrawingHorizontalLine: (v) => FlLine(
+                          color: const Color(0xFFECE8F7),
+                          strokeWidth: 1,
+                        ),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            interval: 2,
+                            reservedSize: 28,
+                            getTitlesWidget: (v, _) => Text(
+                              v.toInt().toString(),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 34,
+                            getTitlesWidget: (v, _) {
+                              final idx = v.toInt();
+                              if (idx < 0 || idx >= chartRows.length) {
+                                return const SizedBox.shrink();
+                              }
+                              final firstName = chartRows[idx].name
+                                  .trim()
+                                  .split(' ')
+                                  .first;
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  firstName.length > 9
+                                      ? '${firstName.substring(0, 8)}…'
+                                      : firstName,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      barTouchData: BarTouchData(
+                        touchTooltipData: BarTouchTooltipData(
+                          getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                            final r = chartRows[group.x];
+                            final slotName = rodIndex == 0
+                                ? (isSi ? 'උදෑසන' : 'Morning')
+                                : (rodIndex == 1
+                                      ? (isSi ? 'දහවල්' : 'Afternoon')
+                                      : (isSi ? 'රාත්‍රී' : 'Night'));
+                            return BarTooltipItem(
+                              '${r.name}\n$slotName: ${rod.toY.toInt()}/6',
+                              const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      barGroups: List.generate(chartRows.length, (i) {
+                        final s =
+                            _lonelinessSummariesByResident[chartRows[i].id];
+                        final m = s?.todayCheckIns[LonelinessTimeSlot.morning];
+                        final a =
+                            s?.todayCheckIns[LonelinessTimeSlot.afternoon];
+                        final n = s?.todayCheckIns[LonelinessTimeSlot.night];
+                        final double mVal = (m != null && m.isCompleted)
+                            ? (m.totalScore ?? 0).toDouble()
+                            : 0;
+                        final double aVal = (a != null && a.isCompleted)
+                            ? (a.totalScore ?? 0).toDouble()
+                            : 0;
+                        final double nVal = (n != null && n.isCompleted)
+                            ? (n.totalScore ?? 0).toDouble()
+                            : 0;
+                        return BarChartGroupData(
+                          x: i,
+                          barsSpace: 4,
+                          barRods: [
+                            BarChartRodData(
+                              toY: mVal,
+                              color: const Color(0xFFF59E0B),
+                              width: 10,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(5),
+                              ),
+                            ),
+                            BarChartRodData(
+                              toY: aVal,
+                              color: const Color(0xFF0EA5E9),
+                              width: 10,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(5),
+                              ),
+                            ),
+                            BarChartRodData(
+                              toY: nVal,
+                              color: AppColors.primary,
+                              width: 10,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(5),
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+
+    final uclaCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isSi
+                ? 'විධිමත් UCLA-3 තනිකම පරීක්ෂණ ප්‍රස්ථාරය'
+                : 'Formal UCLA-3 Loneliness Chart',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isSi
+                ? 'සෑම නේවාසිකයෙකුගේම මෑත UCLA-3 ලකුණු (3 – 9 | 6+ තනිකම ඉහළයි)'
+                : 'Latest Formal UCLA-3 score per resident (3 – 9 | 6+ Lonely)',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.body),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              legendDot(
+                const Color(0xFFDC2626),
+                isSi ? 'තනිකම ඉහළයි (6–9)' : 'Lonely (6–9)',
+              ),
+              legendDot(
+                const Color(0xFF15803D),
+                isSi ? 'සාමාන්‍යයි (3–5)' : 'Not Lonely (3–5)',
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 260,
+            child: chartRows.isEmpty
+                ? Center(
+                    child: Text(
+                      isSi ? 'දත්ත නොමැත' : 'No data available',
+                      style: const TextStyle(color: AppColors.body),
+                    ),
+                  )
+                : BarChart(
+                    BarChartData(
+                      maxY: 9,
+                      minY: 0,
+                      gridData: FlGridData(
+                        show: true,
+                        horizontalInterval: 3,
+                        drawVerticalLine: false,
+                        getDrawingHorizontalLine: (v) => FlLine(
+                          color: const Color(0xFFECE8F7),
+                          strokeWidth: 1,
+                        ),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            interval: 3,
+                            reservedSize: 28,
+                            getTitlesWidget: (v, _) => Text(
+                              v.toInt().toString(),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 34,
+                            getTitlesWidget: (v, _) {
+                              final idx = v.toInt();
+                              if (idx < 0 || idx >= chartRows.length) {
+                                return const SizedBox.shrink();
+                              }
+                              final firstName = chartRows[idx].name
+                                  .trim()
+                                  .split(' ')
+                                  .first;
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  firstName.length > 9
+                                      ? '${firstName.substring(0, 8)}…'
+                                      : firstName,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      barTouchData: BarTouchData(
+                        touchTooltipData: BarTouchTooltipData(
+                          getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                            final r = chartRows[group.x];
+                            final val = rod.toY.toInt();
+                            return BarTooltipItem(
+                              '${r.name}\nUCLA-3: ${val > 0 ? '$val/9' : (isSi ? 'නැත' : 'Pending')}',
+                              const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      barGroups: List.generate(chartRows.length, (i) {
+                        final ucla =
+                            _lonelinessSummariesByResident[chartRows[i].id]
+                                ?.latestFormalUcla3;
+                        final int? raw =
+                            (ucla != null && ucla.isCompleted)
+                            ? ucla.rawScore
+                            : null;
+                        final Color rodColor = raw == null
+                            ? const Color(0xFFCBD5E1)
+                            : (raw >= 6
+                                  ? const Color(0xFFDC2626)
+                                  : const Color(0xFF15803D));
+                        return BarChartGroupData(
+                          x: i,
+                          barRods: [
+                            BarChartRodData(
+                              toY: (raw ?? 0).toDouble(),
+                              color: rodColor,
+                              width: 22,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(7),
+                              ),
+                              backDrawRodData: BackgroundBarChartRodData(
+                                show: true,
+                                toY: 9,
+                                color: rodColor.withValues(alpha: 0.08),
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+
+    // Compute real week-by-week (last 4 weeks) average loneliness % across all residents
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime thisWeekStart = today.subtract(
+      Duration(days: today.weekday - 1),
+    );
+    final List<({String labelEn, String labelSi, DateTime start, DateTime end})>
+    weekWindows = [
+      (
+        labelEn: '3 Weeks Ago',
+        labelSi: 'සති 3කට පෙර',
+        start: thisWeekStart.subtract(const Duration(days: 21)),
+        end: thisWeekStart.subtract(const Duration(days: 14)),
+      ),
+      (
+        labelEn: '2 Weeks Ago',
+        labelSi: 'සති 2කට පෙර',
+        start: thisWeekStart.subtract(const Duration(days: 14)),
+        end: thisWeekStart.subtract(const Duration(days: 7)),
+      ),
+      (
+        labelEn: 'Last Week',
+        labelSi: 'පසුගිය සතිය',
+        start: thisWeekStart.subtract(const Duration(days: 7)),
+        end: thisWeekStart,
+      ),
+      (
+        labelEn: 'This Week',
+        labelSi: 'මෙම සතිය',
+        start: thisWeekStart,
+        end: thisWeekStart.add(const Duration(days: 7)),
+      ),
+    ];
+
+    final List<({String label, double? avgPct, int count})> weeklyBars =
+        weekWindows.map((w) {
+          final List<double> pcts = [];
+          for (final s in _lonelinessSummariesByResident.values) {
+            final seen = <String>{};
+            final allRecords = <DailyLonelinessCheckInRecord>[
+              ...s.dailyCheckInHistory,
+              ...s.todayCheckIns.values,
+            ];
+            for (final rec in allRecords) {
+              if (!rec.isCompleted || rec.totalScore == null) continue;
+              final key = '${rec.checkInDate}_${rec.timeSlot.apiValue}';
+              if (!seen.add(key)) continue;
+              final dt = DateTime.tryParse(rec.checkInDate);
+              if (dt == null) continue;
+              final d = DateTime(dt.year, dt.month, dt.day);
+              if (!d.isBefore(w.start) && d.isBefore(w.end)) {
+                pcts.add(((rec.totalScore! / 6.0) * 100.0).clamp(0.0, 100.0));
+              }
+            }
+          }
+          final double? avg = pcts.isEmpty
+              ? null
+              : pcts.reduce((a, b) => a + b) / pcts.length;
+          return (
+            label: isSi ? w.labelSi : w.labelEn,
+            avgPct: avg,
+            count: pcts.length,
+          );
+        }).toList();
+
+    final weeklyCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isSi
+                ? 'සතියෙන් සතිය තනිකම ප්‍රස්ථාරය (පසුගිය සති 4)'
+                : 'Week-by-Week Loneliness Bar Chart (Last 4 Weeks)',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isSi
+                ? 'සෑම සතියකම සාමාන්‍ය තනිකම ප්‍රතිශතය (0% – 100% | අඩු ප්‍රතිශතය වඩා හොඳයි)'
+                : 'Average weekly loneliness percentage across residents (0% – 100% | Lower is better)',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.body),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              legendDot(
+                const Color(0xFF15803D),
+                isSi ? 'අවම අවදානම (0–35%)' : 'Low Risk (0–35%)',
+              ),
+              legendDot(
+                const Color(0xFFD97706),
+                isSi ? 'මධ්‍යම අවදානම (36–65%)' : 'Moderate (36–65%)',
+              ),
+              legendDot(
+                const Color(0xFFDC2626),
+                isSi ? 'ඉහළ අවදානම (66–100%)' : 'High Risk (66–100%)',
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 240,
+            child: BarChart(
+              BarChartData(
+                maxY: 100,
+                minY: 0,
+                gridData: FlGridData(
+                  show: true,
+                  horizontalInterval: 25,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (v) => FlLine(
+                    color: const Color(0xFFECE8F7),
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 25,
+                      reservedSize: 38,
+                      getTitlesWidget: (v, _) => Text(
+                        '${v.toInt()}%',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 34,
+                      getTitlesWidget: (v, _) {
+                        final idx = v.toInt();
+                        if (idx < 0 || idx >= weeklyBars.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            weeklyBars[idx].label,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final item = weeklyBars[group.x];
+                      final valText = item.avgPct != null
+                          ? '${item.avgPct!.toStringAsFixed(1)}% (${item.count} ${isSi ? 'පරීක්ෂණ' : 'check-ins'})'
+                          : (isSi ? 'දත්ත නොමැත' : 'No data');
+                      return BarTooltipItem(
+                        '${item.label}\n$valText',
+                        const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                barGroups: List.generate(weeklyBars.length, (i) {
+                  final avg = weeklyBars[i].avgPct;
+                  final Color rodColor = avg == null
+                      ? const Color(0xFFCBD5E1)
+                      : (avg > 65.0
+                            ? const Color(0xFFDC2626)
+                            : (avg > 35.0
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF15803D)));
+                  return BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: avg ?? 0,
+                        color: rodColor,
+                        width: 34,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(8),
+                        ),
+                        backDrawRodData: BackgroundBarChartRodData(
+                          show: true,
+                          toY: 100,
+                          color: rodColor.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 900) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 6, child: dailyCard),
+                  const SizedBox(width: 18),
+                  Expanded(flex: 5, child: uclaCard),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [dailyCard, const SizedBox(height: 18), uclaCard],
+            );
+          },
+        ),
+        const SizedBox(height: 18),
+        weeklyCard,
+      ],
+    );
   }
 
   // ============================================================================
