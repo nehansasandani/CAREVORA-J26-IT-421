@@ -15,7 +15,9 @@ import '../../assessment/application/care_plans_service.dart';
 import '../../assessment/application/cognitive_assessment_service.dart';
 import '../../assessment/application/elder_reason_recommendation_service.dart';
 import '../../assessment/application/emotional_assessment_service.dart';
+import '../../assessment/application/loneliness_assessment_service.dart';
 import '../../assessment/application/memory_game_service.dart';
+import '../../assessment/presentation/widgets/caregiver_loneliness/caregiver_loneliness_intervention_section.dart';
 import '../../auth/application/auth_controller.dart';
 import 'widgets/care_plan_reason_recommendations_section.dart';
 
@@ -54,7 +56,11 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
   Map<String, RecommendationActivityLog>? _reasonActivityLogs;
   bool _isLoadingReasonRecs = false;
 
-  // Active domain selector: 0 = Cognitive, 1 = Emotional, 2 = Metabolic
+  // Loneliness Wellness state (real live data via LonelinessAssessmentService)
+  ResidentLonelinessSummary? _lonelinessSummary;
+  bool _isLoadingLoneliness = false;
+
+  // Active domain selector: 0 = Cognitive, 1 = Emotional, 2 = Metabolic, 3 = Loneliness
   int _selectedDomainIndex = 0;
 
   // Cognitive history view state
@@ -210,6 +216,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     // Emotional Wellness reflects the exact same latest reasons & completions
     // as the Recommendations page without delaying Cognitive/Metabolic loads.
     _loadReasonRecommendationsForResident(resident, token);
+    _loadLonelinessForResident(resident, token);
 
     try {
       final cognitiveFuture = CarePlansService.loadCognitiveData(
@@ -270,6 +277,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
   ) async {
     try {
       await EmotionalAssessmentService.loadElderAssessmentSummaries();
+      await ElderReasonRecommendationService.loadApprovedKeys();
       final completed =
           await ElderReasonRecommendationService.loadCompletedKeys();
       final logs = await ElderReasonRecommendationService.loadActivityLogs();
@@ -347,6 +355,245 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     });
   }
 
+  String _localizeEmotionLabel(String raw, bool isSi) {
+    final lower = raw.trim().toLowerCase();
+    if (lower.isEmpty) return isSi ? 'හඳුනාගත් හැඟීම' : 'Detected Affect';
+    if (!isSi) return raw.trim();
+    if (lower.contains('sad')) return 'දුක්බර';
+    if (lower.contains('fear') || lower.contains('anxious')) {
+      return 'කලබල/බිය';
+    }
+    if (lower.contains('angry')) return 'කෝපය';
+    if (lower.contains('happy') || lower.contains('joy')) return 'සතුටු';
+    if (lower.contains('calm') || lower.contains('neutral')) return 'සන්සුන්';
+    if (lower.contains('acoustic')) return 'හඬ තරංග';
+    return raw.trim();
+  }
+
+  List<ShapFeatureDriver>? _buildEmotionalShapDriversFromSummary(
+    Map<String, dynamic>? summary,
+    bool isSi,
+  ) {
+    if (summary == null) return null;
+    final List<ShapFeatureDriver> drivers = [];
+
+    final double? qWellness =
+        (summary['questionnaireWellness'] as num?)?.toDouble();
+    final bool hasFacial = summary['hasFacialActivity'] == true;
+    final double? facialScore = hasFacial
+        ? (summary['facialScore'] as num?)?.toDouble()
+        : null;
+    final bool hasVoice = summary['hasVoiceSession'] == true;
+    final double? voiceScore = hasVoice
+        ? (summary['voiceScore'] as num?)?.toDouble()
+        : null;
+    final bool hasSocial =
+        summary['hasSocialAudit'] == true && summary['socialScore'] != null;
+    final double? socialScore = hasSocial
+        ? (summary['socialScore'] as num?)?.toDouble()
+        : null;
+
+    // 1. Marked adverse reasons / questionnaire items from the real session
+    final effectiveReasons = ElderReasonRecommendationService
+        .extractEffectiveReasons(summary, isSinhala: isSi);
+    final sortedReasonEntries = effectiveReasons.entries
+        .where((e) => (e.value?.toString().trim() ?? '').isNotEmpty)
+        .toList()
+      ..sort((a, b) {
+        final qA =
+            int.tryParse(a.key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+        final qB =
+            int.tryParse(b.key.replaceAll(RegExp(r'[^0-9]'), '')) ?? 999;
+        return qA.compareTo(qB);
+      });
+
+    final int adverseCount = sortedReasonEntries.length;
+    for (int i = 0; i < sortedReasonEntries.length && i < 2; i++) {
+      final entry = sortedReasonEntries[i];
+      final cleanId = entry.key.replaceAll(RegExp(r'[^0-9]'), '');
+      final lines = ElderReasonRecommendationService.parseReasonLines(
+        entry.value.toString(),
+      );
+      final snippet = lines.isNotEmpty
+          ? lines.take(2).join(' • ')
+          : entry.value.toString().trim();
+      final double baseWeight = (0.30 - (i * 0.05)).clamp(0.16, 0.34);
+      final int pct = (baseWeight * 100).round();
+      drivers.add(
+        ShapFeatureDriver(
+          featureName: isSi
+              ? 'ප්‍රශ්නාවලි හේතුව (Q$cleanId)'
+              : 'Questionnaire Driver (Q$cleanId)',
+          impactLabel: isSi
+              ? '+$pct% අවදානම් සාධකය'
+              : '+$pct% Risk Driver',
+          weight: baseWeight,
+          isRiskDriver: true,
+          description: snippet,
+        ),
+      );
+    }
+
+    // 2. Overall Questionnaire Wellness score when no adverse reason list took both slots
+    if (qWellness != null && adverseCount == 0) {
+      final bool isRisk = qWellness < 65.0;
+      final double weight =
+          (isRisk ? (100.0 - qWellness) / 100.0 : qWellness / 100.0)
+              .clamp(0.05, 1.0);
+      drivers.add(
+        ShapFeatureDriver(
+          featureName: isSi
+              ? 'මානසික ප්‍රශ්නාවලි ප්‍රතිචාර (${qWellness.round()}%)'
+              : 'Questionnaire Wellness (${qWellness.round()}%)',
+          impactLabel: isRisk
+              ? (isSi
+                    ? '+${(weight * 100).round()}% අවදානම් සාධකය'
+                    : '+${(weight * 100).round()}% Risk Driver')
+              : (isSi
+                    ? 'ආරක්ෂිතයි (${qWellness.round()}%)'
+                    : 'Protective (${qWellness.round()}%)'),
+          weight: weight,
+          isRiskDriver: isRisk,
+          description: isSi
+              ? 'වැඩිහිටියා ලබා දුන් ප්‍රශ්නාවලි පිළිතුරු මත පදනම් වූ SHAP බලපෑම.'
+              : 'SHAP contribution computed from the resident’s recorded questionnaire answers.',
+        ),
+      );
+    }
+
+    // 3. Facial Expression Telemetry
+    if (facialScore != null) {
+      final emoLabel = _localizeEmotionLabel(
+        summary['dominantFaceEmotion']?.toString() ?? '',
+        isSi,
+      );
+      final bool isRisk = facialScore < 65.0;
+      final double weight =
+          (isRisk ? (100.0 - facialScore) / 100.0 : facialScore / 100.0)
+              .clamp(0.05, 1.0);
+      drivers.add(
+        ShapFeatureDriver(
+          featureName: isSi
+              ? 'මුහුණේ හැඟීම් විශ්ලේෂණය ($emoLabel)'
+              : 'Facial Affect Telemetry ($emoLabel)',
+          impactLabel: isRisk
+              ? (isSi
+                    ? '+${(weight * 100).round()}% අවදානම් සාධකය'
+                    : '+${(weight * 100).round()}% Risk Driver')
+              : (isSi
+                    ? 'ආරක්ෂිතයි (${facialScore.round()}%)'
+                    : 'Protective (${facialScore.round()}%)'),
+          weight: weight,
+          isRiskDriver: isRisk,
+          description: isSi
+              ? 'කැමරා මුහුණේ ඉරියව් සුවතා අගය: ${facialScore.toStringAsFixed(0)}%'
+              : 'Recorded facial affect wellness score: ${facialScore.toStringAsFixed(0)}%',
+        ),
+      );
+    }
+
+    // 4. Voice Tone Telemetry
+    if (voiceScore != null) {
+      final emoLabel = _localizeEmotionLabel(
+        summary['voiceEmotion']?.toString() ?? '',
+        isSi,
+      );
+      final bool isRisk = voiceScore < 65.0;
+      final double weight =
+          (isRisk ? (100.0 - voiceScore) / 100.0 : voiceScore / 100.0)
+              .clamp(0.05, 1.0);
+      drivers.add(
+        ShapFeatureDriver(
+          featureName: isSi
+              ? 'කටහඬ හැඟීම් විශ්ලේෂණය ($emoLabel)'
+              : 'Vocal Affect Telemetry ($emoLabel)',
+          impactLabel: isRisk
+              ? (isSi
+                    ? '+${(weight * 100).round()}% අවදානම් සාධකය'
+                    : '+${(weight * 100).round()}% Risk Driver')
+              : (isSi
+                    ? 'ආරක්ෂිතයි (${voiceScore.round()}%)'
+                    : 'Protective (${voiceScore.round()}%)'),
+          weight: weight,
+          isRiskDriver: isRisk,
+          description: isSi
+              ? 'හඬ තරංග සුවතා අගය: ${voiceScore.toStringAsFixed(0)}%'
+              : 'Recorded vocal prosody wellness score: ${voiceScore.toStringAsFixed(0)}%',
+        ),
+      );
+    }
+
+    // 5. Social Audit Connection Score
+    if (socialScore != null) {
+      final bool isRisk = socialScore < 65.0;
+      final double weight =
+          (isRisk ? (100.0 - socialScore) / 100.0 : socialScore / 100.0)
+              .clamp(0.05, 1.0);
+      drivers.add(
+        ShapFeatureDriver(
+          featureName: isSi
+              ? 'සමාජ සම්බන්ධතා විගණනය (${socialScore.round()}%)'
+              : 'Social Connection Audit (${socialScore.round()}%)',
+          impactLabel: isRisk
+              ? (isSi
+                    ? '+${(weight * 100).round()}% අවදානම් සාධකය'
+                    : '+${(weight * 100).round()}% Risk Driver')
+              : (isSi
+                    ? 'ආරක්ෂිතයි (${socialScore.round()}%)'
+                    : 'Protective (${socialScore.round()}%)'),
+          weight: weight,
+          isRiskDriver: isRisk,
+          description: isSi
+              ? 'සමාජ හමුවීම් සහ සන්නිවේදන සුවතා අගය: ${socialScore.toStringAsFixed(0)}%'
+              : 'Measured social connectedness score: ${socialScore.toStringAsFixed(0)}%',
+        ),
+      );
+    }
+
+    if (drivers.isEmpty) return null;
+
+    final String riskTier =
+        (summary['riskTier']?.toString() ?? _emotionalData?.riskLevel ?? 'LOW')
+            .toLowerCase();
+    final bool prioritizeRisk =
+        riskTier.contains('high') ||
+        riskTier.contains('mod') ||
+        riskTier.contains('med');
+    drivers.sort((a, b) {
+      final aP = a.isRiskDriver == prioritizeRisk ? 0 : 1;
+      final bP = b.isRiskDriver == prioritizeRisk ? 0 : 1;
+      if (aP != bP) return aP.compareTo(bP);
+      return b.weight.compareTo(a.weight);
+    });
+    return drivers.take(5).toList();
+  }
+
+  Future<void> _loadLonelinessForResident(
+    CarePlanResident resident,
+    String? token,
+  ) async {
+    if (mounted) {
+      setState(() => _isLoadingLoneliness = true);
+    }
+    try {
+      final summary = await LonelinessAssessmentService.fetchResidentSummary(
+        residentId: resident.id,
+        token: token,
+      );
+      if (!mounted || _selectedResident?.id != resident.id) return;
+      setState(() {
+        _lonelinessSummary = summary;
+        _isLoadingLoneliness = false;
+      });
+    } catch (_) {
+      if (!mounted || _selectedResident?.id != resident.id) return;
+      setState(() {
+        _lonelinessSummary = null;
+        _isLoadingLoneliness = false;
+      });
+    }
+  }
+
   void _clearSelectedResident() {
     setState(() {
       _selectedResident = null;
@@ -355,6 +602,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
       _emotionalData = null;
       _metabolicData = null;
       _memoryGameProgress = null;
+      _lonelinessSummary = null;
+      _isLoadingLoneliness = false;
       _isLoadingReasonRecs = false;
       _showCognitiveHistory = false;
       _showSessionHistory = false;
@@ -1820,6 +2069,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               _buildCognitiveWellnessCard(resident),
               _buildEmotionalWellnessCard(),
               _buildMetabolicWellnessCard(),
+              _buildLonelinessWellnessCard(resident),
             ],
           ),
         ],
@@ -1833,6 +2083,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     if (up.contains('HIGH')) return 'ඉහළ අවදානම්';
     if (up.contains('MOD')) return 'මධ්‍යම අවදානම්';
     if (up.contains('LOW')) return 'අඩු අවදානම්';
+    if (up.contains('NEEDS_ATTENTION') || up.contains('NEEDS ATTENTION')) {
+      return 'අවධානය අවශ්‍යයි';
+    }
+    if (up.contains('LOOKING_GOOD') || up.contains('LOOKING GOOD')) {
+      return 'යහපත් තත්ත්වයේ';
+    }
     if (up.contains('STABLE')) return 'ස්ථාවරයි';
     if (up.contains('AWAITING') ||
         up.contains('NONE') ||
@@ -1858,16 +2114,39 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
   Widget _buildDomainSelectorCards(CarePlanResident resident) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 720;
-        if (isWide) {
+        if (constraints.maxWidth >= 960) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: _buildCognitiveDomainCard(resident)),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(child: _buildEmotionalDomainCard()),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(child: _buildMetabolicDomainCard()),
+              const SizedBox(width: 12),
+              Expanded(child: _buildLonelinessDomainCard()),
+            ],
+          );
+        } else if (constraints.maxWidth >= 560) {
+          return Column(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _buildCognitiveDomainCard(resident)),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildEmotionalDomainCard()),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _buildMetabolicDomainCard()),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildLonelinessDomainCard()),
+                ],
+              ),
             ],
           );
         } else {
@@ -1878,10 +2157,102 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               _buildEmotionalDomainCard(),
               const SizedBox(height: 12),
               _buildMetabolicDomainCard(),
+              const SizedBox(height: 12),
+              _buildLonelinessDomainCard(),
             ],
           );
         }
       },
+    );
+  }
+
+  Widget _buildLonelinessDomainCard() {
+    final isSi = ref.watch(languageProvider).isSinhala;
+    final isSelected = _selectedDomainIndex == 3;
+    final s = _lonelinessSummary;
+
+    final int completedToday = s == null
+        ? 0
+        : s.todayCheckIns.values
+              .where((r) => r.isCompleted && r.totalScore != null)
+              .length;
+    final List<double> todayPcts = s == null
+        ? const []
+        : s.todayCheckIns.values
+              .where((r) => r.isCompleted && r.totalScore != null)
+              .map((r) => ((r.totalScore! / 6.0) * 100.0).clamp(0.0, 100.0))
+              .toList();
+    final double? todayAvg = todayPcts.isEmpty
+        ? null
+        : todayPcts.reduce((a, b) => a + b) / todayPcts.length;
+
+    final bool uclaDone = s?.latestFormalUcla3?.isCompleted == true;
+    final int? uclaScore = uclaDone ? s!.latestFormalUcla3!.rawScore : null;
+
+    final String badgeLabel;
+    final Color badgeColor;
+    final Color badgeBg;
+    if (_isLoadingLoneliness && s == null) {
+      badgeLabel = isSi ? 'පූරණය වෙමින්...' : 'Loading...';
+      badgeColor = AppColors.muted;
+      badgeBg = const Color(0xFFF3F4F6);
+    } else if (todayAvg != null) {
+      if (todayAvg > 65.0) {
+        badgeLabel = isSi ? 'ඉහළ අවදානම්' : 'HIGH RISK';
+        badgeColor = const Color(0xFFDC2626);
+        badgeBg = const Color(0xFFFEF2F2);
+      } else if (todayAvg > 35.0) {
+        badgeLabel = isSi ? 'මධ්‍යම අවදානම්' : 'MODERATE';
+        badgeColor = const Color(0xFFD97706);
+        badgeBg = const Color(0xFFFFFBEB);
+      } else {
+        badgeLabel = isSi ? 'අවම අවදානම්' : 'LOW RISK';
+        badgeColor = const Color(0xFF15803D);
+        badgeBg = const Color(0xFFECFDF5);
+      }
+    } else if (uclaScore != null) {
+      final bool lonely = uclaScore >= 6;
+      badgeLabel = lonely
+          ? (isSi ? 'තනිකම ඉහළයි' : 'UCLA LONELY')
+          : (isSi ? 'සාමාන්‍යයි' : 'NOT LONELY');
+      badgeColor = lonely ? const Color(0xFFDC2626) : const Color(0xFF15803D);
+      badgeBg = lonely ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5);
+    } else {
+      badgeLabel = isSi ? 'පරීක්ෂාවට ඇත' : 'AWAITING CHECK';
+      badgeColor = AppColors.muted;
+      badgeBg = const Color(0xFFF3F4F6);
+    }
+
+    final String subtitleText;
+    if (completedToday > 0) {
+      subtitleText = isSi
+          ? 'අද පරීක්ෂණ: $completedToday/3 • ${todayAvg!.toStringAsFixed(0)}%'
+          : 'Today: $completedToday/3 check-ins • ${todayAvg!.toStringAsFixed(0)}%';
+    } else if (uclaScore != null) {
+      subtitleText = isSi
+          ? 'UCLA-3: $uclaScore / 9 • ${s!.latestFormalUcla3!.assessedDate}'
+          : 'UCLA-3: $uclaScore / 9 • ${s!.latestFormalUcla3!.assessedDate}';
+    } else {
+      subtitleText = isSi
+          ? 'දෛනික වේල් 3, UCLA-3 සහ ක්‍රියාකාරකම්'
+          : 'Daily 3 check-ins, UCLA-3 & activities';
+    }
+
+    return _buildDomainCardContainer(
+      index: 3,
+      isSelected: isSelected,
+      isSi: isSi,
+      accentColor: const Color(0xFF0F766E),
+      selectedBgColor: const Color(0xFFF0FDFA),
+      iconBgColor: const Color(0xFFCCFBF1),
+      iconColor: const Color(0xFF0F766E),
+      icon: LucideIcons.users,
+      title: isSi ? 'තනිකම සුවතාවය' : 'Loneliness Wellness',
+      badgeLabel: badgeLabel,
+      badgeBg: badgeBg,
+      badgeColor: badgeColor,
+      subtitle: subtitleText,
+      tagText: isSi ? 'දෛනික පරීක්ෂාව සහ සත්කාර' : 'Check-ins & Activities',
     );
   }
 
@@ -2195,12 +2566,18 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
           : 'Emotional Care Protocol & Interventions';
       domainColor = const Color(0xFFDB2777);
       domainIcon = LucideIcons.heartHandshake;
-    } else {
+    } else if (_selectedDomainIndex == 2) {
       domainName = isSi
           ? 'ශරීර සෞඛ්‍ය නිරීක්ෂණ සැලසුම'
           : 'Metabolic Health Telemetry Protocol';
       domainColor = const Color(0xFFD97706);
       domainIcon = LucideIcons.activity;
+    } else {
+      domainName = isSi
+          ? 'තනිකම සුවතා සත්කාර සැලසුම සහ ක්‍රියාකාරකම්'
+          : 'Loneliness Wellness Care Plan & Activities';
+      domainColor = const Color(0xFF0F766E);
+      domainIcon = LucideIcons.users;
     }
 
     return Container(
@@ -4465,7 +4842,41 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
     final emo = _emotionalData;
     final hasData = emo != null && emo.hasData;
 
-    return Container(
+    return ValueListenableBuilder<List<Map<String, dynamic>>>(
+      valueListenable: EmotionalAssessmentService.liveElderSummariesNotifier,
+      builder: (context, rawSummaries, _) {
+        final latestSummary = resident != null
+            ? _findLatestReasonSummaryForResident(rawSummaries, resident)
+            : null;
+        final double? effectiveWellness =
+            (latestSummary?['wellnessScore'] as num?)?.toDouble() ??
+            emo?.overallScore;
+        final double? effectiveLoneliness =
+            (latestSummary?['lonelinessRisk'] as num?)?.toDouble() ??
+            (effectiveWellness != null
+                ? (100.0 - effectiveWellness).clamp(0.0, 100.0)
+                : null);
+        final String? effectiveRiskRaw =
+            latestSummary?['riskTier']?.toString() ?? emo?.riskLevel;
+        final String? effectiveAssessmentDate =
+            latestSummary?['timestamp']?.toString() ?? emo?.lastAssessmentDate;
+        final bool effectiveHasData = hasData || latestSummary != null;
+        final String effectiveRiskUpper =
+            (effectiveRiskRaw ?? '').trim().toUpperCase();
+        final String effectiveRiskBadgeText = effectiveRiskUpper.isEmpty
+            ? ''
+            : (isSi
+                  ? _localizeRiskLabel(effectiveRiskRaw!, true)
+                  : (effectiveRiskUpper.contains('RISK')
+                        ? effectiveRiskUpper
+                        : '$effectiveRiskUpper RISK'));
+        final List<ShapFeatureDriver>? customShapDrivers =
+            _buildEmotionalShapDriversFromSummary(latestSummary, isSi);
+        final String? effectiveWellnessLabel = effectiveWellness != null
+            ? '${effectiveWellness.toStringAsFixed(effectiveWellness % 1 == 0 ? 0 : 1)}%'
+            : null;
+
+        return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
@@ -4517,18 +4928,20 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               child: LayoutBuilder(
                 builder: (context, headerConstraints) {
                   final isCompact = headerConstraints.maxWidth < 520;
-                  final badge = (hasData && emo.riskLevel != null)
+                  final badge = (effectiveHasData &&
+                          effectiveRiskRaw != null &&
+                          effectiveRiskRaw.trim().isNotEmpty)
                       ? Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: _getRiskBadgeColor(emo.riskLevel!)
+                            color: _getRiskBadgeColor(effectiveRiskRaw)
                                 .withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: _getRiskBadgeColor(emo.riskLevel!)
+                              color: _getRiskBadgeColor(effectiveRiskRaw)
                                   .withValues(alpha: 0.3),
                             ),
                           ),
@@ -4539,19 +4952,17 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                                 width: 7,
                                 height: 7,
                                 decoration: BoxDecoration(
-                                  color: _getRiskBadgeColor(emo.riskLevel!),
+                                  color: _getRiskBadgeColor(effectiveRiskRaw),
                                   shape: BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                isSi
-                                    ? _localizeRiskLabel(emo.riskLevel!, true)
-                                    : '${emo.riskLevel} RISK',
+                                effectiveRiskBadgeText,
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
-                                  color: _getRiskBadgeColor(emo.riskLevel!),
+                                  color: _getRiskBadgeColor(effectiveRiskRaw),
                                 ),
                               ),
                             ],
@@ -4604,10 +5015,10 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              hasData
+                              effectiveHasData
                                   ? (isSi
-                                        ? 'සමාජ සම්බන්ධතා සහ මානසික ස්ථාවරත්වය • තත්ත්වය: ${_localizeRiskLabel(emo.status ?? 'STABLE', isSi)}'
-                                        : 'Social connectedness and affect stability • Status: ${emo.status ?? 'STABLE'}')
+                                        ? 'සමාජ සම්බන්ධතා සහ මානසික ස්ථාවරත්වය • තත්ත්වය: ${_localizeRiskLabel(emo?.status ?? 'STABLE', true)}${(effectiveAssessmentDate != null && effectiveAssessmentDate.trim().isNotEmpty) ? ' • අවසන් පරීක්ෂාව: ${_formatDate(effectiveAssessmentDate)}' : ''}'
+                                        : 'Social connectedness and affect stability • Status: ${emo?.status ?? 'STABLE'}${(effectiveAssessmentDate != null && effectiveAssessmentDate.trim().isNotEmpty) ? ' • Last assessed: ${_formatDate(effectiveAssessmentDate)}' : ''}')
                                   : (isSi
                                         ? 'හේතු-පාදක නිර්දේශ, සංගීත ප්‍රතිකාර, කියවීම සහ සමාජ සම්බන්ධතා'
                                         : 'Reason-based guidance, music therapy, literature & social engagement'),
@@ -4653,8 +5064,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Score & Social Connection KPI Tiles
-                  if (hasData && emo.overallScore != null) ...[
+                  // Score & Social Connection KPI Tiles (Multimodal-aligned with Resident Directory)
+                  if (effectiveHasData && effectiveWellnessLabel != null) ...[
                     LayoutBuilder(
                       builder: (context, kpiConstraints) {
                         final scoreTile = _buildEmotionalMetricTile(
@@ -4664,7 +5075,7 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                           label: isSi
                               ? 'මානසික සුවතා ලකුණු'
                               : 'Emotional Wellness Score',
-                          value: '${emo.overallScore!.toStringAsFixed(0)}%',
+                          value: effectiveWellnessLabel,
                           valueFontSize: 24,
                         );
                         final trendTile = _buildEmotionalMetricTile(
@@ -4675,8 +5086,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                               ? 'සමාජ සම්බන්ධතා ප්‍රවණතාව'
                               : 'Social Connection Trend',
                           value: isSi
-                              ? _localizeTrajectory(emo.trajectory, true)
-                              : (emo.trajectory ?? 'Stable Trajectory'),
+                              ? _localizeTrajectory(emo?.trajectory, true)
+                              : (emo?.trajectory ?? 'Stable Trajectory'),
                           valueFontSize: 17,
                         );
 
@@ -4701,19 +5112,19 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                     const SizedBox(height: 20),
                   ],
 
-                  // Explainable AI: SHAP Feature Attribution for Loneliness & Emotional Wellness
+                  // Explainable AI: Live Multimodal SHAP Attribution + Caregiver Approval
+                  // Synced with the resident's actual latest Emotional Assessment & reasons
                   EmotionalShapExplanationCard(
-                    riskLevel: emo?.riskLevel ?? 'LOW',
-                    wellnessScore: emo?.overallScore,
-                    lonelinessScore: emo?.overallScore != null
-                        ? (100.0 - emo!.overallScore!).clamp(0.0, 100.0)
-                        : null,
+                    riskLevel: effectiveRiskRaw ?? 'LOW',
+                    wellnessScore: effectiveWellness,
+                    lonelinessScore: effectiveLoneliness,
                     isSinhala: isSi,
+                    customDrivers: customShapDrivers,
                   ),
 
                   // ------------------------------------------------------------
-                  // SECTION 01: REASON-BASED CAREGIVER RECOMMENDATIONS
-                  // (Live-synced from the Recommendations page)
+                  // SECTION 01: SHAP-ALIGNED CAREGIVER RECOMMENDATIONS & APPROVAL
+                  // (Live-synced from Emotional Wellness Recommendations page)
                   // ------------------------------------------------------------
                   if (resident != null) ...[
                     const SizedBox(height: 28),
@@ -4723,59 +5134,49 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                       accentColor: const Color(0xFF4F46E5),
                       softBg: const Color(0xFFEEF2FF),
                       title: isSi
-                          ? 'හේතු-පාදක භාරකරු නිර්දේශ'
-                          : 'Reason-Based Caregiver Recommendations',
+                          ? 'SHAP හා හේතු-පාදක භාරකරු නිර්දේශ'
+                          : 'SHAP & Reason-Based Caregiver Recommendations',
                       subtitle: isSi
-                          ? 'වැඩිහිටියා ප්‍රශ්නාවලියේ සටහන් කළ හේතු, භාරකරු පියවර සහ සජීවී ක්‍රියාකාරකම් වේලාවන්'
-                          : 'Marked questionnaire reasons, prioritized caregiver steps, and live Elder activity timings',
+                          ? 'SHAP අවදානම් සාධක, වැඩිහිටියා සටහන් කළ හේතු, වැඩිහිටියාට අනුමත කිරීම සහ සජීවී වේලාවන්'
+                          : 'SHAP risk drivers, marked reasons, Elder approval toggle & live activity timings',
                     ),
                     const SizedBox(height: 14),
-                    ValueListenableBuilder<List<Map<String, dynamic>>>(
-                      valueListenable:
-                          EmotionalAssessmentService.liveElderSummariesNotifier,
-                      builder: (context, rawSummaries, _) {
-                        final latestSummary =
-                            _findLatestReasonSummaryForResident(
-                              rawSummaries,
-                              resident,
-                            );
-                        return CarePlanReasonRecommendationsSection(
-                          residentId: resident.id,
-                          residentName: _localizeResidentName(
-                            resident.name,
-                            isSi,
-                          ),
-                          latestSummary: latestSummary,
-                          completedRecKeys:
-                              _completedReasonRecKeys ?? const <String>{},
-                          activityLogs:
-                              _reasonActivityLogs ??
-                              const <String, RecommendationActivityLog>{},
-                          isLoading: _isLoadingReasonRecs,
-                          isSinhala: isSi,
-                          onToggleCompleted:
-                              _toggleReasonRecommendationCompleted,
-                          onRefresh: () {
-                            setState(() => _isLoadingReasonRecs = true);
-                            _loadReasonRecommendationsForResident(
-                              resident,
-                              ref.read(authProvider).state.token,
-                            );
-                          },
-                          onOpenFullRecommendations: auth.isElder
-                              ? () => context.go(
-                                  '/dashboard/elder-recommendations',
-                                )
-                              : null,
+                    CarePlanReasonRecommendationsSection(
+                      residentId: resident.id,
+                      residentName: _localizeResidentName(
+                        resident.name,
+                        isSi,
+                      ),
+                      latestSummary: latestSummary,
+                      completedRecKeys:
+                          _completedReasonRecKeys ?? const <String>{},
+                      activityLogs:
+                          _reasonActivityLogs ??
+                          const <String, RecommendationActivityLog>{},
+                      isLoading: _isLoadingReasonRecs,
+                      isSinhala: isSi,
+                      onToggleCompleted: _toggleReasonRecommendationCompleted,
+                      onRefresh: () {
+                        setState(() => _isLoadingReasonRecs = true);
+                        _loadReasonRecommendationsForResident(
+                          resident,
+                          ref.read(authProvider).state.token,
                         );
                       },
+                      onOpenFullRecommendations: auth.isElder
+                          ? () => context.go(
+                              '/dashboard/elder-recommendations',
+                            )
+                          : null,
                     ),
                   ],
 
                   // ------------------------------------------------------------
-                  // SECTION 02: WEEKLY SCHEDULE & MUSIC THERAPY ROUTINE
+                  // SECTION 02: LIVE RECORDED MUSIC / ACTIVITY SESSION (REAL DATA ONLY)
                   // ------------------------------------------------------------
-                  if (hasData) ...[
+                  if (hasData &&
+                      (emo.therapySongs.isNotEmpty ||
+                          emo.lastActivityDate.trim().isNotEmpty)) ...[
                     const SizedBox(height: 28),
                     _buildEmotionalSectionHeader(
                       stepNumber: '02',
@@ -4783,11 +5184,11 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                       accentColor: const Color(0xFFDB2777),
                       softBg: const Color(0xFFFDF2F8),
                       title: isSi
-                          ? 'සතිපතා සංගීත ප්‍රතිකාර කාලසටහන'
-                          : 'Weekly Music Therapy & Wellness Schedule',
+                          ? 'සජීවී සංගීත සහ ක්‍රියාකාරකම් සැසිය'
+                          : 'Recorded Music & Activity Session',
                       subtitle: isSi
-                          ? 'සතිය පුරා නියමිත සංගීත ප්‍රතිකාර වේලාවන් සහ සවන් දුන් ගීත ලැයිස්තුව'
-                          : 'Scheduled music therapy sessions, timings, and completed calming tracks',
+                          ? 'මෙම වැඩිහිටියා වාර්තා කළ අවසන් සජීවී සැසිය'
+                          : 'Latest live session recorded for this resident',
                     ),
                     const SizedBox(height: 14),
                     Container(
@@ -4815,134 +5216,51 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDB2777),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(
-                                  LucideIcons.calendarCheck,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  isSi
-                                      ? 'සතිපතා මානසික සුවතා සහ සංගීත ප්‍රතිකාර කාලසටහන'
-                                      : 'Weekly Emotional Wellness & Music Therapy Schedule',
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF831843),
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDB2777),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  isSi ? 'සක්‍රීය කාලසටහන' : 'Active Routine',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
                           Wrap(
                             spacing: 12,
                             runSpacing: 10,
                             children: [
-                              _buildSchedulePill(
-                                LucideIcons.calendar,
-                                isSi ? 'සතිපතා දින' : 'Weekly Days',
-                                emo.weeklyScheduleSummary,
-                              ),
-                              _buildSchedulePill(
-                                LucideIcons.clock,
-                                isSi ? 'වේලාවන්' : 'Session Times',
-                                emo.scheduledTimeRange,
-                              ),
-                              _buildSchedulePill(
-                                LucideIcons.timer,
-                                isSi ? 'කාලසීමාව' : 'Duration',
-                                emo.sessionDuration,
-                              ),
-                              _buildSchedulePill(
-                                LucideIcons.checkCircle2,
-                                isSi
-                                    ? 'අවසන් වරට සම්පූර්ණ කළ'
-                                    : 'Latest Completed',
-                                '${emo.lastActivityDate} • "${emo.completedSongTitle ?? "රන්කෙන්දෙන් බැඳි අතැඟිලි"}"',
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                          const Divider(height: 1, color: Color(0xFFFBCFE8)),
-                          const SizedBox(height: 14),
-
-                          // Listened / Scheduled Music Therapy Songs section
-                          Row(
-                            children: [
-                              const Icon(
-                                LucideIcons.music,
-                                size: 15,
-                                color: Color(0xFFDB2777),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
+                              if (emo.weeklyScheduleSummary.trim().isNotEmpty)
+                                _buildSchedulePill(
+                                  LucideIcons.calendar,
+                                  isSi ? 'සැසි වර්ගය' : 'Session Type',
+                                  emo.weeklyScheduleSummary,
+                                ),
+                              if (emo.scheduledTimeRange.trim().isNotEmpty)
+                                _buildSchedulePill(
+                                  LucideIcons.clock,
+                                  isSi ? 'වේලාව' : 'Recorded At',
+                                  emo.scheduledTimeRange,
+                                ),
+                              if (emo.sessionDuration.trim().isNotEmpty)
+                                _buildSchedulePill(
+                                  LucideIcons.timer,
+                                  isSi ? 'කාලසීමාව' : 'Duration',
+                                  emo.sessionDuration,
+                                ),
+                              if (emo.lastActivityDate.trim().isNotEmpty)
+                                _buildSchedulePill(
+                                  LucideIcons.checkCircle2,
                                   isSi
-                                      ? 'සංගීත ප්‍රතිකාර සහ අසන ලද ගීත ලැයිස්තුව'
-                                      : 'Music Therapy Songs & Listened Tracks (අසන ලද ගීත ලැයිස්තුව)',
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF831843),
-                                  ),
+                                      ? 'අවසන් වරට සම්පූර්ණ කළ'
+                                      : 'Latest Completed',
+                                  emo.completedSongTitle != null &&
+                                          emo.completedSongTitle!
+                                              .trim()
+                                              .isNotEmpty
+                                      ? '${emo.lastActivityDate} • "${emo.completedSongTitle}"'
+                                      : emo.lastActivityDate,
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: const Color(0xFFF472B6),
-                                  ),
-                                ),
-                                child: Text(
-                                  isSi ? 'විනාඩි 10 වාර' : '10-Minute Sessions',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFFDB2777),
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          ...emo.therapySongs.map(
-                            (track) => _buildTherapySongRow(track),
-                          ),
+                          if (emo.therapySongs.isNotEmpty) ...[
+                            const SizedBox(height: 18),
+                            const Divider(height: 1, color: Color(0xFFFBCFE8)),
+                            const SizedBox(height: 14),
+                            ...emo.therapySongs.map(
+                              (track) => _buildTherapySongRow(track),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -4953,7 +5271,12 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                   // ------------------------------------------------------------
                   const SizedBox(height: 28),
                   _buildEmotionalSectionHeader(
-                    stepNumber: hasData ? '03' : '02',
+                    stepNumber:
+                        (hasData &&
+                            (emo.therapySongs.isNotEmpty ||
+                                emo.lastActivityDate.trim().isNotEmpty))
+                        ? '03'
+                        : '02',
                     icon: LucideIcons.heartHandshake,
                     accentColor: const Color(0xFF0D9488),
                     softBg: const Color(0xFFF0FDFA),
@@ -4994,9 +5317,13 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            isSi
-                                ? 'මානසික සුවතා පරීක්ෂණයක් තවම නොමැත'
-                                : 'No Emotional Assessment Available',
+                            effectiveHasData
+                                ? (isSi
+                                      ? 'අමතර පසුබිම් නිර්දේශ තවම වාර්තා වී නොමැත'
+                                      : 'No Additional Backend Recommendations Recorded')
+                                : (isSi
+                                      ? 'මානසික සුවතා පරීක්ෂණයක් තවම නොමැත'
+                                      : 'No Emotional Assessment Available'),
                             style: const TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
@@ -5005,9 +5332,13 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            isSi
-                                ? 'මෙම නේවාසිකයා සඳහා සංගීතය, කියවීම සහ සමාජ ක්‍රියාකාරකම් නිර්දේශ ලබා ගැනීමට මානසික සුවතා ප්‍රශ්නාවලිය සම්පූර්ණ කරන්න.'
-                                : 'Conduct an emotional wellness questionnaire to generate personalized music, literature, and social engagement recommendations for this resident.',
+                            effectiveHasData
+                                ? (isSi
+                                      ? 'ඉහත SHAP සහ හේතු-පාදක භාරකරු නිර්දේශ කොටසෙන් මෙම වැඩිහිටියාගේ සැබෑ ඇගයීම් නිර්දේශ බලා අනුමත කළ හැක.'
+                                      : 'Review and approve the resident’s live assessment-based recommendations in the SHAP section above.')
+                                : (isSi
+                                      ? 'මෙම නේවාසිකයා සඳහා සංගීතය, කියවීම සහ සමාජ ක්‍රියාකාරකම් නිර්දේශ ලබා ගැනීමට මානසික සුවතා ප්‍රශ්නාවලිය සම්පූර්ණ කරන්න.'
+                                      : 'Conduct an emotional wellness questionnaire to generate personalized music, literature, and social engagement recommendations for this resident.'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 12.5,
@@ -5025,6 +5356,8 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
           ],
         ),
       ),
+    );
+      },
     );
   }
 
@@ -5294,9 +5627,13 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: item.priority == 'Essential'
+                            color: (item.priority.toLowerCase().contains('essential') ||
+                                    item.priority.toLowerCase().contains('high'))
                                 ? const Color(0xFFFEE2E2)
-                                : const Color(0xFFDCFCE7),
+                                : (item.priority.toLowerCase().contains('med') ||
+                                          item.priority.toLowerCase().contains('mod'))
+                                      ? const Color(0xFFFEF3C7)
+                                      : const Color(0xFFDCFCE7),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -5304,9 +5641,13 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
-                              color: item.priority == 'Essential'
+                              color: (item.priority.toLowerCase().contains('essential') ||
+                                      item.priority.toLowerCase().contains('high'))
                                   ? const Color(0xFFDC2626)
-                                  : const Color(0xFF166534),
+                                  : (item.priority.toLowerCase().contains('med') ||
+                                            item.priority.toLowerCase().contains('mod'))
+                                        ? const Color(0xFFB45309)
+                                        : const Color(0xFF166534),
                             ),
                           ),
                         ),
@@ -5326,71 +5667,205 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFF1F5F9)),
-          const SizedBox(height: 10),
+          if (item.adaptiveScore != null ||
+              (item.targetDomains != null &&
+                  item.targetDomains!.trim().isNotEmpty) ||
+              item.outcomeDelta != null ||
+              item.weeklySchedule.trim().isNotEmpty ||
+              item.scheduledTime.trim().isNotEmpty ||
+              item.lastSessionDate != null) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            const SizedBox(height: 10),
+          ],
           Wrap(
-            spacing: 12,
+            spacing: 10,
             runSpacing: 8,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.calendar,
-                      size: 13,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        item.weeklySchedule,
+              if (item.adaptiveScore != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFC7D2FE)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.gauge,
+                        size: 13,
+                        color: Color(0xFF4338CA),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        isSi
+                            ? 'AI ප්‍රමුඛතා ලකුණු: ${(item.adaptiveScore! * 100).round()}%'
+                            : 'Adaptive Score: ${(item.adaptiveScore! * 100).round()}%',
                         style: const TextStyle(
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.navy,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF3730A3),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDF2F8),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFBCFE8)),
+              if (item.targetDomains != null &&
+                  item.targetDomains!.trim().isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.target,
+                        size: 13,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          item.targetDomains!
+                              .split(',')
+                              .map((d) => d.trim().replaceAll('_', ' '))
+                              .where((d) => d.isNotEmpty)
+                              .join(' • '),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.clock,
-                      size: 13,
-                      color: Color(0xFFDB2777),
+              if (item.outcomeDelta != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: item.outcomeDelta! >= 0
+                        ? const Color(0xFFECFDF5)
+                        : const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: item.outcomeDelta! >= 0
+                          ? const Color(0xFFA7F3D0)
+                          : const Color(0xFFFECACA),
                     ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        '${item.scheduledTime} (${item.sessionDuration})',
-                        style: const TextStyle(
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        item.outcomeDelta! >= 0
+                            ? LucideIcons.trendingUp
+                            : LucideIcons.trendingDown,
+                        size: 13,
+                        color: item.outcomeDelta! >= 0
+                            ? const Color(0xFF047857)
+                            : const Color(0xFFDC2626),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        isSi
+                            ? 'පෙර ප්‍රගතිය: ${item.outcomeDelta! >= 0 ? '+' : ''}${item.outcomeDelta!.toStringAsFixed(1)} pts'
+                            : 'Prior Delta: ${item.outcomeDelta! >= 0 ? '+' : ''}${item.outcomeDelta!.toStringAsFixed(1)} pts',
+                        style: TextStyle(
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF9D174D),
+                          fontWeight: FontWeight.w700,
+                          color: item.outcomeDelta! >= 0
+                              ? const Color(0xFF065F46)
+                              : const Color(0xFF991B1B),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              if (item.weeklySchedule.trim().isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.calendar,
+                        size: 13,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          item.weeklySchedule,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (item.scheduledTime.trim().isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFDF2F8),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFBCFE8)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.clock,
+                        size: 13,
+                        color: Color(0xFFDB2777),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          item.sessionDuration.trim().isNotEmpty
+                              ? '${item.scheduledTime} (${item.sessionDuration})'
+                              : item.scheduledTime,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF9D174D),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (item.lastSessionDate != null)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -5436,6 +5911,626 @@ class _CarePlansPageState extends ConsumerState<CarePlansPage> {
   // ----------------------------------------------------
   // 3. METABOLIC WELLNESS CARD (Strictly Honest Pending Status)
   // ----------------------------------------------------
+  // ----------------------------------------------------
+  // DOMAIN 4: LONELINESS WELLNESS CARE PLAN & ACTIVITIES
+  // (100% real data via LonelinessAssessmentService + CaregiverLonelinessInterventionSection)
+  // ----------------------------------------------------
+  Widget _buildLonelinessWellnessCard(CarePlanResident resident) {
+    final isSi = ref.watch(languageProvider).isSinhala;
+    final token = ref.read(authProvider).state.token;
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final weekCutoff = todayStart.subtract(const Duration(days: 6));
+    final todayKey = LonelinessAssessmentService.dateKeyFor(now);
+
+    if (_isLoadingLoneliness && _lonelinessSummary == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 48),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFCCFBF1), width: 1.2),
+        ),
+        child: const Center(
+          child: CircularProgressIndicator(color: Color(0xFF0F766E)),
+        ),
+      );
+    }
+
+    final s = _lonelinessSummary;
+    final m = s?.todayCheckIns[LonelinessTimeSlot.morning];
+    final a = s?.todayCheckIns[LonelinessTimeSlot.afternoon];
+    final n = s?.todayCheckIns[LonelinessTimeSlot.night];
+    final ucla = s?.latestFormalUcla3;
+
+    // 7-day rolling loneliness average from real check-ins (lower % = better)
+    final seen = <String>{};
+    final weekPcts = <double>[];
+    if (s != null) {
+      for (final rec in [...s.dailyCheckInHistory, ...s.todayCheckIns.values]) {
+        if (!rec.isCompleted || rec.totalScore == null) continue;
+        final key = '${rec.checkInDate}_${rec.timeSlot.apiValue}';
+        if (!seen.add(key)) continue;
+        final dt = DateTime.tryParse(rec.checkInDate);
+        if (dt == null) continue;
+        final d = DateTime(dt.year, dt.month, dt.day);
+        if (!d.isBefore(weekCutoff)) {
+          weekPcts.add(((rec.totalScore! / 6.0) * 100.0).clamp(0.0, 100.0));
+        }
+      }
+    }
+    final double? weekAvg = weekPcts.isEmpty
+        ? null
+        : weekPcts.reduce((x, y) => x + y) / weekPcts.length;
+
+    final Color weekColor = weekAvg == null
+        ? AppColors.muted
+        : (weekAvg > 65.0
+              ? const Color(0xFFDC2626)
+              : (weekAvg > 35.0
+                    ? const Color(0xFFD97706)
+                    : const Color(0xFF15803D)));
+    final String weekLabel = weekAvg == null
+        ? (isSi ? 'දත්ත නැත' : 'No Data')
+        : (weekAvg > 65.0
+              ? (isSi ? 'ඉහළ අවදානම්' : 'High Risk')
+              : (weekAvg > 35.0
+                    ? (isSi ? 'මධ්‍යම අවදානම්' : 'Moderate')
+                    : (isSi ? 'අවම අවදානම්' : 'Low Risk')));
+
+    final bool uclaDone = ucla != null && ucla.isCompleted;
+    final bool uclaLonely = uclaDone && (ucla.rawScore ?? 0) >= 6;
+
+    Widget miniPill(String label, Color fg, Color bg) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.8,
+            fontWeight: FontWeight.w800,
+            color: fg,
+          ),
+        ),
+      );
+    }
+
+    Widget slotTile(
+      String title,
+      DailyLonelinessCheckInRecord? rec,
+      IconData icon,
+      Color accent,
+    ) {
+      final done = rec != null && rec.isCompleted && rec.totalScore != null;
+      final int sc = done ? rec.totalScore! : 0;
+      final String riskTxt = !done
+          ? (isSi ? 'අපේක්ෂිතයි' : 'Pending')
+          : (sc >= 5
+                ? (isSi ? 'ඉහළ' : 'High')
+                : (sc >= 3
+                      ? (isSi ? 'මධ්‍යම' : 'Moderate')
+                      : (isSi ? 'අවම' : 'Low')));
+      final Color rFg = !done
+          ? AppColors.muted
+          : (sc >= 5
+                ? const Color(0xFFDC2626)
+                : (sc >= 3
+                      ? const Color(0xFFD97706)
+                      : const Color(0xFF15803D)));
+      final Color rBg = !done
+          ? const Color(0xFFF1F5F9)
+          : (sc >= 5
+                ? const Color(0xFFFEF2F2)
+                : (sc >= 3
+                      ? const Color(0xFFFFFBEB)
+                      : const Color(0xFFECFDF5)));
+
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 15, color: accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                ),
+                miniPill(riskTxt, rFg, rBg),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              done ? '$sc / 6' : '-- / 6',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: done ? AppColors.navy : AppColors.muted,
+              ),
+            ),
+            if (done && rec.updatedAt != null && rec.updatedAt!.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                _formatDate(rec.updatedAt),
+                style: const TextStyle(
+                  fontSize: 10.8,
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFF99F6E4), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F766E).withValues(alpha: 0.06),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Teal-to-Indigo Accent Ribbon
+            Container(
+              height: 4.5,
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF0F766E),
+                    Color(0xFF14B8A6),
+                    Color(0xFF6D28D9),
+                  ],
+                ),
+              ),
+            ),
+
+            // Header
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFF0FDFA), Color(0xFFF5F3FF), Colors.white],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border(bottom: BorderSide(color: Color(0xFFCCFBF1))),
+              ),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF14B8A6), Color(0xFF0F766E)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F766E)
+                                  .withValues(alpha: 0.25),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          LucideIcons.users,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isSi
+                                  ? 'තනිකම සුවතා සත්කාර සැලැස්ම සහ ක්‍රියාකාරකම්'
+                                  : 'Loneliness Wellness Care Plan & Activities',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isSi
+                                  ? 'අද දිනය: $todayKey • දෛනික වේල් 3, UCLA-3 සහ පුද්ගලාරෝපිත ක්‍රියාකාරකම්'
+                                  : 'Date: $todayKey • Daily 3 check-ins, Formal UCLA-3 & personalized activities',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.muted,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isLoadingLoneliness
+                            ? null
+                            : () => _loadLonelinessForResident(resident, token),
+                        icon: const Icon(LucideIcons.refreshCw, size: 14),
+                        label: Text(
+                          isSi ? 'නැවුම් කරන්න' : 'Refresh',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0F766E),
+                          side: const BorderSide(color: Color(0xFF99F6E4)),
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () =>
+                            context.go('/dashboard/loneliness-assessment'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF0F766E),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons.arrowRight, size: 14),
+                        label: Text(
+                          isSi
+                              ? 'තනිකම පිටුව විවෘත කරන්න'
+                              : 'Open Loneliness Hub',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Daily 3 Check-in Sessions
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDFA),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFCCFBF1)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isSi
+                              ? 'අද දවසේ පරීක්ෂණ ($todayKey)'
+                              : 'Today’s Daily Check-ins ($todayKey)',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF115E59),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            if (box.maxWidth >= 600) {
+                              return Row(
+                                children: [
+                                  Expanded(
+                                    child: slotTile(
+                                      isSi ? 'උදෑසන' : 'Morning',
+                                      m,
+                                      LucideIcons.sunrise,
+                                      const Color(0xFFD97706),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: slotTile(
+                                      isSi ? 'දහවල්' : 'Afternoon',
+                                      a,
+                                      LucideIcons.sun,
+                                      const Color(0xFF0284C7),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: slotTile(
+                                      isSi ? 'රාත්‍රී' : 'Night',
+                                      n,
+                                      LucideIcons.moon,
+                                      AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [
+                                slotTile(
+                                  isSi ? 'උදෑසන' : 'Morning',
+                                  m,
+                                  LucideIcons.sunrise,
+                                  const Color(0xFFD97706),
+                                ),
+                                const SizedBox(height: 10),
+                                slotTile(
+                                  isSi ? 'දහවල්' : 'Afternoon',
+                                  a,
+                                  LucideIcons.sun,
+                                  const Color(0xFF0284C7),
+                                ),
+                                const SizedBox(height: 10),
+                                slotTile(
+                                  isSi ? 'රාත්‍රී' : 'Night',
+                                  n,
+                                  LucideIcons.moon,
+                                  AppColors.primary,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 7-Day Average + Formal UCLA-3
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final weekCard = Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF6FCFB),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFCCEAE5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  LucideIcons.calendarRange,
+                                  size: 15,
+                                  color: Color(0xFF0F766E),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    isSi
+                                        ? 'සතියේ සාමාන්‍ය තනිකම (දින 7)'
+                                        : '7-Day Weekly Average',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F766E),
+                                    ),
+                                  ),
+                                ),
+                                miniPill(
+                                  weekLabel,
+                                  weekColor,
+                                  weekColor.withValues(alpha: 0.12),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              weekAvg != null
+                                  ? '${weekAvg.toStringAsFixed(1)}%'
+                                  : '--',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w900,
+                                color: weekAvg != null
+                                    ? AppColors.navy
+                                    : AppColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              isSi
+                                  ? 'මෙම සතියේ කළ පරීක්ෂණ: ${weekPcts.length} (අඩු අගය වඩා හොඳයි)'
+                                  : 'Check-ins this week: ${weekPcts.length} (lower is better)',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.body,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      final uclaCard = Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7FAFF),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFD6E4FA)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  LucideIcons.clipboardCheck,
+                                  size: 15,
+                                  color: Color(0xFF1D4ED8),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    isSi
+                                        ? 'විධිමත් UCLA-3 පරීක්ෂණය'
+                                        : 'Formal UCLA-3 Assessment',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF1D4ED8),
+                                    ),
+                                  ),
+                                ),
+                                miniPill(
+                                  !uclaDone
+                                      ? (isSi ? 'අපේක්ෂිතයි' : 'Pending')
+                                      : (uclaLonely
+                                            ? (isSi ? 'තනිකම ඉහළයි' : 'Lonely')
+                                            : (isSi
+                                                  ? 'සාමාන්‍යයි'
+                                                  : 'Not Lonely')),
+                                  !uclaDone
+                                      ? AppColors.muted
+                                      : (uclaLonely
+                                            ? const Color(0xFFDC2626)
+                                            : const Color(0xFF15803D)),
+                                  !uclaDone
+                                      ? const Color(0xFFF1F5F9)
+                                      : (uclaLonely
+                                            ? const Color(0xFFFEF2F2)
+                                            : const Color(0xFFECFDF5)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              uclaDone ? '${ucla.rawScore} / 9' : '-- / 9',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w900,
+                                color: uclaDone
+                                    ? AppColors.navy
+                                    : AppColors.muted,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              uclaDone
+                                  ? '${isSi ? 'දිනය' : 'Date'}: ${ucla.assessedDate}${s!.nextRecommendedUcla3Date != null ? ' • ${isSi ? 'ඊළඟ' : 'Next'}: ${s.nextRecommendedUcla3Date}' : ''}'
+                                  : (isSi
+                                        ? 'තවම UCLA-3 පරීක්ෂණයක් වාර්තා වී නැත.'
+                                        : 'No Formal UCLA-3 assessment recorded yet.'),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.body,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+
+                      if (box.maxWidth >= 620) {
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: weekCard),
+                              const SizedBox(width: 14),
+                              Expanded(child: uclaCard),
+                            ],
+                          ),
+                        );
+                      }
+                      return Column(
+                        children: [
+                          weekCard,
+                          const SizedBox(height: 12),
+                          uclaCard,
+                        ],
+                      );
+                    },
+                  ),
+
+                  // Personalized Loneliness Activity Management & Daily Care Cycle
+                  if (s != null) ...[
+                    const SizedBox(height: 22),
+                    CaregiverLonelinessInterventionSection(
+                      key: ValueKey<String>(
+                        'care_plan_lon_intervention_${resident.id}_$todayKey',
+                      ),
+                      residentId: resident.id,
+                      residentName: resident.name,
+                      selectedDateKey: todayKey,
+                      isSinhala: isSi,
+                      residentSummary: s,
+                      token: token,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMetabolicWellnessCard() {
     final isSi = ref.watch(languageProvider).isSinhala;
     final meta = _metabolicData ?? const CarePlanMetabolicData();

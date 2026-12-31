@@ -246,9 +246,9 @@ class EmotionalRecommendationItem {
     required this.description,
     required this.icon,
     this.priority = 'Recommended',
-    this.weeklySchedule = 'Every Mon, Wed, Fri',
-    this.scheduledTime = '10:00 AM - 10:15 AM',
-    this.sessionDuration = '10 Mins',
+    this.weeklySchedule = '',
+    this.scheduledTime = '',
+    this.sessionDuration = '',
     this.lastSessionDate,
     this.rationale,
     this.targetDomains,
@@ -310,46 +310,13 @@ class CarePlanEmotionalData {
     this.lastAssessmentDate,
     this.encouragingMessage,
     this.recommendations = const [],
-    this.weeklyScheduleSummary = 'Weekly: Mon, Wed, Fri (3 Sessions / Week)',
-    this.scheduledTimeRange = '10:00 AM - 10:15 AM (Morning) & 03:30 PM (Evening Relaxation)',
-    this.sessionDuration = '10 Minutes per Music & Activity Session',
-    this.lastActivityDate = '22 Oct 2026, 02:30 PM • 10-Min Session Completed',
-    this.completedSongTitle = 'රන්කෙන්දෙන් බැඳි අතැඟිලි',
-    this.completedSongArtist = 'විශාරද නන්දා මාලිනී',
-    this.therapySongs = const [
-      CarePlanMusicTrackItem(
-        title: 'රන්කෙන්දෙන් බැඳි අතැඟිලි',
-        artist: 'විශාරද නන්දා මාලිනී',
-        durationText: '10 Mins',
-        isListened: true,
-        listenedDate: '22 Oct 2026, 02:30 PM (Completed)',
-        genre: 'Sinhala Classical / Calm Valence',
-      ),
-      CarePlanMusicTrackItem(
-        title: 'ශාන්ත මේ රෑ යාමේ',
-        artist: 'පණ්ඩිත් ඩබ්.ඩී. අමරදේව',
-        durationText: '10 Mins',
-        isListened: true,
-        listenedDate: '21 Oct 2026, 10:10 AM (Completed)',
-        genre: 'Soothing Acoustic Serenade',
-      ),
-      CarePlanMusicTrackItem(
-        title: 'සොඳුරිය මනරම්',
-        artist: 'ආචාර්ය වික්ටර් රත්නායක',
-        durationText: '10 Mins',
-        isListened: false,
-        listenedDate: 'Scheduled: Fri 10:00 AM Session',
-        genre: 'Reminiscence & Nostalgia Melody',
-      ),
-      CarePlanMusicTrackItem(
-        title: 'ඈත එපිට ගම්මානෙන්',
-        artist: 'විශාරද නන්දා මාලිනී',
-        durationText: '10 Mins',
-        isListened: false,
-        listenedDate: 'Scheduled: Fri 03:30 PM Session',
-        genre: 'Traditional Rhythms & Mindful Calm',
-      ),
-    ],
+    this.weeklyScheduleSummary = '',
+    this.scheduledTimeRange = '',
+    this.sessionDuration = '',
+    this.lastActivityDate = '',
+    this.completedSongTitle,
+    this.completedSongArtist,
+    this.therapySongs = const [],
   });
 
   factory CarePlanEmotionalData.empty() {
@@ -703,69 +670,46 @@ class CarePlansService {
           final seenTitles = <String>{};
           recs.retainWhere((item) => seenTitles.add(item.title.toLowerCase().trim()));
 
-          if (recs.isEmpty) {
-            recs.addAll(_getPersonalizedRecommendationsForResident(residentId, residentName));
-          }
+          final bool hasLiveForThisResident =
+              latestActivityResidentId == residentId &&
+              latestActivityTitle != null &&
+              latestActivityTitle!.trim().isNotEmpty;
 
-          if (latestActivityTitle != null) {
+          if (hasLiveForThisResident) {
             recs.removeWhere((r) => r.title == latestActivityTitle);
             recs.insert(
               0,
               EmotionalRecommendationItem(
                 category: 'Interactive Game & Emotional Play',
                 title: latestActivityTitle!,
-                description: 'Elder ${residentName ?? "Resident"} actively participated in $latestActivityDuration emotional play session. Dopaminergic stimulation, prosody stabilization, and decreased social isolation confirmed.',
+                description:
+                    'Elder ${residentName ?? "Resident"} actively participated in ${latestActivityDuration ?? "15 Mins"} emotional play session.',
                 icon: LucideIcons.gamepad2,
                 priority: 'Completed ✓',
-                weeklySchedule: 'Daily / Active Routine',
+                weeklySchedule: 'Live Session',
                 scheduledTime: latestActivityDate ?? 'Today',
                 sessionDuration: latestActivityDuration ?? '15 Mins',
-                lastSessionDate: '$latestActivityDate (Completed)',
+                lastSessionDate: latestActivityDate != null
+                    ? '$latestActivityDate (Completed)'
+                    : null,
               ),
             );
           }
 
-          final liveDate = latestActivityDate != null
-              ? '$latestActivityDate • ${latestActivityDuration ?? "15-Min"} Game Completed'
-              : (latestLiveCompletionDate ?? '22 Oct 2026, 02:30 PM • 10-Min Session Completed');
-          final liveTitle = latestActivityTitle ?? latestLiveMusicSession?.title ?? 'රන්කෙන්දෙන් බැඳි අතැඟිලි';
-          final liveArtist = latestActivityTitle != null
-              ? 'Interactive Game Session'
-              : (latestLiveMusicSession?.artist ?? 'විශාරද නන්දා මාලිනී');
-          final List<CarePlanMusicTrackItem> dynamicSongs = [
-            CarePlanMusicTrackItem(
-              title: liveTitle,
-              artist: liveArtist,
-              durationText: latestLiveMusicSession?.durationText ?? '10 Mins',
-              isListened: true,
-              listenedDate: latestLiveMusicSession?.listenedDate ?? '22 Oct 2026, 02:30 PM (Completed)',
-              genre: 'Sinhala Classical / Calm Valence',
-            ),
-            const CarePlanMusicTrackItem(
-              title: 'ශාන්ත මේ රෑ යාමේ',
-              artist: 'පණ්ඩිත් ඩබ්.ඩී. අමරදේව',
-              durationText: '10 Mins',
-              isListened: true,
-              listenedDate: '21 Oct 2026, 10:10 AM (Completed)',
-              genre: 'Soothing Acoustic Serenade',
-            ),
-            const CarePlanMusicTrackItem(
-              title: 'සොඳුරිය මනරම්',
-              artist: 'ආචාර්ය වික්ටර් රත්නායක',
-              durationText: '10 Mins',
-              isListened: false,
-              listenedDate: 'Scheduled: Fri 10:00 AM Session',
-              genre: 'Reminiscence & Nostalgia Melody',
-            ),
-            const CarePlanMusicTrackItem(
-              title: 'ඈත එපිට ගම්මානෙන්',
-              artist: 'විශාරද නන්දා මාලිනී',
-              durationText: '10 Mins',
-              isListened: false,
-              listenedDate: 'Scheduled: Fri 03:30 PM Session',
-              genre: 'Traditional Rhythms & Mindful Calm',
-            ),
-          ];
+          final String liveDate = hasLiveForThisResident
+              ? '${latestActivityDate ?? ""} • ${latestActivityDuration ?? "15-Min"} Session Completed'
+                    .trim()
+              : '';
+          final String? liveTitle = hasLiveForThisResident
+              ? latestActivityTitle
+              : null;
+          final String? liveArtist = hasLiveForThisResident
+              ? (latestLiveMusicSession?.artist ?? 'Interactive Session')
+              : null;
+          final List<CarePlanMusicTrackItem> dynamicSongs =
+              (hasLiveForThisResident && latestLiveMusicSession != null)
+                  ? [latestLiveMusicSession!]
+                  : const [];
 
           return CarePlanEmotionalData(
             hasData: true,
@@ -778,6 +722,15 @@ class CarePlansService {
             lastAssessmentDate: date,
             encouragingMessage: message,
             recommendations: recs,
+            weeklyScheduleSummary: hasLiveForThisResident
+                ? 'Live Recorded Session'
+                : '',
+            scheduledTimeRange: hasLiveForThisResident
+                ? (latestActivityDate ?? '')
+                : '',
+            sessionDuration: hasLiveForThisResident
+                ? (latestActivityDuration ?? '')
+                : '',
             lastActivityDate: liveDate,
             completedSongTitle: liveTitle,
             completedSongArtist: liveArtist,
@@ -786,120 +739,8 @@ class CarePlansService {
         }
       }
 
-      final liveDate = latestActivityDate != null
-          ? '$latestActivityDate • ${latestActivityDuration ?? "15-Min"} Game Completed'
-          : (latestLiveCompletionDate ?? '22 Oct 2026, 02:30 PM • 10-Min Session Completed');
-      final liveTitle = latestActivityTitle ?? latestLiveMusicSession?.title ?? 'රන්කෙන්දෙන් බැඳි අතැඟිලි';
-      final liveArtist = latestActivityTitle != null
-          ? 'Interactive Game Session'
-          : (latestLiveMusicSession?.artist ?? 'විශාරද නන්දා මාලිනී');
-      final List<CarePlanMusicTrackItem> dynamicSongs = [
-        CarePlanMusicTrackItem(
-          title: liveTitle,
-          artist: liveArtist,
-          durationText: latestLiveMusicSession?.durationText ?? '10 Mins',
-          isListened: true,
-          listenedDate: latestLiveMusicSession?.listenedDate ?? '22 Oct 2026, 02:30 PM (Completed)',
-          genre: 'Sinhala Classical / Calm Valence',
-        ),
-        const CarePlanMusicTrackItem(
-          title: 'ශාන්ත මේ රෑ යාමේ',
-          artist: 'පණ්ඩිත් ඩබ්.ඩී. අමරදේව',
-          durationText: '10 Mins',
-          isListened: true,
-          listenedDate: '21 Oct 2026, 10:10 AM (Completed)',
-          genre: 'Soothing Acoustic Serenade',
-        ),
-        const CarePlanMusicTrackItem(
-          title: 'සොඳුරිය මනරම්',
-          artist: 'ආචාර්ය වික්ටර් රත්නායක',
-          durationText: '10 Mins',
-          isListened: false,
-          listenedDate: 'Scheduled: Fri 10:00 AM Session',
-          genre: 'Reminiscence & Nostalgia Melody',
-        ),
-        const CarePlanMusicTrackItem(
-          title: 'ඈත එපිට ගම්මානෙන්',
-          artist: 'විශාරද නන්දා මාලිනී',
-          durationText: '10 Mins',
-          isListened: false,
-          listenedDate: 'Scheduled: Fri 03:30 PM Session',
-          genre: 'Traditional Rhythms & Mindful Calm',
-        ),
-      ];
-
-      // Check if dataset suggestions exist for known resident profiles
-      final fallbackRecs = List<EmotionalRecommendationItem>.from(_getPersonalizedRecommendationsForResident(residentId, residentName));
-      if (latestActivityTitle != null) {
-        fallbackRecs.removeWhere((r) => r.title == latestActivityTitle);
-        fallbackRecs.insert(
-          0,
-          EmotionalRecommendationItem(
-            category: 'Interactive Game & Emotional Play',
-            title: latestActivityTitle!,
-            description: 'Elder ${residentName ?? "Resident"} actively participated in $latestActivityDuration emotional play session. Dopaminergic stimulation, prosody stabilization, and decreased social isolation confirmed.',
-            icon: LucideIcons.gamepad2,
-            priority: 'Completed ✓',
-            weeklySchedule: 'Daily / Active Routine',
-            scheduledTime: latestActivityDate ?? 'Today',
-            sessionDuration: latestActivityDuration ?? '15 Mins',
-            lastSessionDate: '$latestActivityDate (Completed)',
-          ),
-        );
-      }
-      if (fallbackRecs.isNotEmpty) {
-        return CarePlanEmotionalData(
-          hasData: true,
-          overallScore: 85.0,
-          emotionalScore: 88.0,
-          socialScore: 88.0,
-          riskLevel: 'LOW',
-          status: 'LOOKING_GOOD',
-          trajectory: 'Stable / Improving',
-          lastAssessmentDate: latestActivityDate ?? 'Recent',
-          encouragingMessage: 'Resident actively engaged in emotional wellness games with positive social affect.',
-          recommendations: fallbackRecs,
-          lastActivityDate: liveDate,
-          completedSongTitle: liveTitle,
-          completedSongArtist: liveArtist,
-          therapySongs: dynamicSongs,
-        );
-      }
-
       return CarePlanEmotionalData.empty();
     } catch (_) {
-      final fallbackRecs = List<EmotionalRecommendationItem>.from(_getPersonalizedRecommendationsForResident(residentId, residentName));
-      if (latestActivityTitle != null) {
-        fallbackRecs.removeWhere((r) => r.title == latestActivityTitle);
-        fallbackRecs.insert(
-          0,
-          EmotionalRecommendationItem(
-            category: 'Interactive Game & Emotional Play',
-            title: latestActivityTitle!,
-            description: 'Elder ${residentName ?? "Resident"} actively participated in $latestActivityDuration emotional play session. Dopaminergic stimulation, prosody stabilization, and decreased social isolation confirmed.',
-            icon: LucideIcons.gamepad2,
-            priority: 'Completed ✓',
-            weeklySchedule: 'Daily / Active Routine',
-            scheduledTime: latestActivityDate ?? 'Today',
-            sessionDuration: latestActivityDuration ?? '15 Mins',
-            lastSessionDate: '$latestActivityDate (Completed)',
-          ),
-        );
-      }
-      if (fallbackRecs.isNotEmpty) {
-        return CarePlanEmotionalData(
-          hasData: true,
-          overallScore: 85.0,
-          emotionalScore: 88.0,
-          socialScore: 88.0,
-          riskLevel: 'LOW',
-          status: 'LOOKING_GOOD',
-          trajectory: 'Stable / Improving',
-          lastAssessmentDate: latestActivityDate ?? 'Recent',
-          encouragingMessage: 'Resident actively engaged in emotional wellness games with positive social affect.',
-          recommendations: fallbackRecs,
-        );
-      }
       return CarePlanEmotionalData.empty();
     }
   }
@@ -962,158 +803,6 @@ class CarePlansService {
   }
 
   /// Maps personalized activities, games, books, songs, and social interactions for supported profiles.
-  static List<EmotionalRecommendationItem> _getPersonalizedRecommendationsForResident(
-    int residentId,
-    String? residentName,
-  ) {
-    final lowerName = residentName?.toLowerCase() ?? '';
-
-    if (residentId == 1 || residentId == 9002 || lowerName.contains('sarah') || lowerName.contains('jenkins')) {
-      return const [
-        EmotionalRecommendationItem(
-          category: 'Music Therapy',
-          title: 'Symphonic Chamber Music & Nature Sounds',
-          description: 'Gentle classical strings playlist during morning relaxation to elevate positive valence.',
-          icon: LucideIcons.music,
-          priority: 'Recommended',
-          weeklySchedule: 'Every Mon, Wed, Fri',
-          scheduledTime: '10:00 AM - 10:15 AM',
-          sessionDuration: '10 Mins (Classical & Sinhala)',
-          lastSessionDate: '22 Oct 2026, 10:05 AM (Completed)',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Reading & Literature',
-          title: 'Botanical Garden Memoir & Illustrated Poetry',
-          description: 'Short nature poems supporting cognitive recall, peaceful focus, and individual comfort.',
-          icon: LucideIcons.bookOpen,
-          priority: 'Recommended',
-          weeklySchedule: 'Tuesday & Thursday',
-          scheduledTime: '02:00 PM - 02:20 PM',
-          sessionDuration: '20 Mins',
-          lastSessionDate: '21 Oct 2026, 02:15 PM (Completed)',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Spiritual / Cultural',
-          title: 'Morning Chapel Hymns & Contemplation',
-          description: 'Weekly choir hymn recitation with fellowship group to foster grounding and calm.',
-          icon: LucideIcons.sparkles,
-          priority: 'Essential',
-          weeklySchedule: 'Sunday & Wednesday',
-          scheduledTime: '09:00 AM - 09:30 AM',
-          sessionDuration: '30 Mins',
-          lastSessionDate: '22 Oct 2026, 09:15 AM (Completed)',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Social Interaction',
-          title: 'Afternoon Courtyard Gardening & Tea Pairing',
-          description: 'Facilitated buddy pairing during 3:30 PM tea time to nurture peer connections.',
-          icon: LucideIcons.users,
-          priority: 'Recommended',
-          weeklySchedule: 'Daily (Mon - Fri)',
-          scheduledTime: '03:30 PM - 04:00 PM',
-          sessionDuration: '30 Mins',
-          lastSessionDate: 'Scheduled Today, 03:30 PM',
-        ),
-      ];
-    } else if (residentId == 2 || residentId == 9003 || lowerName.contains('arthur') || lowerName.contains('pendelton')) {
-      return const [
-        EmotionalRecommendationItem(
-          category: 'Music Therapy',
-          title: 'Acoustic Calming Audio & Binaural Tones',
-          description: 'Designed to soothe evening restlessness and promote restful sleep patterns.',
-          icon: LucideIcons.music,
-          priority: 'High Priority',
-          weeklySchedule: 'Every Mon, Wed, Fri',
-          scheduledTime: '10:00 AM - 10:15 AM & 07:30 PM',
-          sessionDuration: '10 Mins',
-          lastSessionDate: '22 Oct 2026, 10:10 AM (Completed)',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Games & Hobbies',
-          title: 'Steam Locomotive Archive & Miniature Model Assembly',
-          description: 'Tactile, goal-oriented hobby craft engaging motor coordination and nostalgic memory.',
-          icon: LucideIcons.gamepad2,
-          priority: 'High Priority',
-          weeklySchedule: 'Every Tuesday',
-          scheduledTime: '02:30 PM - 03:15 PM',
-          sessionDuration: '45 Mins',
-          lastSessionDate: '20 Oct 2026, 02:30 PM',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Reading & Literature',
-          title: 'Illustrated Railway History & Audio Narratives',
-          description: 'Audiobook paired with large-print imagery for low-stress personal recreation.',
-          icon: LucideIcons.bookOpen,
-          priority: 'Recommended',
-          weeklySchedule: 'Every Thursday',
-          scheduledTime: '03:00 PM - 03:30 PM',
-          sessionDuration: '30 Mins',
-          lastSessionDate: '22 Oct 2026, 03:00 PM',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Social Interaction',
-          title: 'One-on-One Caregiver Reminiscence Session',
-          description: 'Short 15-minute guided conversations focused on proud life milestones.',
-          icon: LucideIcons.users,
-          priority: 'Essential',
-          weeklySchedule: 'Mon & Fri',
-          scheduledTime: '11:00 AM - 11:15 AM',
-          sessionDuration: '15 Mins',
-          lastSessionDate: '20 Oct 2026, 11:00 AM',
-        ),
-      ];
-    } else if (residentId == 9001 || lowerName.contains('james') || lowerName.contains('perera')) {
-      return const [
-        EmotionalRecommendationItem(
-          category: 'Music Therapy',
-          title: 'Soothing Classical & Traditional Chants Playlist',
-          description: '10-Minute curated music session (Nanda Malini, W.D. Amaradeva, Victor Rathnayake) to reduce isolation.',
-          icon: LucideIcons.music,
-          priority: 'High Priority',
-          weeklySchedule: 'Every Mon, Wed, Fri',
-          scheduledTime: '10:00 AM - 10:15 AM (10 Mins)',
-          sessionDuration: '10 Mins',
-          lastSessionDate: '22 Oct 2026, 02:30 PM (Completed 10 Mins)',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Games & Hobbies',
-          title: 'Parlor Herbal Tea Connection & Peer Carrom Session',
-          description: 'Facilitated buddy pairing at tea time to counter seclusion and rebuild interaction frequency.',
-          icon: LucideIcons.gamepad2,
-          priority: 'High Priority',
-          weeklySchedule: 'Tue, Thu, Sat',
-          scheduledTime: '03:30 PM - 04:15 PM',
-          sessionDuration: '45 Mins',
-          lastSessionDate: '21 Oct 2026, 03:30 PM',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Reading & Literature',
-          title: 'Historical Folklore & Illustrated Biography Reading',
-          description: 'Engaging narrative material prompting conversational recall.',
-          icon: LucideIcons.bookOpen,
-          priority: 'Recommended',
-          weeklySchedule: 'Every Wednesday',
-          scheduledTime: '02:00 PM - 02:30 PM',
-          sessionDuration: '30 Mins',
-          lastSessionDate: '22 Oct 2026, 02:00 PM',
-        ),
-        EmotionalRecommendationItem(
-          category: 'Religious / Cultural',
-          title: 'Morning Spiritual Chanting & Mindful Reflection',
-          description: 'Primary emotional coping mechanism for elderly residents in care facilities.',
-          icon: LucideIcons.sparkles,
-          priority: 'Essential',
-          weeklySchedule: 'Daily',
-          scheduledTime: '07:30 AM - 08:00 AM',
-          sessionDuration: '30 Mins',
-          lastSessionDate: '22 Oct 2026, 07:30 AM (Completed)',
-        ),
-      ];
-    }
-
-    return const [];
-  }
-
   /// Loads metabolic wellness data.
   /// Strictly reports integration pending without fabricating data.
   static Future<CarePlanMetabolicData> loadMetabolicData(
