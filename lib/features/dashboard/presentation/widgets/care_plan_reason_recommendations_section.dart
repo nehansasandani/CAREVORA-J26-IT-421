@@ -90,22 +90,32 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
     final String summaryKey =
         summary?['summaryKey']?.toString() ?? 'elder_$residentId';
 
-    return ValueListenableBuilder<Map<String, RecommendationActivityLog>>(
-      valueListenable: ElderReasonRecommendationService.activityLogsNotifier,
-      builder: (context, liveLogs, _) {
-        final mergedLogs = <String, RecommendationActivityLog>{
-          ...activityLogs,
-          ...liveLogs,
-        };
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: ElderReasonRecommendationService.approvedKeysNotifier,
+      builder: (context, approvedKeys, _) {
+        return ValueListenableBuilder<Map<String, RecommendationActivityLog>>(
+          valueListenable:
+              ElderReasonRecommendationService.activityLogsNotifier,
+          builder: (context, liveLogs, _) {
+            final mergedLogs = <String, RecommendationActivityLog>{
+              ...activityLogs,
+              ...liveLogs,
+            };
 
-        final int completedCount = recommendations.where((rec) {
-          final composite = '$summaryKey::${rec.id}';
-          return completedRecKeys.contains(composite) ||
-              (mergedLogs[composite]?.isCompleted ?? false);
-        }).length;
+            final int approvedCount = recommendations
+                .where((rec) => approvedKeys.contains('$summaryKey::${rec.id}'))
+                .length;
 
-        final String tsLabel =
-            _formatSessionTimestamp(summary?['timestamp']?.toString(), isSinhala);
+            final int completedCount = recommendations.where((rec) {
+              final composite = '$summaryKey::${rec.id}';
+              return completedRecKeys.contains(composite) ||
+                  (mergedLogs[composite]?.isCompleted ?? false);
+            }).length;
+
+            final String tsLabel = _formatSessionTimestamp(
+              summary?['timestamp']?.toString(),
+              isSinhala,
+            );
 
         return Container(
       width: double.infinity,
@@ -183,8 +193,8 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                               children: [
                                 Text(
                                   isSinhala
-                                      ? 'වැඩිහිටියාගේ හේතු අනුව භාරකරු නිර්දේශ'
-                                      : 'Reason-Based Caregiver Recommendations',
+                                      ? 'SHAP හා හේතු අනුව භාරකරු නිර්දේශ'
+                                      : 'SHAP & Reason-Based Caregiver Recommendations',
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
@@ -242,6 +252,36 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      if (recommendations.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: approvedCount > 0
+                                ? const Color(0xFFECFDF5)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: approvedCount > 0
+                                  ? const Color(0xFF6EE7B7)
+                                  : const Color(0xFFDDD6FE),
+                            ),
+                          ),
+                          child: Text(
+                            isSinhala
+                                ? 'අනුමතයි: $approvedCount / ${recommendations.length}'
+                                : 'Approved: $approvedCount / ${recommendations.length}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: approvedCount > 0
+                                  ? const Color(0xFF047857)
+                                  : const Color(0xFF5B21B6),
+                            ),
+                          ),
+                        ),
                       if (recommendations.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -474,6 +514,9 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                       summaryKey: summaryKey,
                                       summary: summary,
                                       mergedLogs: mergedLogs,
+                                      isApproved: approvedKeys.contains(
+                                        '$summaryKey::${recommendations[idx].id}',
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -485,6 +528,8 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
         ),
       ),
     );
+          },
+        );
       },
     );
   }
@@ -707,6 +752,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
     required String summaryKey,
     required Map<String, dynamic> summary,
     required Map<String, RecommendationActivityLog> mergedLogs,
+    required bool isApproved,
   }) {
     final compositeKey = '$summaryKey::${rec.id}';
     final log = mergedLogs[compositeKey];
@@ -715,6 +761,17 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
     final isInProgress = !isDone && (log?.isInProgress ?? false);
     final startedAt = log?.startedAt;
     final completedAt = log?.completedAt;
+    final String shapSourceLabel = rec.questionIds.isNotEmpty
+        ? (isSinhala
+              ? 'SHAP සාධකය: Q${rec.questionIds.join(', Q')}'
+              : 'SHAP Driver: Q${rec.questionIds.join(', Q')}')
+        : (rec.id == 'feeling_sad' || rec.id == 'anxious'
+              ? (isSinhala
+                    ? 'SHAP සාධකය: මුහුණ/කටහඬ'
+                    : 'SHAP Driver: Face / Voice')
+              : (isSinhala
+                    ? 'SHAP සාධකය: ඉහළ අවදානම'
+                    : 'SHAP Driver: Risk Score'));
 
     final assessmentTime =
         DateTime.tryParse(summary['timestamp']?.toString() ?? '')?.toLocal() ??
@@ -940,13 +997,77 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                         ),
                       );
 
+                      final approveButton = Material(
+                        color: isApproved
+                            ? const Color(0xFF047857)
+                            : const Color(0xFFEEF2FF),
+                        borderRadius: BorderRadius.circular(11),
+                        child: InkWell(
+                          onTap: () => ElderReasonRecommendationService
+                              .toggleApprovedKey(compositeKey),
+                          borderRadius: BorderRadius.circular(11),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: isApproved
+                                    ? const Color(0xFF047857)
+                                    : const Color(0xFF818CF8),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isApproved
+                                      ? LucideIcons.badgeCheck
+                                      : LucideIcons.send,
+                                  size: 14,
+                                  color: isApproved
+                                      ? Colors.white
+                                      : const Color(0xFF4338CA),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  isApproved
+                                      ? (isSinhala
+                                            ? 'අනුමතයි ✓'
+                                            : 'Approved ✓')
+                                      : (isSinhala
+                                            ? 'වැඩිහිටියාට අනුමත කරන්න'
+                                            : 'Approve for Elder'),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isApproved
+                                        ? Colors.white
+                                        : const Color(0xFF4338CA),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+
+                      final actionButtons = Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [approveButton, doneButton],
+                      );
+
                       if (isNarrow) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             headerLeft,
                             const SizedBox(height: 10),
-                            doneButton,
+                            actionButtons,
                           ],
                         );
                       }
@@ -956,7 +1077,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                         children: [
                           Expanded(child: headerLeft),
                           const SizedBox(width: 10),
-                          doneButton,
+                          actionButtons,
                         ],
                       );
                     },
@@ -1127,6 +1248,36 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFDF2F8),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFBCFE8)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.sparkles,
+                              size: 12,
+                              color: Color(0xFFDB2777),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              shapSourceLabel,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF9D174D),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (!isDone)
                         Container(
                           padding: const EdgeInsets.symmetric(
