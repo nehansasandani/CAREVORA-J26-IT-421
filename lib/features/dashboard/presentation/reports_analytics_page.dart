@@ -947,19 +947,22 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                 else if (_errorMessage != null)
                   _buildErrorCard(isSi)
                 else ...[
-                  _buildKpiBentoRow(isSi),
-                  const SizedBox(height: 32),
+                  if (_lens != _AnalyticsLens.loneliness &&
+                      _lens != _AnalyticsLens.emotional) ...[
+                    _buildKpiBentoRow(isSi),
+                    const SizedBox(height: 24),
+                  ],
                   if (_lens == _AnalyticsLens.loneliness)
                     _buildLonelinessChartsRow(isSi)
                   else
                     _buildChartsRow(isSi),
                   if (_lens == _AnalyticsLens.all ||
                       _lens == _AnalyticsLens.metabolic) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
                     _buildMetabolicDeepDiveSection(isSi),
                   ],
                   if (_lens == _AnalyticsLens.all) ...[
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 24),
                     _buildResidentClinicalMatrix(isSi),
                   ],
                 ],
@@ -1449,7 +1452,69 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
   // 2B. LONELINESS DEDICATED 2-CHART ROW (DAILY 3-SLOT BAR + FORMAL UCLA-3)
   // ============================================================================
   Widget _buildLonelinessChartsRow(bool isSi) {
-    final chartRows = _residents.take(8).toList();
+    final sortedForLoneliness = List<_ResidentAnalyticsRow>.from(_residents)
+      ..sort((a, b) {
+        final sa = _lonelinessSummariesByResident[a.id];
+        final sb = _lonelinessSummariesByResident[b.id];
+        final int aScore =
+            (sa?.todayCheckIns.values.any((c) => c.isCompleted) == true
+                ? 2
+                : 0) +
+            (sa?.latestFormalUcla3?.isCompleted == true ? 1 : 0);
+        final int bScore =
+            (sb?.todayCheckIns.values.any((c) => c.isCompleted) == true
+                ? 2
+                : 0) +
+            (sb?.latestFormalUcla3?.isCompleted == true ? 1 : 0);
+        return bScore.compareTo(aScore);
+      });
+    final chartRows = sortedForLoneliness;
+
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime thisWeekStart = today.subtract(
+      Duration(days: today.weekday - 1),
+    );
+    String fmtDate(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String fmtShort(DateTime d) =>
+        '${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
+
+    final String todayStr = fmtDate(today);
+    final String fourWeekRange =
+        '${fmtDate(thisWeekStart.subtract(const Duration(days: 21)))} – ${fmtDate(thisWeekStart.add(const Duration(days: 6)))}';
+    final String thisWeekRange =
+        '${fmtDate(thisWeekStart)} – ${fmtDate(thisWeekStart.add(const Duration(days: 6)))}';
+
+    Widget datePill(String text) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.lavenderBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: AppColors.lilac),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              LucideIcons.calendar,
+              size: 13,
+              color: AppColors.primaryDeep,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              text,
+              style: const TextStyle(
+                fontSize: 11.8,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryDeep,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     Widget legendDot(Color color, String label) {
       return Row(
@@ -1493,15 +1558,24 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isSi
-                ? 'දෛනික තනිකම පරීක්ෂණ (උදෑසන • දහවල් • රාත්‍රී)'
-                : 'Daily Loneliness Check-ins (Morning • Afternoon • Night)',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-            ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                isSi
+                    ? 'දෛනික තනිකම පරීක්ෂණ (උදෑසන • දහවල් • රාත්‍රී)'
+                    : 'Daily Loneliness Check-ins (Morning • Afternoon • Night)',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              datePill(isSi ? 'දිනය: $todayStr' : 'Date: $todayStr'),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -1539,9 +1613,20 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                       style: const TextStyle(color: AppColors.body),
                     ),
                   )
-                : BarChart(
-                    BarChartData(
-                      maxY: 6,
+                : LayoutBuilder(
+                    builder: (context, chartConstraints) {
+                      final double chartWidth = math.max(
+                        chartConstraints.maxWidth,
+                        chartRows.length * 78.0,
+                      );
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: chartWidth,
+                          height: 260,
+                          child: BarChart(
+                            BarChartData(
+                              maxY: 6,
                       minY: 0,
                       gridData: FlGridData(
                         show: true,
@@ -1673,6 +1758,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                         );
                       }),
                     ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
           ),
         ],
@@ -1696,15 +1785,24 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isSi
-                ? 'විධිමත් UCLA-3 තනිකම පරීක්ෂණ ප්‍රස්ථාරය'
-                : 'Formal UCLA-3 Loneliness Chart',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-            ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                isSi
+                    ? 'විධිමත් UCLA-3 තනිකම පරීක්ෂණ ප්‍රස්ථාරය'
+                    : 'Formal UCLA-3 Loneliness Chart',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              datePill(isSi ? 'මෑත වාර්තා ($todayStr)' : 'As of $todayStr'),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -1738,9 +1836,20 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                       style: const TextStyle(color: AppColors.body),
                     ),
                   )
-                : BarChart(
-                    BarChartData(
-                      maxY: 9,
+                : LayoutBuilder(
+                    builder: (context, chartConstraints) {
+                      final double chartWidth = math.max(
+                        chartConstraints.maxWidth,
+                        chartRows.length * 68.0,
+                      );
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: chartWidth,
+                          height: 260,
+                          child: BarChart(
+                            BarChartData(
+                              maxY: 9,
                       minY: 0,
                       gridData: FlGridData(
                         show: true,
@@ -1808,9 +1917,16 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                         touchTooltipData: BarTouchTooltipData(
                           getTooltipItem: (group, groupIndex, rod, rodIndex) {
                             final r = chartRows[group.x];
+                            final ucla =
+                                _lonelinessSummariesByResident[r.id]
+                                    ?.latestFormalUcla3;
                             final val = rod.toY.toInt();
+                            final dateSuffix =
+                                (ucla != null && ucla.isCompleted)
+                                ? '\n${isSi ? 'දිනය' : 'Date'}: ${ucla.assessedDate}'
+                                : '';
                             return BarTooltipItem(
-                              '${r.name}\nUCLA-3: ${val > 0 ? '$val/9' : (isSi ? 'නැත' : 'Pending')}',
+                              '${r.name}\nUCLA-3: ${val > 0 ? '$val/9' : (isSi ? 'නැත' : 'Pending')}$dateSuffix',
                               const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -1853,6 +1969,10 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                         );
                       }),
                     ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
           ),
         ],
@@ -1860,11 +1980,6 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     );
 
     // Compute real week-by-week (last 4 weeks) average loneliness % across all residents
-    final DateTime now = DateTime.now();
-    final DateTime today = DateTime(now.year, now.month, now.day);
-    final DateTime thisWeekStart = today.subtract(
-      Duration(days: today.weekday - 1),
-    );
     final List<({String labelEn, String labelSi, DateTime start, DateTime end})>
     weekWindows = [
       (
@@ -1941,15 +2056,24 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            isSi
-                ? 'සතියෙන් සතිය තනිකම ප්‍රස්ථාරය (පසුගිය සති 4)'
-                : 'Week-by-Week Loneliness Bar Chart (Last 4 Weeks)',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppColors.navy,
-            ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                isSi
+                    ? 'සතියෙන් සතිය තනිකම ප්‍රස්ථාරය (පසුගිය සති 4)'
+                    : 'Week-by-Week Loneliness Bar Chart (Last 4 Weeks)',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              datePill(fourWeekRange),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -2019,21 +2143,34 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 34,
+                      reservedSize: 44,
                       getTitlesWidget: (v, _) {
                         final idx = v.toInt();
                         if (idx < 0 || idx >= weeklyBars.length) {
                           return const SizedBox.shrink();
                         }
                         return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            weeklyBars[idx].label,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.navy,
-                            ),
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                weeklyBars[idx].label,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              Text(
+                                '${fmtShort(weekWindows[idx].start)}–${fmtShort(weekWindows[idx].end.subtract(const Duration(days: 1)))}',
+                                style: const TextStyle(
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -2093,6 +2230,233 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
       ),
     );
 
+    // Compute this week's 7-day (Mon..Sun) daily loneliness score average %
+    const dayLabelsEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const dayLabelsSi = ['සඳු', 'අඟ', 'බදා', 'බ්‍රහ', 'සිකු', 'සෙන', 'ඉරි'];
+    final List<({String label, String dateKey, double? avgPct, int count})>
+    sevenDayBars = List.generate(7, (idx) {
+      final d = thisWeekStart.add(Duration(days: idx));
+      final dateKey =
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      final List<double> pcts = [];
+      for (final entry in _lonelinessSummariesByResident.entries) {
+        final s = entry.value;
+        final seen = <String>{};
+        final allRecords = <DailyLonelinessCheckInRecord>[
+          ...s.dailyCheckInHistory,
+          ...s.todayCheckIns.values,
+        ];
+        for (final rec in allRecords) {
+          if (!rec.isCompleted || rec.totalScore == null) continue;
+          if (rec.checkInDate != dateKey) continue;
+          final key = '${entry.key}_${rec.checkInDate}_${rec.timeSlot.apiValue}';
+          if (!seen.add(key)) continue;
+          pcts.add(((rec.totalScore! / 6.0) * 100.0).clamp(0.0, 100.0));
+        }
+      }
+      final double? avg = pcts.isEmpty
+          ? null
+          : pcts.reduce((a, b) => a + b) / pcts.length;
+      return (
+        label: isSi ? dayLabelsSi[idx] : dayLabelsEn[idx],
+        dateKey: dateKey,
+        avgPct: avg,
+        count: pcts.length,
+      );
+    });
+
+    final sevenDayCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE5E0F3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                isSi
+                    ? 'මෙම සතියේ දින 7හි දෛනික තනිකම ප්‍රස්ථාරය'
+                    : 'This Week — 7-Day Daily Loneliness Bar Chart',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              datePill(thisWeekRange),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isSi
+                ? 'සඳුදා සිට ඉරිදා දක්වා එක් එක් දිනයේ දෛනික පරීක්ෂණ සාමාන්‍යය (0% – 100% | අඩු ප්‍රතිශතය වඩා හොඳයි)'
+                : 'Daily loneliness check-in average from Monday to Sunday (0% – 100% | Lower is better)',
+            style: const TextStyle(fontSize: 12.5, color: AppColors.body),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              legendDot(
+                const Color(0xFF15803D),
+                isSi ? 'අවම අවදානම (0–35%)' : 'Low Risk (0–35%)',
+              ),
+              legendDot(
+                const Color(0xFFD97706),
+                isSi ? 'මධ්‍යම අවදානම (36–65%)' : 'Moderate (36–65%)',
+              ),
+              legendDot(
+                const Color(0xFFDC2626),
+                isSi ? 'ඉහළ අවදානම (66–100%)' : 'High Risk (66–100%)',
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 240,
+            child: BarChart(
+              BarChartData(
+                maxY: 100,
+                minY: 0,
+                gridData: FlGridData(
+                  show: true,
+                  horizontalInterval: 25,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (v) => FlLine(
+                    color: const Color(0xFFECE8F7),
+                    strokeWidth: 1,
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 25,
+                      reservedSize: 38,
+                      getTitlesWidget: (v, _) => Text(
+                        '${v.toInt()}%',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 44,
+                      getTitlesWidget: (v, _) {
+                        final idx = v.toInt();
+                        if (idx < 0 || idx >= sevenDayBars.length) {
+                          return const SizedBox.shrink();
+                        }
+                        final d = thisWeekStart.add(Duration(days: idx));
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                sevenDayBars[idx].label,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              Text(
+                                fmtShort(d),
+                                style: const TextStyle(
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final item = sevenDayBars[group.x];
+                      final valText = item.avgPct != null
+                          ? '${item.avgPct!.toStringAsFixed(1)}% (${item.count} ${isSi ? 'පරීක්ෂණ' : 'check-ins'})'
+                          : (isSi ? 'දත්ත නොමැත' : 'No data');
+                      return BarTooltipItem(
+                        '${item.label} (${item.dateKey})\n$valText',
+                        const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                barGroups: List.generate(sevenDayBars.length, (i) {
+                  final avg = sevenDayBars[i].avgPct;
+                  final Color rodColor = avg == null
+                      ? const Color(0xFFCBD5E1)
+                      : (avg > 65.0
+                            ? const Color(0xFFDC2626)
+                            : (avg > 35.0
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF15803D)));
+                  return BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: avg ?? 0,
+                        color: rodColor,
+                        width: 26,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(8),
+                        ),
+                        backDrawRodData: BackgroundBarChartRodData(
+                          show: true,
+                          toY: 100,
+                          color: rodColor.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2116,6 +2480,8 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
         ),
         const SizedBox(height: 18),
         weeklyCard,
+        const SizedBox(height: 18),
+        sevenDayCard,
       ],
     );
   }
@@ -2452,108 +2818,112 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                     ? (isSi ? 'අවධානයට' : 'Needs Watch')
                     : (isSi ? 'ඉක්මන් අවධානය' : 'Needs Care')));
 
-    return InkWell(
+    final bool isSelected = _lens == _AnalyticsLens.all;
+    final IconData statusIcon = score == null
+        ? LucideIcons.circleDashed
+        : (pct >= 75
+              ? LucideIcons.circleCheck
+              : (pct >= 55 ? LucideIcons.eye : LucideIcons.triangleAlert));
+
+    return _AnalyticsInteractiveCard(
+      isActive: isSelected,
+      accentColor: AppColors.primary,
       onTap: () => setState(() => _lens = _AnalyticsLens.all),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: _lens == _AnalyticsLens.all
-                ? AppColors.primary
-                : const Color(0xFFE5E0F3),
-            width: _lens == _AnalyticsLens.all ? 1.5 : 1.0,
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 74,
+            height: 74,
+            child: CustomPaint(
+              painter: _RadialGaugePainter(
+                fraction: score == null ? 0.0 : pct / 100.0,
+                color: ringColor,
+                trackColor: const Color(0xFFECE8F7),
+              ),
+              child: Center(
+                child: Text(
+                  score != null ? '${pct.toStringAsFixed(0)}%' : '--',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.navy,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+            ),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.navy.withValues(alpha: 0.03),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 72,
-              height: 72,
-              child: CustomPaint(
-                painter: _RadialGaugePainter(
-                  fraction: score == null ? 0.0 : pct / 100.0,
-                  color: ringColor,
-                  trackColor: const Color(0xFFE5E0F3),
-                ),
-                child: Center(
-                  child: Text(
-                    score != null ? '${pct.toStringAsFixed(0)}%' : '--',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.navy,
-                    ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isSi ? 'සමස්ත සෞඛ්‍ය ලකුණු' : 'Overall Health Score',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                    letterSpacing: -0.15,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isSi ? 'සමස්ත සෞඛ්‍ය ලකුණු' : 'Overall Health Score',
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.navy,
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ringColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: ringColor.withValues(alpha: 0.28),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: ringColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      statusText,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: ringColor,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(statusIcon, size: 11.5, color: ringColor),
+                      const SizedBox(width: 4.5),
+                      Flexible(
+                        child: Text(
+                          statusText,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10.8,
+                            fontWeight: FontWeight.w800,
+                            color: ringColor,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    isSi
-                        ? 'නේවාසිකයින් ${_residents.length} • සති 1 සාමාන්‍යය'
-                        : '${_residents.length} elders • 1-Week Avg',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.body,
-                    ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isSi
+                      ? 'නේවාසිකයින් ${_residents.length} • සති 1 සාමාන්‍යය'
+                      : '${_residents.length} elders • 1-Week Avg',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.body,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    weekRangeLabel,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  weekRangeLabel,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDeep,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -2572,126 +2942,115 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     required VoidCallback onTap,
     required bool isSi,
   }) {
-    return InkWell(
+    return _AnalyticsInteractiveCard(
+      isActive: isActive,
+      accentColor: accent,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.navy.withValues(alpha: 0.03),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isActive ? AppColors.primary : const Color(0xFFE5E0F3),
-            width: isActive ? 1.5 : 1.0,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8.5),
-                        decoration: BoxDecoration(
-                          color: AppColors.lavenderBg,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: const Color(0xFFE9E1FF)),
-                        ),
-                        child: Icon(icon, size: 18, color: AppColors.primary),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                            Text(
-                              subtitle,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9.5),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.22),
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      child: Icon(icon, size: 18, color: accent),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            metricValue,
+                            title,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.primary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                              letterSpacing: -0.15,
                             ),
                           ),
+                          const SizedBox(height: 1.5),
                           Text(
-                            metricCaption,
+                            subtitle,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 11.2,
+                              fontWeight: FontWeight.w500,
                               color: AppColors.muted,
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Stacked proportional risk bar
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      height: 7,
-                      child: Row(
-                        children: [
-                          if (low > 0)
-                            Expanded(
-                              flex: low,
-                              child: Container(color: _lowColor),
-                            ),
-                          if (mod > 0)
-                            Expanded(
-                              flex: mod,
-                              child: Container(color: _modColor),
-                            ),
-                          if (high > 0)
-                            Expanded(
-                              flex: high,
-                              child: Container(color: _highColor),
-                            ),
-                          if (low + mod + high == 0)
-                            Expanded(
-                              child: Container(color: const Color(0xFFE2E8F0)),
-                            ),
-                        ],
-                      ),
                     ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          metricValue,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: accent,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        Text(
+                          metricCaption,
+                          style: const TextStyle(
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                // Stacked proportional risk bar
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    height: 7.5,
+                    child: Row(
+                      children: [
+                        if (low > 0)
+                          Expanded(
+                            flex: low,
+                            child: Container(color: _lowColor),
+                          ),
+                        if (mod > 0)
+                          Expanded(
+                            flex: mod,
+                            child: Container(color: _modColor),
+                          ),
+                        if (high > 0)
+                          Expanded(
+                            flex: high,
+                            child: Container(color: _highColor),
+                          ),
+                        if (low + mod + high == 0)
+                          Expanded(
+                            child: Container(color: const Color(0xFFE2E8F0)),
+                          ),
+                      ],
+                    ),
+                  ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -2711,7 +3070,6 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -3527,15 +3885,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     final chartRows = _residents;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5E0F3)),
+        border: Border.all(color: const Color(0xFFE4DFF2), width: 1.1),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 16,
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],
@@ -5204,15 +5562,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     final chartRows = _residents;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5E0F3)),
+        border: Border.all(color: const Color(0xFFE4DFF2), width: 1.1),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 16,
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],
@@ -5533,15 +5891,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     ];
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5E0F3)),
+        border: Border.all(color: const Color(0xFFE4DFF2), width: 1.1),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 16,
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],
@@ -6376,15 +6734,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     };
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5E0F3)),
+        border: Border.all(color: const Color(0xFFE4DFF2), width: 1.1),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 16,
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],
@@ -6733,16 +7091,16 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     final unscreened = _residents.length - _metabolicScreenedCount;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE5E0F3), width: 1.0),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE4DFF2), width: 1.1),
         boxShadow: [
           BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: AppColors.navy.withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -7060,15 +7418,15 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
     final needsMeta = _residents.where((r) => r.latestMetabolic == null).length;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE5E0F3)),
+        border: Border.all(color: const Color(0xFFE4DFF2), width: 1.1),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.04),
-            blurRadius: 16,
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],
@@ -7138,11 +7496,18 @@ class _ReportsAnalyticsPageState extends ConsumerState<ReportsAnalyticsPage> {
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(color: Color(0xFFE5E0F3)),
+                      borderSide: const BorderSide(color: Color(0xFFE4DFF2)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(color: Color(0xFFE5E0F3)),
+                      borderSide: const BorderSide(color: Color(0xFFE4DFF2)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -8825,4 +9190,89 @@ class _RadialGaugePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RadialGaugePainter oldDelegate) =>
       oldDelegate.fraction != fraction || oldDelegate.color != color;
+}
+
+/// Refined, reduced-motion-aware interactive card wrapper for non-chart KPI
+/// and summary cards inside [ReportsAnalyticsPage].
+class _AnalyticsInteractiveCard extends StatefulWidget {
+  const _AnalyticsInteractiveCard({
+    required this.child,
+    required this.accentColor,
+    this.isActive = false,
+    this.onTap,
+    this.padding = const EdgeInsets.all(20),
+  });
+
+  final Widget child;
+  final Color accentColor;
+  final bool isActive;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<_AnalyticsInteractiveCard> createState() =>
+      _AnalyticsInteractiveCardState();
+}
+
+class _AnalyticsInteractiveCardState extends State<_AnalyticsInteractiveCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final bool highlighted = widget.isActive || _hovered;
+    final Color borderColor = widget.isActive
+        ? widget.accentColor
+        : (_hovered
+              ? widget.accentColor.withValues(alpha: 0.45)
+              : const Color(0xFFE4DFF2));
+
+    return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        transform: reduceMotion || !_hovered
+            ? Matrix4.identity()
+            : Matrix4.translationValues(0, -2, 0),
+        decoration: BoxDecoration(
+          color: widget.isActive
+              ? Color.lerp(Colors.white, widget.accentColor, 0.025)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: borderColor,
+            width: widget.isActive ? 1.6 : (_hovered ? 1.3 : 1.0),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: highlighted
+                  ? widget.accentColor.withValues(alpha: 0.09)
+                  : AppColors.navy.withValues(alpha: 0.035),
+              blurRadius: highlighted ? 20 : 14,
+              offset: Offset(0, highlighted ? 6 : 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(20),
+            splashColor: widget.accentColor.withValues(alpha: 0.08),
+            highlightColor: widget.accentColor.withValues(alpha: 0.04),
+            child: Padding(padding: widget.padding, child: widget.child),
+          ),
+        ),
+      ),
+    );
+  }
 }
