@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -10,7 +11,6 @@ import '../../../../data/models/carevora_models.dart';
 import '../../../../shared/widgets/carevora_avatar.dart';
 import '../../application/emotional_assessment_service.dart';
 import '../../application/social_audit_service.dart';
-import 'caregiver_emotional_recommendations_card.dart';
 import 'caregiver_social_audit_dialog.dart';
 import 'consent_clinical_governance_dialog.dart';
 import 'resident_loneliness_indicator_card.dart';
@@ -729,16 +729,130 @@ class _CaregiverWeeklyEmotionalWellnessViewState
               const SizedBox(height: 20),
               Builder(
                 builder: (context) {
-                  final DateTime selectedDate = activeMonday.add(
-                    Duration(days: selectedDay),
-                  );
-                  final String dateLabel =
-                      '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
-                  return CaregiverEmotionalRecommendationsCard(
-                    residentName: activeResident.name,
-                    selectedDateLabel: dateLabel,
-                    daySummaries: dayBuckets[selectedDay],
-                    isSinhala: widget.isSinhala,
+                  final bool isSi = widget.isSinhala;
+                  final String cleanResId = activeResident.residentId.trim();
+                  final String targetRoute =
+                      (cleanResId.isNotEmpty && cleanResId != '-')
+                      ? '/dashboard/care-plans?residentId=$cleanResId&domain=1'
+                      : '/dashboard/care-plans?domain=1';
+
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 18,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(0xFFE2DAF4),
+                        width: 1.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navy.withValues(alpha: 0.03),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final bool isWide = constraints.maxWidth >= 600;
+                        final Widget info = Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: AppColors.lilac),
+                              ),
+                              child: const Icon(
+                                LucideIcons.clipboardCheck,
+                                color: AppColors.primary,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isSi
+                                        ? 'නිර්දේශ සහ අනුමත කිරීම් — සත්කාර සැලසුම් (Care Plans)'
+                                        : 'Recommendations & Approvals Live in Care Plans',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    isSi
+                                        ? '${activeResident.name} සඳහා SHAP විශ්ලේෂණය, නිර්දේශ සහ වැඩිහිටියාට අනුමත කිරීම් සියල්ලම Care Plans පිටුවෙන් පමණක් කළමනාකරණය කරන්න.'
+                                        : 'Review SHAP drivers, personalized recommendations, and Elder approvals for ${activeResident.name} inside Care Plans.',
+                                    style: const TextStyle(
+                                      fontSize: 12.6,
+                                      color: AppColors.body,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+
+                        final Widget cta = FilledButton.icon(
+                          onPressed: () => context.go(targetRoute),
+                          icon: const Icon(LucideIcons.arrowRight, size: 15),
+                          label: Text(
+                            isSi
+                                ? 'Care Plans හි විවෘත කරන්න'
+                                : 'Open in Care Plans',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        );
+
+                        if (isWide) {
+                          return Row(
+                            children: [
+                              Expanded(child: info),
+                              const SizedBox(width: 16),
+                              cta,
+                            ],
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            info,
+                            const SizedBox(height: 14),
+                            cta,
+                          ],
+                        );
+                      },
+                    ),
                   );
                 },
               ).animate().fadeIn(delay: 360.ms, duration: 360.ms),

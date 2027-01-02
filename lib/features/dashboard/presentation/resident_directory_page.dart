@@ -19,7 +19,6 @@ import '../../assessment/application/elder_reason_recommendation_service.dart';
 import '../../assessment/application/emotional_assessment_service.dart';
 import '../../assessment/application/loneliness_assessment_service.dart';
 import '../../assessment/application/memory_game_service.dart';
-import '../../assessment/presentation/widgets/caregiver_loneliness/caregiver_loneliness_intervention_section.dart';
 import '../../assessment/domain/cognitive_scoring.dart';
 import '../../doctor/application/doctor_providers.dart';
 import '../../doctor/domain/models.dart' as doc_models;
@@ -4466,17 +4465,108 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
               ),
               const SizedBox(height: 16),
 
-              // Full Caregiver Loneliness Recommendations, Scheduled Completion Times & Feedback
-              CaregiverLonelinessInterventionSection(
-                key: ValueKey<String>(
-                  'dir_lon_intervention_${r.id}_$todayKey',
+              // Single Source of Truth handoff to Care Plans -> Loneliness Wellness
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 15,
                 ),
-                residentId: r.id,
-                residentName: r.name,
-                selectedDateKey: todayKey,
-                isSinhala: isSi,
-                residentSummary: s,
-                token: token,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFAF8FF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.lilac),
+                ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final info = Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.lavenderBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.lilac),
+                          ),
+                          child: const Icon(
+                            LucideIcons.clipboardCheck,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isSi
+                                    ? 'තනිකම නිර්දේශ සහ ක්‍රියාකාරකම් — Care Plans හි'
+                                    : 'Recommendations & Activities Live in Care Plans',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isSi
+                                    ? 'නිර්දේශ අනුමත කිරීම්, කාලසටහන් සහ ප්‍රතිපෝෂණ Care Plans පිටුවෙන් කළමනාකරණය කරන්න.'
+                                    : 'Manage approvals, scheduling, and feedback for ${r.name} inside Care Plans.',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.body,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                    final cta = FilledButton.icon(
+                      onPressed: () => context.go(
+                        '/dashboard/care-plans?residentId=${r.id}&domain=3',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      icon: const Icon(LucideIcons.arrowRight, size: 14),
+                      label: Text(
+                        isSi
+                            ? 'Care Plans හි විවෘත කරන්න'
+                            : 'Open in Care Plans',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    );
+                    if (box.maxWidth >= 560) {
+                      return Row(
+                        children: [
+                          Expanded(child: info),
+                          const SizedBox(width: 14),
+                          cta,
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [info, const SizedBox(height: 12), cta],
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -5796,194 +5886,108 @@ class _ResidentDirectoryPageState extends ConsumerState<ResidentDirectoryPage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 3. Emotional Wellness Caregiver Recommendations Given This Week
-                  FutureBuilder<
-                    ({
-                      Set<String> approvedKeys,
-                      Map<String, RecommendationActivityLog> activityLogs,
-                      List<Map<String, dynamic>> elderSummaries,
-                    })
-                  >(
-                    key: ValueKey<String>(
-                      'emo_caregiver_recs_${r.id}_$todayKey',
+                  // 3. Single Source of Truth handoff to Care Plans -> Emotional Wellness
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 15,
                     ),
-                    future: () async {
-                      await EmotionalAssessmentService.loadElderAssessmentSummaries();
-                      final approved =
-                          await ElderReasonRecommendationService.loadApprovedKeys();
-                      final logs =
-                          await ElderReasonRecommendationService.loadActivityLogs();
-                      final rawSummaries =
-                          EmotionalAssessmentService
-                              .liveElderSummariesNotifier
-                              .value;
-                      final mine = rawSummaries.where((s) {
-                        final sid = s['residentId']?.toString().trim() ?? '';
-                        final sname =
-                            s['residentName']?.toString().trim().toLowerCase() ??
-                            '';
-                        final rname = r.name.trim().toLowerCase();
-                        return sid == r.id.toString() ||
-                            (sname.isNotEmpty &&
-                                (sname == rname ||
-                                    sname.contains(rname) ||
-                                    rname.contains(sname)));
-                      }).toList();
-
-                      return (
-                        approvedKeys: approved,
-                        activityLogs: logs,
-                        elderSummaries: mine,
-                      );
-                    }(),
-                    builder: (context, snap) {
-                      final data = snap.data;
-                      final List<
-                        ({String title, String statusLabel, Color fg, Color bg})
-                      >
-                      items = [];
-
-                      if (data != null) {
-                        final seenRecIds = <String>{};
-                        for (final s in data.elderSummaries) {
-                          final ts = DateTime.tryParse(
-                            s['timestamp']?.toString() ?? '',
-                          )?.toLocal();
-                          if (ts != null) {
-                            final d = DateTime(ts.year, ts.month, ts.day);
-                            if (d.isBefore(weekCutoff)) continue;
-                          }
-                          final summaryKey =
-                              s['summaryKey']?.toString() ?? 'elder_${r.id}';
-                          final recs =
-                              ElderReasonRecommendationService.generateFromSummary(
-                                s,
-                              );
-                          for (final rec in recs) {
-                            if (!seenRecIds.add(rec.id)) continue;
-                            final compKey = '$summaryKey::${rec.id}';
-                            final isApproved = data.approvedKeys.contains(
-                              compKey,
-                            );
-                            final log = data.activityLogs[compKey];
-                            final isDone = log?.isCompleted == true;
-                            if (!isApproved && !isDone) continue;
-                            items.add((
-                              title: isSi ? rec.titleSi : rec.titleEn,
-                              statusLabel: isDone
-                                  ? (isSi ? 'සම්පූර්ණයි ✓' : 'Completed ✓')
-                                  : (isSi ? 'අනුමතයි' : 'Approved'),
-                              fg: isDone
-                                  ? const Color(0xFF15803D)
-                                  : AppColors.primaryDeep,
-                              bg: isDone
-                                  ? const Color(0xFFDCFCE7)
-                                  : AppColors.lavenderBg,
-                            ));
-                          }
-                        }
-                      }
-
-                      return Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFAF9FD),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE7E2F5)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAF8FF),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.lilac),
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final info = Row(
                           children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  LucideIcons.sparkles,
-                                  size: 15,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 7),
-                                Expanded(
-                                  child: Text(
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.lilac),
+                              ),
+                              child: const Icon(
+                                LucideIcons.clipboardCheck,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
                                     isSi
-                                        ? 'මෙම සතියේ භාරකරු දුන් නිර්දේශ (Caregiver Recommendations)'
-                                        : 'Caregiver Recommendations This Week',
+                                        ? 'භාරකරු නිර්දේශ සහ අනුමත කිරීම් — Care Plans හි'
+                                        : 'Caregiver Recommendations Live in Care Plans',
                                     style: const TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.navy,
                                     ),
                                   ),
-                                ),
-                                miniPill(
-                                  '${items.length}',
-                                  AppColors.primaryDeep,
-                                  AppColors.lavenderBg,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            if (items.isEmpty)
-                              Text(
-                                isSi
-                                    ? 'මෙම සතියේ මෙම වැඩිහිටියාට අනුමත කළ/දුන් නිර්දේශ තවම වාර්තා වී නොමැත.'
-                                    : 'No caregiver recommendations approved or assigned for this resident this week yet.',
-                                style: const TextStyle(
-                                  fontSize: 12.2,
-                                  color: AppColors.muted,
-                                ),
-                              )
-                            else
-                              Column(
-                                children: [
-                                  for (int i = 0; i < items.length; i++) ...[
-                                    if (i > 0) const SizedBox(height: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(11),
-                                        border: Border.all(
-                                          color: const Color(0xFFE7E2F5),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            LucideIcons.circleCheck,
-                                            size: 14.5,
-                                            color: AppColors.primary,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              items[i].title,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppColors.navy,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          miniPill(
-                                            items[i].statusLabel,
-                                            items[i].fg,
-                                            items[i].bg,
-                                          ),
-                                        ],
-                                      ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isSi
+                                        ? 'SHAP විශ්ලේෂණය, නිර්දේශ සහ වැඩිහිටියාට අනුමත කිරීම් Care Plans පිටුවෙන් බලන්න.'
+                                        : 'Review SHAP drivers, recommendations, and approvals for ${r.name} inside Care Plans.',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.body,
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ),
+                            ),
                           ],
-                        ),
-                      );
-                    },
+                        );
+                        final cta = FilledButton.icon(
+                          onPressed: () => context.go(
+                            '/dashboard/care-plans?residentId=${r.id}&domain=1',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          icon: const Icon(LucideIcons.arrowRight, size: 14),
+                          label: Text(
+                            isSi
+                                ? 'Care Plans හි විවෘත කරන්න'
+                                : 'Open in Care Plans',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        );
+                        if (box.maxWidth >= 560) {
+                          return Row(
+                            children: [
+                              Expanded(child: info),
+                              const SizedBox(width: 14),
+                              cta,
+                            ],
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [info, const SizedBox(height: 12), cta],
+                        );
+                      },
+                    ),
                   ),
                   const SizedBox(height: 14),
 

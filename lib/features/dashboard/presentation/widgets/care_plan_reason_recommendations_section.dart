@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -117,131 +119,103 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
               isSinhala,
             );
 
-        return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFF6D28D9).withValues(alpha: 0.22),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Soft Indigo-to-Teal Header Strip
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFFF5F3FF), Color(0xFFEEF2FF), Color(0xFFF0FDFA)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFFE5E0FA)),
-                ),
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0.0, end: 1.0),
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) {
+            return Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, (1.0 - t) * 12.0),
+                child: child,
               ),
-              child: LayoutBuilder(
+            );
+          },
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFAF8FF), Color(0xFFFFFFFF), Color(0xFFF6F3FF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.9),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.07),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: AppColors.lilac.withValues(alpha: 0.55),
+                  blurRadius: 0,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(21),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Frosted Translucent Liquid-Glass Header
+                  ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 18,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: AppColors.lilac.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                        child: LayoutBuilder(
                 builder: (context, headerBox) {
                   final isCompact = headerBox.maxWidth < 560;
                   final titleBlock = Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF4F46E5), Color(0xFF0D9488)],
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.lilac),
                         ),
                         child: const Icon(
-                          LucideIcons.sparkles,
-                          size: 20,
-                          color: Colors.white,
+                          LucideIcons.calendarClock,
+                          size: 16,
+                          color: AppColors.primary,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 11),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  isSinhala
-                                      ? 'SHAP හා හේතු අනුව භාරකරු නිර්දේශ'
-                                      : 'SHAP & Reason-Based Caregiver Recommendations',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: const Color(0xFF818CF8),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    isSinhala
-                                        ? 'සජීවී ඇගයීම් සමමුහුර්තයි'
-                                        : 'Live Assessment Sync',
-                                    style: const TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF4338CA),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              tsLabel.isNotEmpty
-                                  ? (isSinhala
-                                      ? 'අවසන් මානසික ඇගයීම් සැසිය: $tsLabel'
-                                      : 'Latest emotional check-in: $tsLabel')
-                                  : (isSinhala
-                                      ? 'ප්‍රශ්නාවලියේදී වැඩිහිටියා සටහන් කළ හේතු අනුව සැකසූ සත්කාර පියවර'
-                                      : 'Actionable steps tailored to the elder’s marked questionnaire reasons'),
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppColors.muted,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          tsLabel.isNotEmpty
+                              ? (isSinhala
+                                    ? 'අවසන් මානසික ඇගයීම් සැසිය: $tsLabel'
+                                    : 'Latest check-in: $tsLabel')
+                              : (isSinhala
+                                    ? 'ප්‍රශ්නාවලියේ සටහන් කළ හේතු අනුව සත්කාර පියවර'
+                                    : 'Tailored to marked questionnaire reasons'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.navy,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -320,7 +294,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                             size: 13.5,
                             color: isLoading
                                 ? AppColors.muted
-                                : const Color(0xFF4F46E5),
+                                : AppColors.primary,
                           ),
                           label: Text(
                             isSinhala ? 'නැවුම් කරන්න' : 'Refresh',
@@ -330,9 +304,9 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: AppColors.primaryDeep,
                             backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFFC7D2FE)),
+                            side: const BorderSide(color: AppColors.lilac),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 11,
                               vertical: 8,
@@ -354,9 +328,9 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: AppColors.primaryDeep,
                             backgroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0xFFC7D2FE)),
+                            side: const BorderSide(color: AppColors.lilac),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 11,
                               vertical: 8,
@@ -391,10 +365,12 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                 },
               ),
             ),
+            ),
+            ),
 
             // Body Content
             Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(20),
               child: isLoading && summary == null
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -405,7 +381,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Color(0xFF4F46E5),
+                              color: AppColors.primary,
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -461,7 +437,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                           children: [
                             // 1. Marked Elder Reasons Strip
                             _buildMarkedReasonsBox(effectiveReasons),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 32),
 
                             // 2. Generated Reason-Based Caregiver Recommendation Cards
                             if (recommendations.isEmpty)
@@ -506,7 +482,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                     padding: EdgeInsets.only(
                                       bottom: idx == recommendations.length - 1
                                           ? 0
-                                          : 12,
+                                          : 16,
                                     ),
                                     child: _buildRecommendationCard(
                                       rec: recommendations[idx],
@@ -527,6 +503,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
           },
         );
@@ -549,16 +526,10 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: hasReasons
-              ? const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)]
-              : const [Color(0xFFECFDF5), Color(0xFFD1FAE5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: hasReasons ? const Color(0xFFFAF8FF) : const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: hasReasons ? const Color(0xFFFCD34D) : const Color(0xFFA7F3D0),
+          color: hasReasons ? AppColors.lilac : const Color(0xFFA7F3D0),
           width: 1.2,
         ),
       ),
@@ -572,9 +543,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                     ? LucideIcons.messageSquareHeart
                     : Icons.verified_rounded,
                 size: 17,
-                color: hasReasons
-                    ? const Color(0xFFB45309)
-                    : const Color(0xFF059669),
+                color: hasReasons ? AppColors.primary : const Color(0xFF059669),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -586,7 +555,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                     color: hasReasons
-                        ? const Color(0xFF92400E)
+                        ? AppColors.navy
                         : const Color(0xFF065F46),
                   ),
                 ),
@@ -598,7 +567,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: hasReasons
-                        ? const Color(0xFFFDE68A)
+                        ? AppColors.lilac
                         : const Color(0xFFA7F3D0),
                   ),
                 ),
@@ -610,7 +579,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: hasReasons
-                        ? const Color(0xFFB45309)
+                        ? AppColors.primaryDeep
                         : const Color(0xFF047857),
                   ),
                 ),
@@ -630,116 +599,154 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
               ),
             )
           else
-            Column(
-              children: sortedEntries.asMap().entries.map((item) {
-                final idx = item.key;
-                final entry = item.value;
-                final cleanId = entry.key.replaceAll(RegExp(r'[^0-9]'), '');
-                final qId = int.tryParse(cleanId);
-                AssessmentQuestion? matchedQ;
-                if (qId != null) {
-                  for (final q in MockCarevoraData.emotionalQuestions) {
-                    if (q.id == qId) {
-                      matchedQ = q;
-                      break;
+            LayoutBuilder(
+              builder: (context, gridBox) {
+                Widget buildReasonItem(MapEntry<String, dynamic> entry) {
+                  final cleanId = entry.key.replaceAll(RegExp(r'[^0-9]'), '');
+                  final qId = int.tryParse(cleanId);
+                  AssessmentQuestion? matchedQ;
+                  if (qId != null) {
+                    for (final q in MockCarevoraData.emotionalQuestions) {
+                      if (q.id == qId) {
+                        matchedQ = q;
+                        break;
+                      }
                     }
                   }
-                }
-                final raw = entry.value.toString().trim();
-                final chips = ElderReasonRecommendationService.parseReasonLines(raw);
-                final displayChips = chips.isNotEmpty ? chips : <String>[raw];
-                final promptText = matchedQ != null
-                    ? (isSinhala
-                        ? (matchedQ.promptSi ?? matchedQ.prompt)
-                        : matchedQ.prompt)
-                    : '';
+                  final raw = entry.value.toString().trim();
+                  final chips =
+                      ElderReasonRecommendationService.parseReasonLines(raw);
+                  final displayChips = chips.isNotEmpty ? chips : <String>[raw];
+                  final promptText = matchedQ != null
+                      ? (isSinhala
+                            ? (matchedQ.promptSi ?? matchedQ.prompt)
+                            : matchedQ.prompt)
+                      : '';
 
-                return Container(
-                  width: double.infinity,
-                  margin: EdgeInsets.only(
-                    bottom: idx == sortedEntries.length - 1 ? 0 : 9,
-                  ),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: AppColors.lilac.withValues(alpha: 0.9),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
                               ),
-                            ),
-                            child: Text(
-                              'Q${entry.key}',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFFB45309),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(color: AppColors.lilac),
                               ),
-                            ),
-                          ),
-                          if (promptText.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Expanded(
                               child: Text(
-                                promptText,
+                                'Q${entry.key}',
                                 style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.navy,
-                                  height: 1.38,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.primaryDeep,
                                 ),
                               ),
                             ),
+                            if (promptText.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  promptText,
+                                  style: const TextStyle(
+                                    fontSize: 12.2,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                    height: 1.38,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 7,
-                        runSpacing: 7,
-                        children: displayChips.map((chipText) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(
-                                color: const Color(0xFF86EFAC),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: displayChips.map((chipText) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4.5,
                               ),
-                            ),
-                            child: Text(
-                              chipText,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF14532D),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavenderBg,
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: AppColors.lilac.withValues(alpha: 0.9),
+                                ),
                               ),
+                              child: Text(
+                                chipText,
+                                style: const TextStyle(
+                                  fontSize: 11.2,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDeep,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (gridBox.maxWidth >= 680) {
+                  final rows = <Widget>[];
+                  for (int i = 0; i < sortedEntries.length; i += 2) {
+                    final hasRight = i + 1 < sortedEntries.length;
+                    rows.add(
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: i + 2 < sortedEntries.length ? 10 : 0,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: buildReasonItem(sortedEntries[i]),
                             ),
-                          );
-                        }).toList(),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: hasRight
+                                  ? buildReasonItem(sortedEntries[i + 1])
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
+                    );
+                  }
+                  return Column(children: rows);
+                }
+
+                return Column(
+                  children: sortedEntries.asMap().entries.map((item) {
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: item.key == sortedEntries.length - 1 ? 0 : 10,
+                      ),
+                      child: buildReasonItem(item.value),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
+              },
             ),
         ],
       ),
@@ -784,41 +791,24 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
     final deadlineStr =
         ElderReasonRecommendationService.formatTodayDeadline(deadline, isSinhala);
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDone ? const Color(0xFFF0FDF4) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDone
-              ? const Color(0xFF86EFAC)
-              : rec.accentColor.withValues(alpha: 0.28),
-          width: 1.25,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: rec.accentColor.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
+    final Color priorityAccent =
+        rec.priority == RecommendationPriority.urgent
+        ? AppColors.riskHigh
+        : AppColors.primaryDeep;
+    final Color prioritySoftBg =
+        rec.priority == RecommendationPriority.urgent
+        ? AppColors.riskHighBg
+        : AppColors.lavenderBg;
+
+    return _LiquidRecCard(
+      delayMs: slotIndex * 75,
+      isDone: isDone,
+      isApproved: isApproved,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Thin top priority accent stripe (safe inside ClipRRect)
-            Container(
-              height: 3.5,
-              width: double.infinity,
-              color: isDone ? const Color(0xFF10B981) : rec.accentColor,
-            ),
-            Padding(
-              padding: const EdgeInsets.all(15),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
                   // Top row: Icon + Priority & Category Badges + Done Toggle
                   LayoutBuilder(
                     builder: (context, rowBox) {
@@ -828,18 +818,18 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 38,
-                            height: 38,
+                            width: 42,
+                            height: 42,
                             decoration: BoxDecoration(
                               color: isDone
                                   ? const Color(0xFFDCFCE7)
-                                  : rec.softBackground,
-                              borderRadius: BorderRadius.circular(11),
+                                  : prioritySoftBg,
+                              borderRadius: BorderRadius.circular(13),
                               border: Border.all(
                                 color: (isDone
                                         ? const Color(0xFF10B981)
-                                        : rec.accentColor)
-                                    .withValues(alpha: 0.28),
+                                        : priorityAccent)
+                                    .withValues(alpha: 0.24),
                               ),
                             ),
                             child: Icon(
@@ -849,10 +839,10 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                               size: 19,
                               color: isDone
                                   ? const Color(0xFF059669)
-                                  : rec.accentColor,
+                                  : priorityAccent,
                             ),
                           ),
-                          const SizedBox(width: 11),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -863,15 +853,18 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
+                                        horizontal: 9,
                                         vertical: 2.5,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: rec.softBackground,
-                                        borderRadius: BorderRadius.circular(8),
+                                        color: prioritySoftBg,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
                                         border: Border.all(
-                                          color: rec.accentColor
-                                              .withValues(alpha: 0.35),
+                                          color: priorityAccent.withValues(
+                                            alpha: 0.26,
+                                          ),
                                         ),
                                       ),
                                       child: Text(
@@ -879,7 +872,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w800,
-                                          color: rec.accentColor,
+                                          color: priorityAccent,
                                         ),
                                       ),
                                     ),
@@ -1000,7 +993,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                       final approveButton = Material(
                         color: isApproved
                             ? const Color(0xFF047857)
-                            : const Color(0xFFEEF2FF),
+                            : AppColors.lavenderBg,
                         borderRadius: BorderRadius.circular(11),
                         child: InkWell(
                           onTap: () => ElderReasonRecommendationService
@@ -1016,7 +1009,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                               border: Border.all(
                                 color: isApproved
                                     ? const Color(0xFF047857)
-                                    : const Color(0xFF818CF8),
+                                    : AppColors.primary,
                               ),
                             ),
                             child: Row(
@@ -1029,7 +1022,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                   size: 14,
                                   color: isApproved
                                       ? Colors.white
-                                      : const Color(0xFF4338CA),
+                                      : AppColors.primaryDeep,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
@@ -1045,7 +1038,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                     fontWeight: FontWeight.w800,
                                     color: isApproved
                                         ? Colors.white
-                                        : const Color(0xFF4338CA),
+                                        : AppColors.primaryDeep,
                                   ),
                                 ),
                               ],
@@ -1082,170 +1075,39 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 11),
+                  const SizedBox(height: 14),
 
-                  // Actionable Caregiver Guidance Box
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDone
-                          ? Colors.white.withValues(alpha: 0.85)
-                          : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                  // Actionable Caregiver Guidance (clean direct surface — no nested border clutter)
+                  Text(
+                    isSinhala
+                        ? 'භාරකරු ගත යුතු පියවර'
+                        : 'Recommended Caregiver Action',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDeep,
+                      letterSpacing: 0.2,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isSinhala
-                              ? 'භාරකරු ගත යුතු පියවර:'
-                              : 'Recommended Caregiver Action:',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: rec.accentColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isSinhala ? rec.actionSi : rec.actionEn,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.body,
-                            height: 1.48,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isSinhala ? rec.actionSi : rec.actionEn,
+                    style: const TextStyle(
+                      fontSize: 13.2,
+                      color: AppColors.body,
+                      height: 1.52,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
+                  const Divider(height: 1, color: Color(0xFFEEEAF7)),
+                  const SizedBox(height: 12),
 
-                  // Live Elder Activity Timing Strip (Start / Finish / Duration)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isInProgress
-                            ? const Color(0xFF93C5FD)
-                            : (completedAt != null
-                                ? const Color(0xFF86EFAC)
-                                : const Color(0xFFE2E8F0)),
-                      ),
-                    ),
-                    child: Wrap(
-                      spacing: 14,
-                      runSpacing: 7,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.play,
-                              size: 13.5,
-                              color: startedAt != null
-                                  ? const Color(0xFF2563EB)
-                                  : AppColors.muted,
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                isSinhala
-                                    ? 'ආරම්භ කළ වේලාව: ${startedAt != null ? ElderReasonRecommendationService.formatActivityTime(startedAt, true) : 'තවම ආරම්භ කර නැත'}'
-                                    : 'Started: ${startedAt != null ? ElderReasonRecommendationService.formatActivityTime(startedAt, false) : 'Not started yet'}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: startedAt != null
-                                      ? const Color(0xFF1E3A8A)
-                                      : AppColors.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isInProgress
-                                  ? LucideIcons.clock
-                                  : LucideIcons.circleCheck,
-                              size: 13.5,
-                              color: completedAt != null
-                                  ? const Color(0xFF15803D)
-                                  : (isInProgress
-                                      ? const Color(0xFFD97706)
-                                      : AppColors.muted),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                completedAt != null
-                                    ? (isSinhala
-                                        ? 'අවසන් කළ වේලාව: ${ElderReasonRecommendationService.formatActivityTime(completedAt, true)}'
-                                        : 'Finished: ${ElderReasonRecommendationService.formatActivityTime(completedAt, false)}')
-                                    : (isInProgress
-                                        ? (isSinhala
-                                            ? 'දැන් සිදු කරමින් පවතී...'
-                                            : 'In progress...')
-                                        : (isSinhala
-                                            ? 'අවසන් කළ වේලාව: --'
-                                            : 'Finished: --')),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: completedAt != null
-                                      ? const Color(0xFF14532D)
-                                      : (isInProgress
-                                          ? const Color(0xFFB45309)
-                                          : AppColors.muted),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (startedAt != null && completedAt != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              isSinhala
-                                  ? 'කාලය: ${ElderReasonRecommendationService.formatActivityDuration(startedAt, completedAt, true)}'
-                                  : 'Duration: ${ElderReasonRecommendationService.formatActivityDuration(startedAt, completedAt, false)}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF166534),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // Matched Reason Evidence & Today's Time Cue
+                  // Single clean compact footer: SHAP Driver + Deadline + Live Timings (zero duplicated reason text)
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
+                    spacing: 10,
+                    runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
@@ -1254,17 +1116,17 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFDF2F8),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFBCFE8)),
+                          color: AppColors.lavenderBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.lilac),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              LucideIcons.sparkles,
+                              LucideIcons.heartHandshake,
                               size: 12,
-                              color: Color(0xFFDB2777),
+                              color: AppColors.primary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -1272,7 +1134,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF9D174D),
+                                color: AppColors.primaryDeep,
                               ),
                             ),
                           ],
@@ -1285,8 +1147,9 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEEF2FF),
-                            borderRadius: BorderRadius.circular(8),
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1294,7 +1157,7 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                               const Icon(
                                 LucideIcons.clock,
                                 size: 12,
-                                color: Color(0xFF4338CA),
+                                color: AppColors.primary,
                               ),
                               const SizedBox(width: 5),
                               Flexible(
@@ -1303,42 +1166,192 @@ class CarePlanReasonRecommendationsSection extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF4338CA),
+                                    color: AppColors.body,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ...rec.matchedReasons.take(3).map((reason) {
-                        return Container(
+                      if (startedAt == null &&
+                          completedAt == null &&
+                          !isInProgress)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.play,
+                              size: 12,
+                              color: AppColors.muted,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isSinhala ? 'තවම ආරම්භ කර නැත' : 'Not started yet',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (startedAt != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.play,
+                              size: 12.5,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isSinhala
+                                  ? 'ආරම්භය: ${ElderReasonRecommendationService.formatActivityTime(startedAt, true)}'
+                                  : 'Started: ${ElderReasonRecommendationService.formatActivityTime(startedAt, false)}',
+                              style: const TextStyle(
+                                fontSize: 11.2,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDeep,
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (completedAt != null || isInProgress)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isInProgress
+                                  ? LucideIcons.clock
+                                  : LucideIcons.circleCheck,
+                              size: 12.5,
+                              color: completedAt != null
+                                  ? const Color(0xFF15803D)
+                                  : AppColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              completedAt != null
+                                  ? (isSinhala
+                                        ? 'අවසන් කළ වේලාව: ${ElderReasonRecommendationService.formatActivityTime(completedAt, true)}'
+                                        : 'Finished: ${ElderReasonRecommendationService.formatActivityTime(completedAt, false)}')
+                                  : (isSinhala
+                                        ? 'දැන් සිදු කරමින් පවතී...'
+                                        : 'In progress...'),
+                              style: TextStyle(
+                                fontSize: 11.2,
+                                fontWeight: FontWeight.w700,
+                                color: completedAt != null
+                                    ? const Color(0xFF14532D)
+                                    : AppColors.primaryDeep,
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (startedAt != null && completedAt != null)
+                        Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7ED),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: const Color(0xFFFED7AA),
-                            ),
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            '${isSinhala ? 'හේතුව:' : 'Reason:'} $reason',
+                            isSinhala
+                                ? 'කාලය: ${ElderReasonRecommendationService.formatActivityDuration(startedAt, completedAt, true)}'
+                                : 'Duration: ${ElderReasonRecommendationService.formatActivityDuration(startedAt, completedAt, false)}',
                             style: const TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF9A3412),
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF166534),
                             ),
                           ),
-                        );
-                      }),
+                        ),
                     ],
                   ),
-                ],
-              ),
-            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Translucent liquid-glass animated card with gentle staggered entrance and hover lift.
+class _LiquidRecCard extends StatefulWidget {
+  final int delayMs;
+  final bool isDone;
+  final bool isApproved;
+  final Widget child;
+
+  const _LiquidRecCard({
+    required this.delayMs,
+    required this.isDone,
+    required this.isApproved,
+    required this.child,
+  });
+
+  @override
+  State<_LiquidRecCard> createState() => _LiquidRecCardState();
+}
+
+class _LiquidRecCardState extends State<_LiquidRecCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color baseBg = widget.isDone
+        ? const Color(0xFFF3FDF8).withValues(alpha: 0.90)
+        : Colors.white.withValues(alpha: 0.86);
+    final Color borderColor = widget.isDone
+        ? const Color(0xFFA7F3D0)
+        : (_hovered
+              ? AppColors.primary.withValues(alpha: 0.55)
+              : (widget.isApproved
+                    ? AppColors.primary.withValues(alpha: 0.35)
+                    : AppColors.lilac));
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: 360 + widget.delayMs),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 10.0),
+            child: child,
+          ),
+        );
+      },
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 190),
+          curve: Curves.easeOut,
+          width: double.infinity,
+          transform: Matrix4.translationValues(0, _hovered ? -2.0 : 0.0, 0),
+          decoration: BoxDecoration(
+            color: baseBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: borderColor,
+              width: _hovered ? 1.3 : 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(
+                  alpha: _hovered ? 0.09 : 0.03,
+                ),
+                blurRadius: _hovered ? 18 : 12,
+                offset: Offset(0, _hovered ? 6 : 3),
+              ),
+            ],
+          ),
+          child: widget.child,
         ),
       ),
     );
