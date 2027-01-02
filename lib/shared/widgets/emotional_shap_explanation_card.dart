@@ -12,6 +12,7 @@ class EmotionalShapExplanationCard extends StatelessWidget {
   final List<ShapFeatureDriver>? customDrivers;
   final Map<int, bool?>? sessionAnswers;
   final Set<int>? skippedQuestions;
+  final bool useBrandTheme;
 
   const EmotionalShapExplanationCard({
     super.key,
@@ -23,6 +24,7 @@ class EmotionalShapExplanationCard extends StatelessWidget {
     this.customDrivers,
     this.sessionAnswers,
     this.skippedQuestions,
+    this.useBrandTheme = false,
   });
 
   String _normalizeTier(String raw) {
@@ -424,19 +426,42 @@ class EmotionalShapExplanationCard extends StatelessWidget {
 
     final Color primaryColor = tier == 'High'
         ? AppColors.riskHigh
-        : (tier == 'Moderate' ? AppColors.riskModerate : AppColors.riskLow);
+        : (tier == 'Moderate'
+              ? (useBrandTheme ? AppColors.primaryDeep : AppColors.riskModerate)
+              : AppColors.riskLow);
 
     final Color badgeBg = tier == 'High'
         ? AppColors.riskHighBg
-        : (tier == 'Moderate' ? AppColors.riskModerateBg : AppColors.riskLowBg);
+        : (tier == 'Moderate'
+              ? (useBrandTheme ? AppColors.lavenderBg : AppColors.riskModerateBg)
+              : AppColors.riskLowBg);
 
-    return Container(
+    final Color cardBg = useBrandTheme
+        ? const Color(0xFFFAF8FF)
+        : const Color(0xFFFDF4F8);
+    final Color cardBorder = useBrandTheme
+        ? AppColors.lilac
+        : const Color(0xFFFBCFE8);
+    final Color iconBoxBg = useBrandTheme
+        ? AppColors.primarySoft
+        : const Color(0xFFFCE7F3);
+    final Color accentIcon = useBrandTheme
+        ? AppColors.primary
+        : const Color(0xFFDB2777);
+    final Color barTrack = useBrandTheme
+        ? const Color(0xFFEAE4F8)
+        : const Color(0xFFF3E8FF);
+    final Color takeawayText = useBrandTheme
+        ? AppColors.primaryDeep
+        : const Color(0xFF9D174D);
+
+    final Widget cardContent = Container(
       width: double.infinity,
       padding: EdgeInsets.all(isCompact ? 14 : 18),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDF4F8),
+        color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFBCFE8)),
+        border: Border.all(color: cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,10 +472,10 @@ class EmotionalShapExplanationCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFCE7F3),
+                  color: iconBoxBg,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(LucideIcons.sparkles, color: Color(0xFFDB2777), size: 14),
+                child: Icon(LucideIcons.sparkles, color: accentIcon, size: 14),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -510,103 +535,354 @@ class EmotionalShapExplanationCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Drivers List
-          ...drivers.map((driver) {
-            final Color barColor = driver.isRiskDriver
-                ? (tier == 'High' ? AppColors.riskHigh : AppColors.riskModerate)
-                : AppColors.riskLow;
+          // Drivers List — Purposeful Risk vs Strengths Split in Brand Theme
+          LayoutBuilder(
+            builder: (context, constraints) {
+              Widget buildDriverTile(
+                ShapFeatureDriver driver, {
+                bool boxed = false,
+              }) {
+                final Color riskDriverColor = tier == 'High'
+                    ? AppColors.riskHigh
+                    : (useBrandTheme
+                          ? AppColors.primary
+                          : AppColors.riskModerate);
+                final Color riskDriverTint = tier == 'High'
+                    ? AppColors.riskHighBg
+                    : (useBrandTheme
+                          ? AppColors.lavenderBg
+                          : AppColors.riskModerateBg);
+                final Color barColor = driver.isRiskDriver
+                    ? riskDriverColor
+                    : AppColors.riskLow;
+                final Color softTint = driver.isRiskDriver
+                    ? riskDriverTint
+                    : AppColors.riskLowBg;
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              driver.isRiskDriver ? LucideIcons.trendingUp : LucideIcons.shieldCheck,
-                              size: 13,
+                final inner = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Icon(
+                                driver.isRiskDriver
+                                    ? LucideIcons.trendingUp
+                                    : LucideIcons.shieldCheck,
+                                size: 13.5,
+                                color: barColor,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  driver.featureName,
+                                  style: TextStyle(
+                                    fontSize: isCompact ? 11.8 : 12.6,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: softTint,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            driver.impactLabel,
+                            style: TextStyle(
+                              fontSize: isCompact ? 10 : 10.6,
+                              fontWeight: FontWeight.w800,
                               color: barColor,
                             ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                driver.featureName,
-                                style: TextStyle(
-                                  fontSize: isCompact ? 11.5 : 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.navy,
-                                ),
-                                overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: 0.0,
+                          end: driver.weight.clamp(0.0, 1.0),
+                        ),
+                        duration: const Duration(milliseconds: 620),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, animVal, _) {
+                          return LinearProgressIndicator(
+                            value: animVal,
+                            minHeight: 6,
+                            backgroundColor: barTrack,
+                            valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      driver.description,
+                      style: TextStyle(
+                        fontSize: isCompact ? 10.8 : 11.5,
+                        color: AppColors.body,
+                        height: 1.38,
+                      ),
+                    ),
+                  ],
+                );
+
+                if (boxed) {
+                  return _ShapInteractiveTile(
+                    borderColor: AppColors.lilac.withValues(alpha: 0.9),
+                    hoverBorderColor: barColor.withValues(alpha: 0.55),
+                    child: inner,
+                  );
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: inner,
+                );
+              }
+
+              Widget buildGroupColumn({
+                required String title,
+                required int count,
+                required Color dotColor,
+                required Color countBg,
+                required List<ShapFeatureDriver> items,
+              }) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 2, bottom: 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                                letterSpacing: 0.1,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: countBg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: dotColor,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        driver.impactLabel,
-                        style: TextStyle(
-                          fontSize: isCompact ? 10.5 : 11,
-                          fontWeight: FontWeight.w700,
-                          color: barColor,
-                        ),
-                      ),
+                    ),
+                    for (int i = 0; i < items.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      buildDriverTile(items[i], boxed: true),
                     ],
-                  ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: driver.weight.clamp(0.0, 1.0),
-                      minHeight: 4.5,
-                      backgroundColor: const Color(0xFFF3E8FF),
-                      valueColor: AlwaysStoppedAnimation<Color>(barColor),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    driver.description,
+                  ],
+                );
+              }
+
+              if (useBrandTheme) {
+                final riskDrivers = drivers
+                    .where((d) => d.isRiskDriver)
+                    .toList();
+                final protectiveDrivers = drivers
+                    .where((d) => !d.isRiskDriver)
+                    .toList();
+                final Color riskAccent = tier == 'High'
+                    ? AppColors.riskHigh
+                    : AppColors.primaryDeep;
+                final Color riskSoft = tier == 'High'
+                    ? AppColors.riskHighBg
+                    : AppColors.lavenderBg;
+
+                final riskCol = riskDrivers.isNotEmpty
+                    ? buildGroupColumn(
+                        title: isSinhala
+                            ? 'අවධානය අවශ්‍ය සාධක (Risk Factors)'
+                            : 'Needs Attention · Risk Factors',
+                        count: riskDrivers.length,
+                        dotColor: riskAccent,
+                        countBg: riskSoft,
+                        items: riskDrivers,
+                      )
+                    : null;
+
+                final protCol = protectiveDrivers.isNotEmpty
+                    ? buildGroupColumn(
+                        title: isSinhala
+                            ? 'ශක්තිමත් / ආරක්ෂිත සාධක (Strengths)'
+                            : 'Strengths · Protective Factors',
+                        count: protectiveDrivers.length,
+                        dotColor: AppColors.riskLow,
+                        countBg: AppColors.riskLowBg,
+                        items: protectiveDrivers,
+                      )
+                    : null;
+
+                if (riskCol != null &&
+                    protCol != null &&
+                    constraints.maxWidth >= 680) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: riskCol),
+                      const SizedBox(width: 16),
+                      Expanded(child: protCol),
+                    ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ?riskCol,
+                    if (riskCol != null && protCol != null)
+                      const SizedBox(height: 16),
+                    ?protCol,
+                  ],
+                );
+              }
+
+              return Column(
+                children: drivers
+                    .map((d) => buildDriverTile(d, boxed: false))
+                    .toList(),
+              );
+            },
+          ),
+
+          if (!useBrandTheme) ...[
+            const SizedBox(height: 4),
+            Divider(height: 1, color: cardBorder),
+            const SizedBox(height: 8),
+            // Actionable Caregiver Takeaway (hidden inside Care Plans brand theme)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(LucideIcons.lightbulb, size: 14, color: accentIcon),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    takeaway,
                     style: TextStyle(
-                      fontSize: isCompact ? 10.5 : 11,
-                      color: AppColors.muted,
-                      height: 1.25,
+                      fontSize: isCompact ? 10.5 : 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: takeawayText,
+                      height: 1.35,
                     ),
-                  ),
-                ],
-              ),
-            );
-          }),
-
-          const SizedBox(height: 4),
-          const Divider(height: 1, color: Color(0xFFFBCFE8)),
-          const SizedBox(height: 8),
-
-          // Actionable Caregiver Takeaway
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(LucideIcons.lightbulb, size: 14, color: Color(0xFFDB2777)),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  takeaway,
-                  style: TextStyle(
-                    fontSize: isCompact ? 10.5 : 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF9D174D),
-                    height: 1.35,
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
+      ),
+    );
+
+    if (!useBrandTheme) return cardContent;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) {
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 10.0),
+            child: child,
+          ),
+        );
+      },
+      child: cardContent,
+    );
+  }
+}
+
+class _ShapInteractiveTile extends StatefulWidget {
+  final Color borderColor;
+  final Color hoverBorderColor;
+  final Widget child;
+
+  const _ShapInteractiveTile({
+    required this.borderColor,
+    required this.hoverBorderColor,
+    required this.child,
+  });
+
+  @override
+  State<_ShapInteractiveTile> createState() => _ShapInteractiveTileState();
+}
+
+class _ShapInteractiveTileState extends State<_ShapInteractiveTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        width: double.infinity,
+        transform: Matrix4.translationValues(0, _hovered ? -2.0 : 0.0, 0),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: _hovered ? widget.hoverBorderColor : widget.borderColor,
+            width: _hovered ? 1.25 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: _hovered ? 0.08 : 0.02),
+              blurRadius: _hovered ? 14 : 8,
+              offset: Offset(0, _hovered ? 5 : 2),
+            ),
+          ],
+        ),
+        child: widget.child,
       ),
     );
   }

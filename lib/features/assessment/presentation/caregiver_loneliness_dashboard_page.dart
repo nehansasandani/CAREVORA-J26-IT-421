@@ -16,7 +16,6 @@ import '../application/loneliness_assessment_service.dart';
 import '../application/social_audit_service.dart';
 import 'loneliness_assessment_page.dart';
 import 'widgets/caregiver_loneliness/caregiver_action_guidance_card.dart';
-import 'widgets/caregiver_loneliness/caregiver_loneliness_intervention_section.dart';
 import 'widgets/caregiver_loneliness/caregiver_loneliness_theme.dart';
 import 'widgets/caregiver_loneliness/daily_checkin_session_card.dart';
 import 'widgets/caregiver_loneliness/loneliness_welcome_banner.dart';
@@ -1210,18 +1209,126 @@ class _CaregiverLonelinessDashboardPageState
           ),
         ),
 
-        // 6. ADDITIVE PERSONALIZED ACTIVITY MANAGEMENT & DAILY CARE CYCLE HUB
+        // 6. SINGLE SOURCE OF TRUTH HANDOFF TO CARE PLANS (OPTION A)
         if (AppConfig.enableLonelinessInterventions) ...[
           const SizedBox(height: 18),
           LonelinessSectionEntrance(
             delayMs: 150,
-            child: CaregiverLonelinessInterventionSection(
-              residentId: entry.residentId,
-              residentName: entry.name,
-              selectedDateKey: selectedDateKey,
-              residentSummary: entry.summary,
-              isSinhala: isSinhala,
-              token: auth.token,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: CaregiverLonelinessTheme.border,
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: CaregiverLonelinessTheme.primaryTeal
+                        .withValues(alpha: 0.05),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isWide = constraints.maxWidth >= 600;
+                  final Widget info = Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: CaregiverLonelinessTheme.primaryTealTint,
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                            color: CaregiverLonelinessTheme.border,
+                          ),
+                        ),
+                        child: const Icon(
+                          LucideIcons.clipboardCheck,
+                          color: CaregiverLonelinessTheme.primaryTeal,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isSinhala
+                                  ? 'නිර්දේශ සහ ක්‍රියාකාරකම් අනුමත කිරීම් — සත්කාර සැලසුම් (Care Plans)'
+                                  : 'Recommendations & Activity Approvals Live in Care Plans',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: CaregiverLonelinessTheme.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              isSinhala
+                                  ? '${entry.name} සඳහා තනිකම අවම කිරීමේ නිර්දේශ, අනුමත කිරීම්, කාලසටහන් සහ ප්‍රතිපෝෂණ සියල්ලම Care Plans පිටුවෙන් පමණක් කළමනාකරණය කරන්න.'
+                                  : 'Review personalized recommendations, approvals, scheduling, and feedback for ${entry.name} inside Care Plans.',
+                              style: const TextStyle(
+                                fontSize: 12.6,
+                                color: CaregiverLonelinessTheme.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+
+                  final Widget cta = FilledButton.icon(
+                    onPressed: () => context.go(
+                      '/dashboard/care-plans?residentId=${entry.residentId}&domain=3',
+                    ),
+                    icon: const Icon(LucideIcons.arrowRight, size: 15),
+                    label: Text(
+                      isSinhala
+                          ? 'Care Plans හි විවෘත කරන්න'
+                          : 'Open in Care Plans',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CaregiverLonelinessTheme.primaryTeal,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
+
+                  if (isWide) {
+                    return Row(
+                      children: [
+                        Expanded(child: info),
+                        const SizedBox(width: 16),
+                        cta,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [info, const SizedBox(height: 14), cta],
+                  );
+                },
+              ),
             ),
           ),
         ],
